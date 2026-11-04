@@ -71,8 +71,8 @@ Cowork(Claude 웹) 세션에서 해 온 개발을 Claude Code에서 그대로 �
 
 ### 3-2. 구현 전·미완
 
-- [대화→코드 일부] **AI 목표 제안**(서버 `ideas` mode `"goals"`, `goalsPrompt`/`GOALS_SCHEMA`는 로컬 파일에 있음) — **앱 UI 없음**, 서버 미배포.
-- [대화→코드 일부] **내 환자 관련 해외 논문·케이스스터디 찾기**(서버 `papers` op, Anthropic `web_search_20250305` 도구, `LIMITS.papers=10`) — **앱 UI 없음**, 서버 미배포, `ai_usage.kind` CHECK에 `papers` 추가 마이그레이션 미적용. 보내는 정보는 진단명·목표·중재명 수준으로 제한할 것(기록 원문 금지) — 아직 클라이언트 설계 전.
+- [코드·서버 배포됨] **AI 목표 제안**(서버 `ideas` mode `"goals"`) — 서버 v20에 배포됨(2026-11-04), **앱 UI 없음**.
+- [코드·서버 배포됨] **내 환자 관련 해외 논문·케이스스터디 찾기**(서버 `papers` op, `LIMITS.papers=10`) — 서버 v20에 배포됨, `papers` kind 마이그레이션도 적용됨(2026-11-04). **앱 UI 없음**. 보내는 정보는 진단명·목표·중재명 수준으로 제한할 것(기록 원문 금지) — 클라이언트 설계 전.
 - [검토 중] 개인판 AI 하루 1회(2절).
 - [대화] 기관 종류(병원/센터) × 대상(성인/아동) 완전 분리 — 지금은 POT·SLPA 직무 추가로 병원 소아OT·병원 언어치료만 해결.
 - [대화] 기록 시간 집계(폰→서버, 방침 갱신 필요), 3단계 월 집계·대시보드, 4단계 리포트 링크·퇴원 후 설문, 알림톡, 사용자 지정 SMTP.
@@ -110,7 +110,7 @@ Cowork(Claude 웹) 세션에서 해 온 개발을 Claude Code에서 그대로 �
 - edge function `ai`(`server/functions/ai/index.ts`): Anthropic API(기본) 또는 Bedrock(`AI_PROVIDER=bedrock`, 서울, 도구 호출 강제로 같은 스키마) — **Bedrock 미확인**(키 없음). STT는 OpenAI `gpt-4o-mini-transcribe`(+임상 약어 힌트)→실패 시 `whisper-1`(미국; 국내 전환 대기).
 - 모델 표 `MODELS`: basic — cheap Haiku 5.5 / write Sonnet 5.5 low / think Sonnet 5.5 low; pro — cheap Sonnet 5.5 low / write Sonnet 5.5 medium / think **Sonnet 5.5 medium**(2026-11-04 Opus 제거 — 수지타산, 운영 미배포). `planCtx`(AsyncLocalStorage)로 `instGate`가 읽은 등급을 `askJson`까지 전달.
 - 배포 상태(2026-11-04):
-  - 운영 `ai` = **v19**(chart·SLPA, 2026-10-28). 시험 함수 `ai-next` = **v20**(ai_tier 등급, 커밋 `fb09c58`, smoke 200). 로컬·커밋 `9e62dc5`의 파일(POT 규칙·goals·papers)은 **어디에도 미배포**.
+  - 운영 `ai` = **v20**(커밋 `4f981b6`: ai_tier 등급·goals·papers·POT 규칙·pro Sonnet 통일, smoke 200, 2026-11-04 사용자 "배포허용"). 시험 함수 `ai-next` = **v3**(같은 커밋). goals·papers는 서버만 있고 **앱 UI는 아직 없음**.
   - 배포 방식: 한 줄 shim `import "https://raw.githubusercontent.com/otdasol/rehab-note/<SHA>/server/functions/ai/index.ts";` → `ai-next` → Actions `ai-smoke` → `ai`. Claude 세션에서는 사용자가 "배포 허용"이라고 해야 운영 배포.
 - 비밀값: AI 키·OpenAI 키·서비스 롤 키는 Supabase 서버 비밀값에만. HTML의 `RELAY_KEY`는 anon 공개 키. 서명 키는 GitHub Secrets(`KEYSTORE_BASE64`·`KEYSTORE_PASSWORD`·`KEY_ALIAS`·`KEY_PASSWORD`) + 사용자가 jks·비밀번호 별도 보관. **키를 잃으면 같은 앱으로 업데이트 불가.**
 - 개인정보처리방침: 병원판 `privacy.html`(차트 사진·작품 사진·카메라·Vault·PC 받기함 반영), 개인판 `privacy-personal.html`. 운영자 이름·연락처·방침 URL·수가 코드는 비공개 테스트 뒤 정한다(지금은 자리표시).
