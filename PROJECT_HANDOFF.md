@@ -1,0 +1,185 @@
+# PROJECT_HANDOFF — Rehab노트 / AI Rehab노트 인수인계 (2026-11-04)
+
+Cowork(Claude 웹) 세션에서 해 온 개발을 Claude Code에서 그대로 이어받기 위한 문서다.
+개발 지침(무엇을 지키고 어떻게 빌드·배포하는가)은 `CLAUDE.md`에 있고, 이 문서는 **지금 어디까지 왔고 무엇이 남았는가**를 적는다.
+
+표기 규칙
+- **[확정]** 사용자가 결정했고 코드에 들어간 것. **[검토 중]** 사용자가 말했지만 아직 결정이 안 끝났거나 구현 전인 것.
+- **[코드]** 저장소 파일에서 확인한 사실. **[대화]** 대화에서만 결정되었고 코드에 없는 것.
+- **[미확인]** 실제 기기·서버에서 돌려 보지 못한 것.
+- 아래 줄 번호는 커밋 `9e62dc5` 기준이며 바뀔 수 있다. 이름(함수·상수)으로 찾는 편이 안전하다.
+
+---
+
+## 1. 프로젝트 목적과 목표
+
+- 작업치료사(사용자: 박다솔, 동아대 작업치료학과)가 만드는 **재활 치료 기록 앱**. 치료사가 폰으로 회기 기록·평가·SOAP·입원/중간/퇴원 보고서를 빠르게 쓰고, 병원 전자차트에 옮겨 붙이는 데 걸리는 시간을 줄인다. [확정]
+- 핵심 가치는 **보고서 작성 보조**. 병원판 차별점은 **음성**(말로 한꺼번에 → AI가 칸별로 정리)과 **완성품 흐름**(기록 완료 한 번에 문장 정리→SOAP). [확정]
+- **주 판매 대상은 물리치료사·병원 구독** (2026-10-26). PT 기능을 OT와 같은 수준으로 유지하고 새 기능은 PT를 먼저 생각한다. [확정]
+- AI는 "치료사가 치료하며 성장하게 돕는" 방향: 중재 제안마다 **이론·원리 한 줄**(`theory`), 입력에 없는 사실은 지어내지 않고 `[확인 필요: …]`, 추론은 `(제안)`. [확정]
+- 사용자 원칙 몇 가지(그대로 옮김):
+  - "개인판에서는 개인정보보호위반이나 동의없이는 법에 위반될만한 사항이 절대 있어서는 안돼."
+  - "AI 버튼을 남발하지 말고 완성품 만들기 식으로. 마이크도 최소화."
+  - "설정에 숨겨진 기능처럼 보이면 안 된다."
+  - "메인 판매 대상자는 물리치료라고 해도 과언이 아니다. 개인보다는 병원 구독 위주."
+
+## 2. 개인판 / 기관판 차이와 사업화 방향
+
+| | 개인판 Rehab노트 | 병원판 AI Rehab노트 |
+|---|---|---|
+| applicationId | `com.rehabnote.app` | `com.rehabnote.ai` |
+| 빌드 flavor | `personal` | `hospital` |
+| AI·서버·인터넷·마이크 | **없음**(매니페스트에서 권한 제거, 빌드가 서버 주소를 비움) | 있음(기관 계약·환자 동의 전제) |
+| 용도 | 앱 알리기용 | 실제 판매(기관 구독) |
+| 테스트 배포 | 하지 않음(2026-10 결정) | 안드로이드 APK + 아이폰 웹판 |
+
+- [코드] 판 구분은 `ot-note.html`의 `const EDITION` 한 줄. `android/app/build.gradle.kts`의 `webUi()`가 flavor별로 이 줄을 바꾸고, 개인판은 `RELAY_URL`·`RELAY_KEY`·`SB_URL`을 비우고 `cdn.jsdelivr.net`이 든 줄을 지운다. JS에서 `PERSONAL`이면 `inst()`·`instOrg()`는 null, `aiOn()`은 false. 웹 미리보기는 `?edition=hospital`.
+- [코드] `android/app/src/personal/AndroidManifest.xml`이 INTERNET·RECORD_AUDIO·알림·녹음 서비스 권한을 제거한다(남는 건 생체인증).
+- [확정] 병원판은 **기관으로만 판다**: 직무 선택 직후 기관 연결 화면(`#onboardInst`), 기관에 들어가야 시작. 관리자(교수)가 초대 코드를 만들고(코드 하나=한 사람, 7일; "여러 명·30일"은 20명·30일), 테스터는 가입(이메일)→메일 확인→로그인→초대 코드 입력.
+- [확정] **AI 등급 두 개**(2026-10-30): `basic`(구독료 포함, 가성비) / `pro`(추가 요금, 보고서 전문가 초안·코치 노트·케이스 상담에 Opus). 요금 숫자는 앱에 넣지 않는다("계약서 기준"). → 6절 모델 표.
+- [검토 중][대화] 2026-11-02 사용자: "이번 릴리즈에서는 일반버전도 업데이트해서 다운받게 할 거야. 구독버전과 다른 점은 AI 버튼이 비활성화… 내 환자 관련 최신 논문 소개… 비구독버전은 하루에 1개만 AI 사용." → **개인판 원칙(네트워크·AI 전혀 없음)과 충돌**. 아직 결정·구현 전. 제안안(Claude): 개인판 AI는 '논문 찾기' 하나만, 하루 1회, 보내는 내용은 진단명·목표·중재명뿐(기록 원문 없음), 처음 쓸 때 동의 화면, INTERNET 권한 추가, `privacy-personal.html` 갱신. 나머지 AI 버튼은 "병원판 구독" 표시로 비활성. **사용자 결정 필요.**
+- [확정][대화] 대학병원처럼 망분리·깐깐한 곳은 초기 고객에서 제외, 재활병원·요양병원·의원 우선. 판매 전 AI 처리를 국내로(→ 6절 Bedrock).
+- [확정][대화] iOS 앱(TestFlight·App Store)은 사업화 단계에서. 알림톡·SMTP는 사용자가 준비하면.
+
+## 3. 구현된 기능 / 미구현 기능
+
+### 3-1. 구현됨 [코드]
+
+공통(두 판)
+- 직무: OT·PT·POT(소아작업치료 병원)·SLPA(언어치료 병원·성인)·센터 직무 `CENTER_ROLES = ["SI","SLP","PLAY","ART","COG"]`. `ROLE_ORDER`, 온보딩 직무 카드, 설정에서 직무 전환(`#roleChip`→`#dlgRole`, 회기에 `s.role` 저장).
+- 환자: 라벨만(이름·등록번호 받지 않음), 진단 `dx`, 주의사항 `precaution`, 고정 일정(`syncFixed`), 보강 회기(`kind:"보강"`), **오늘만 빼기**(`dropToday`, `s.dropped=pid`, 0.31 작업분).
+- 회기 기록: 수가(`FEES`)→시간→치료 항목(`LOG_ITEMS`, 고른 것+앞 8개, `itemsMore`)→보조 수준(`ASSIST`)·반응·메모. 수가별 시간 `log.feeMin[id]`, 합계 `log.minutes`. 지난 회기와 같게 채우기(`.prev-btn`).
+- PT 상세 `PTD`: 물리요법 시간·설정, 체중지지 `wb`, 보행 보조 `gaitAssist`, FITT `exd`, 가정운동 `hep`, 통증, `vitalFlags()` 경고(BP/HR/SpO2/Borg/NRS). MMT·ROM 표(`JOINTS`, `JOINT_SETS` 진단별 세트, AROM/PROM `j.kind`). `interpret()`(10MWT·TUG·BBS·5xSTS·FAC·MAS 한 줄 해석), `ptChange()`(보고서 기능 변화).
+- OT: ADL 항목별 보조 수준 `adlCard`/`ADL_LEVELS_ITEMS`→"- ADL:" 줄, K-MBI 참고. 수가 `cog_comp`(전산화인지)·`si_tx`(감각통합)·`pub_child`(공공어린이) 추가(0.31 작업분).
+- 아동(센터 + POT, `isKid()`): 활동별 정반응/시도 카운터·촉구·난이도·꼬리표(`ACT_TAGS`)·⏱시간 재기(`actTimer`)·보호자 안내 `parentNote`; 미술 작품 사진 `a.photos`(IndexedDB `photo:<id>`에만, `photoGc`).
+- 연하·섭식 카드(`showSwal`: OT·SLPA·POT): IDDSI 단계·음식·도구·섭취량·반응(`swalOf`, `swalLines`) — "단계는 바뀌었을 때·나아졌을 때 적어요".
+- 평가 탭: 직무별 `CATALOGS`(치료실에 실제 있는 도구만; PT에서 ABC·TIS·PASS·SPADI·LEFS·K-WOMAC·FGA 제외, 5xSTS·TCT 추가; OT에서 CDR·GDS 제외; POT/SI에 SPM-2·MVPT-4·QUEST·Box&Block 등). 도구는 이름·점수·치료사 해석만(저작권). 원내 평가지 안내.
+- SOAP 탭, 보고서 탭(`renderReports`→`docCard`: ① 기준/현재 평가 고르기 `evalChoice` ② 자동 채움 `reportAuto` ③ 칸별 작성 `rpWriter`·단어 고르기 `pbHtml`). 종결 보고서용 **전체 경과 요약** `courseDigest(done)`(달별 집계)·`recordDigest`(앞 3·뒤 5·중간 균등 표본).
+- 디자인 영역(0.30): `data-area` record/eval/soap/report/coach → `--accent` 색, `.area-head`, `.seg.areas` 탭 아이콘, 홈 슬롯 카드 왼쪽 상태 띠. 환자 정보 카드·기록 완료 버튼은 늘 청록.
+- 첫 사용 말풍선 3개(`TIPS`/`tipShow`, home·record·done), 앱 잠금(PIN/생체, `lockOn()`), 통계·정리 탭.
+- 저장: IndexedDB `rehabnote`/`kv`/키 `otnote.v1`(실패 시 localStorage). 안드로이드는 Vault(`OTNative.seal/open`, 키스토어 AES-GCM, `enc1:` 머리말; 못 열면 `vaultFailed`로 저장 중단).
+
+병원판만
+- 기관 연결·로그인·초대·동의 화면·관리자 모드(첫 화면 🔑→`#onboardAdmin`→`#dlgAdmin`: 초대 코드·AI 사용·AI 등급·이름 표시·구성원·기록·이번 달 AI 사용). 로그아웃(`signout`) vs 이 폰에서 끄기(`leave`, 기관 기록 삭제). 기관판은 **앱 잠금 필수**(`data-inst="lock"`), `FLAG_SECURE`.
+- 이름 표시 `organizations.show_names`: 기관 허용+잠금 켜짐일 때만 환자 카드에 `p.name`(`namesOn()`); 기록 글·AI·PC·복사본에는 절대 안 들어감.
+- 완성품 흐름 `finishWithAi`: 기록 완료 한 번 → AI 문장 정리(`record`) → 확인 질문 없으면 완료 → 평가 점수 있는 날은 SOAP(`needSoap`, `finishExtras`) → `doneCard`(치료기록·SOAP·전체 복사·다음 환자). 실패 시 `s.aiFailed`.
+- 코치 노트(`ideasCard`, 치료 아이디어 + theory) · 환자 카드 "코치 노트 · 케이스 상담"(supervise 모드).
+- 마이크 2곳: 회기 메모(+홈 가운데 버튼) · 보고서 받아쓰기(끝나면 `sortReport` 자동 칸 나누기). 보고서 "AI로 빈 칸 채우기 · 전문가 초안"(`draftReport`).
+- 차트 사진(`pickChartPhoto`→폰 안 OCR(ML Kit 한국어 / 웹 Tesseract.js)→`maskChart`(이름·번호·주민·연락처·주소·5자리 이상 숫자 지움)→치료사 확인 `#dlgChart`→`relay("chart")`→`chartApply`). 사진은 폰 밖으로 안 나감.
+- PC 받기함(`web/pc.html`, 12자 코드로 PBKDF2→AES-GCM, `pc_relay` 표, 복사할 때마다 PC로). 망분리 병원에서는 안 됨(알려진 한계), QR 없음.
+- 서버(edge function `ai`): soap/record/ideas(supervise·goals)/summary(report_sort·handout·chart)/review/report/stt/chart/papers, 기기별 하루 한도 `LIMITS`, 기관 게이트 `instGate`(x-inst-token→`ai_check` rpc), 등급별 모델 `MODELS[plan][tier]`.
+
+### 3-2. 구현 전·미완
+
+- [대화→코드 일부] **AI 목표 제안**(서버 `ideas` mode `"goals"`, `goalsPrompt`/`GOALS_SCHEMA`는 로컬 파일에 있음) — **앱 UI 없음**, 서버 미배포.
+- [대화→코드 일부] **내 환자 관련 해외 논문·케이스스터디 찾기**(서버 `papers` op, Anthropic `web_search_20250305` 도구, `LIMITS.papers=10`) — **앱 UI 없음**, 서버 미배포, `ai_usage.kind` CHECK에 `papers` 추가 마이그레이션 미적용. 보내는 정보는 진단명·목표·중재명 수준으로 제한할 것(기록 원문 금지) — 아직 클라이언트 설계 전.
+- [검토 중] 개인판 AI 하루 1회(2절).
+- [대화] 기관 종류(병원/센터) × 대상(성인/아동) 완전 분리 — 지금은 POT·SLPA 직무 추가로 병원 소아OT·병원 언어치료만 해결.
+- [대화] 기록 시간 집계(폰→서버, 방침 갱신 필요), 3단계 월 집계·대시보드, 4단계 리포트 링크·퇴원 후 설문, 알림톡, 사용자 지정 SMTP.
+- [대화] PC 받기함 QR(안드로이드 WebView 카메라 권한 작업 필요).
+- [대화] 음성 받아쓰기 국내 처리(AWS Transcribe 서울 또는 네이버 클로바) — 사용자 결정 대기.
+- [대화] 시간표형 일정(소아 OT 피드백 "시간표 앱") — 고정 일정+오늘만 빼기로 일부 대응, 전용 화면 없음.
+- [대화] SOAP는 케이스스터디용으로 쓰이므로 재활병원 흐름에서 덜 강조 — 지금은 평가 점수가 있는 날만 자동 생성하는 정도.
+
+## 4. UI·디자인·메뉴·색
+
+- [코드] 하나의 `ot-note.html`: `<style>`(1~688행 부근) + HTML(`#view-*` 섹션, `#sheet` 회기 시트, `dialog`들) + `<script type="module">`(689행~). 모바일 세로(412px 기준으로 테스트).
+- 화면 흐름: 스플래시(`#splashStart`) → 온보딩(직무 선택, 🔑 관리자) → 병원판은 기관 연결(`#onboardInst`) → 홈(오늘 슬롯 카드) → 슬롯 누르면 `#sheet`(탭: 기록·평가·SOAP·보고서·코치/확인). 아래 탭바: 홈·환자·보고서·받기함·정리·설정.
+- 색 토큰(`:root`): 기본 `--primary` 청록. 영역: 기록 `--rec-area` 청록 · 평가 `--eval` 남색 · SOAP `--soap` 바다색 · 보고서 `--report` 보라 · 코치/확인 `--coach` 호박색 · 완료 초록. 코치 카드 호박 그라데이션, 완성 카드 초록, 보고서 카드 보라 그라데이션(`.report-card`, 단계 `.step`).
+- 규칙: 환자 정보 카드·기록 완료 버튼은 영역과 무관하게 청록. 설정의 기관판·PC 받기함 카드(`.inst-card`)는 **맨 위**. 실습생 모드·백업 메뉴·큰 진행률 카드는 뺐고 다시 넣지 않는다. AI 버튼은 최소(기록 완료 한 번·보고서 초안·코치 노트·케이스 상담·차트 사진·SOAP 탭 보조 하나).
+- 문구: 복사 알림은 "복사했어요". "EMR에 붙여 넣으세요" 류 금지. 말로 남기기 안내 "천천히, 또박또박".
+- 로고: 개인판 `design/logo.png`, 병원판 `design/logo-ai.png`(선글라스). `design/icon.png`·`design/startpage.png`는 사용자 파일(그대로 둠; 교체는 사용자가).
+- 수동 화면 캡처 `manual-screens/` 13장(0.2x 시절, 최신 아님), 기획 문서 `report/rehab-note-plan.html`.
+
+## 5. 환자·평가·일지·SOAP·보고서·AI 코치 설계
+
+- 환자 `db.patients[]`: `{id, label, name?(namesOn일 때만), dx, precaution, fixed(요일·시간), role?, notes, evals, rp(보고서 칸), consent…}`. 이름은 폰 안 표시 전용.
+- 회기 `db.days[YYYY-MM-DD].sessions[]`: `{id, pid, time, kind('보강'?), status(empty/…/absent), role, log{fees, feeMin, minutes, items, assist, memo, adl, pt(PTD), swal, acts[]…}, soap{S,O,A,P}, transcript, record(정리된 글), finalized, aiFailed, dropped}`.
+- 평가 `p.evals[]`: `{date, tool, score, note(치료사 해석), rows(MMT/ROM 표)}`; `interpret()`가 `calc` 한 줄. 출처는 문구에 둔 것만, 불확실한 MCID 넣지 않음.
+- 기록 글 생성: `sessionText(s)` → 직무별 줄(`actLine`, `adlLine`, `swalLines`, PT 상세, ⚠vitalFlags). 라벨만, 이름 없음.
+- SOAP: 병원판은 완료 때 자동(평가 있는 날), 수동 "지금 SOAP 만들기". S는 주치의·보호자 말 우선(소아 OT 피드백 반영 문구).
+- 보고서(입원·중간·퇴원): 평가 두 시점 비교 + 자동 채움 + 칸별 작성; 종결은 **전체 기록 종합**(`courseDigest`). 병원판 AI 초안은 `report` op에 `chartInput`(요약 포함)을 보낸다.
+- AI 코치: `ideas`(아이디어, `theory` 필수), `supervise`(케이스 상담), `goals`(미배포). 서버 `ROLE_RULES`·`MENTOR`·`OBS`·`ROLE_NAME` 직무별 규칙, `site(role)`(병원/센터 어휘). 아이디어 응답 `{title, theory, how, why, evidence, record_example}`.
+- 아동 어휘 전환 `isKid()`(촉구·보호자·아동), 성인은 보조 수준·대상자.
+
+## 6. 저장·서버·API·인증·개인정보
+
+- 로컬: IndexedDB(`rehabnote`/`kv`/`otnote.v1`), 안드로이드 Vault 암호화. 환자 사진(차트)은 저장 안 함, 작품 사진은 IndexedDB `photo:<id>`만.
+- Supabase 프로젝트 `orlabcbhnarulribebvy`(서울). 표·함수는 `server/migrations/README.md`(원문 SQL은 Supabase `supabase_migrations.schema_migrations`). 핵심: `organizations(ai_enabled, ai_basis, show_names, ai_tier*)`, `org_members`, `invites`(해시, max_uses), `devices`, `audit_log`, 환자 토큰·동의·리포트·추적·월 집계 표, `ai_usage`(기기·일·kind 카운터, 30일 보관), `pc_relay`(10분 뒤 삭제), 매일 3시 자동 파기(pg_cron). `*ai_tier`는 **미적용**.
+- 인증: Supabase Auth 이메일(가입 비밀번호 10자+영문+숫자, 확인 링크→`web/confirmed.html`). 앱이 `inst.session`(access/refresh) 보관. 서버 호출 헤더 `x-device-id`, `x-inst-token`, `x-org-id`, `x-patient-ref`.
+- edge function `ai`(`server/functions/ai/index.ts`): Anthropic API(기본) 또는 Bedrock(`AI_PROVIDER=bedrock`, 서울, 도구 호출 강제로 같은 스키마) — **Bedrock 미확인**(키 없음). STT는 OpenAI `gpt-4o-mini-transcribe`(+임상 약어 힌트)→실패 시 `whisper-1`(미국; 국내 전환 대기).
+- 모델 표 `MODELS`: basic — cheap Haiku 5.5 / write Sonnet 5.5 low / think Sonnet 5.5 low; pro — cheap Sonnet 5.5 low / write Sonnet 5.5 medium / think **Opus 5.5** medium. `planCtx`(AsyncLocalStorage)로 `instGate`가 읽은 등급을 `askJson`까지 전달.
+- 배포 상태(2026-11-04):
+  - 운영 `ai` = **v19**(chart·SLPA, 2026-10-28). 시험 함수 `ai-next` = **v20**(ai_tier 등급, 커밋 `fb09c58`, smoke 200). 로컬·커밋 `9e62dc5`의 파일(POT 규칙·goals·papers)은 **어디에도 미배포**.
+  - 배포 방식: 한 줄 shim `import "https://raw.githubusercontent.com/otdasol/rehab-note/<SHA>/server/functions/ai/index.ts";` → `ai-next` → Actions `ai-smoke` → `ai`. Claude 세션에서는 사용자가 "배포 허용"이라고 해야 운영 배포.
+- 비밀값: AI 키·OpenAI 키·서비스 롤 키는 Supabase 서버 비밀값에만. HTML의 `RELAY_KEY`는 anon 공개 키. 서명 키는 GitHub Secrets(`KEYSTORE_BASE64`·`KEYSTORE_PASSWORD`·`KEY_ALIAS`·`KEY_PASSWORD`) + 사용자가 jks·비밀번호 별도 보관. **키를 잃으면 같은 앱으로 업데이트 불가.**
+- 개인정보처리방침: 병원판 `privacy.html`(차트 사진·작품 사진·카메라·Vault·PC 받기함 반영), 개인판 `privacy-personal.html`. 운영자 이름·연락처·방침 URL·수가 코드는 비공개 테스트 뒤 정한다(지금은 자리표시).
+- 지키는 것: 환자 세션 녹음 금지(음성은 치료 뒤 메모), 이름·등록번호 안 받음, 카톡 등 외부 전송 없음, 평가도구는 이름·점수만, 차트 사진은 지운 글만 전송, 법적 판단은 법률 검토 권고.
+
+## 7. 그동안의 오류·수정·반복 주의
+
+| 증상 | 원인·수정 | 주의 |
+|---|---|---|
+| 기관 연결 화면이 빈 상자 | `showOb`가 dialog 열기 전에 그림 | dialog `showModal()` 먼저, 그 다음 `paintInst()` |
+| 같은 id 두 곳 | 온보딩·설정 기관 카드 | `paintInst`는 온보딩이 보일 때만 그쪽에 |
+| `md(d)` 크래시 | seed에 `aiConsent:true` 같은 비문자열 | 문자열 길이 검사 후 사용 |
+| `ADL_ITEMS` 충돌 | 같은 이름 두 번 | 새 목록은 `ADL_LEVELS_ITEMS` |
+| 잠금 설정 뒤 시작하기 안 켜짐 | PIN 저장 뒤 repaint 없음 | 잠금 변경 후 `paintInst()` |
+| 설정이 온보딩 위로 열림 | `btnLockCancel` | `#onboard` 열려 있으면 건너뜀 |
+| 서버 502 "chart Error" | `ai_usage.kind` CHECK에 새 kind 없음 | **새 kind마다 마이그레이션** |
+| 서버 400 "AI 서버가 아직 이 기능을 몰라요" | 앱이 서버보다 앞섬 | 앱 배포 전에 서버 먼저 |
+| edge function 배포 실패(출력 한도) | 65KB 파일 붙여넣기 | shim import 방식 |
+| `gh workflow run` 실패 | GraphQL 막힘 | `gh api -X POST .../dispatches` |
+| Playwright에서 서버 가로채기 안 됨 | glob `**/supabase.co/**` | `**supabase.co/**` |
+| Playwright 테스트에서 기관 떨어짐 | `org_members` 빈 응답 | `[{role:'member',active:true}]` 스텁 |
+| 태그와 versionName 불일치 | 워크플로가 일부러 멈춤 | 둘을 같이 올린다 |
+| 듀얼 앱 프로필에 설치 | `adb install` user 95 | 항상 `--user 0` |
+| 폰 연결(device bridge) 끊김 | Cowork 쪽 한계 | Actions Artifacts로 APK 전달 |
+| Tesseract ESM | `createWorker` 내보내기 차이 | `T.createWorker \|\| T.default?.createWorker` |
+| 오래된 테스트 `inst-test.js`·`pc-test.js` | 온보딩 이전 흐름 | 앱 버그 아님, 갱신 필요 |
+
+반복해서 주의할 것: 개인판에 네트워크·AI·마이크 다시 넣지 않기(2절 검토 중 건은 사용자 결정 뒤에만), 새 AI 기능은 병원판에만, 이름·사진·원문이 서버로 가지 않게, 요금 숫자 앱에 넣지 않기, 출처 지어내지 않기, 사용자 파일(`design/icon.png`·`startpage.png`) 건드리지 않기, 빠진 기능(실습생 모드·백업 메뉴·진행률 카드·보호자 일정 안내·카톡 전송) 되살리지 않기.
+
+## 8. 진행 중 작업과 우선순위
+
+현재 상태(2026-11-04): 로컬 `main`이 `origin/main`보다 **1커밋 앞섬**(`9e62dc5`, 미푸시). 문법 검사·회귀 테스트(done/kid/pt/lock/adl/slpa/vault/pot) 통과. `versionCode 30 / 0.30` 그대로(0.31로 올리기 전).
+
+우선순위(제안, 사용자 확인 필요)
+1. **사용자 승인 뒤 푸시** → 서버 shim을 `ai-next`에 배포 → `ai-smoke`(chart·record) → "배포 허용" 받고 `ai` 운영 배포(v21) + 마이그레이션 `20261030_org_ai_tier.sql`(ai_tier + papers kind) 적용 → README 표 갱신.
+2. 앱 UI: 환자 카드에 **AI 목표 제안**(ideas goals)과 **논문 찾기**(papers; 보내는 내용 최소화·결과에 URL 표시·"출처 확인" 문구) 추가 → 0.31 빌드(`release-apk` dispatch) → Artifacts로 테스터 전달.
+3. 개인판 방향 결정(AI 1일 1회 vs 원칙 유지). 결정 뒤 개인판 APK도 빌드(`inputs[personal]=true`)하고 방침 갱신.
+4. AWS Bedrock 키 들어오면 workflow 없이 한 번 직접 호출해 모델 ID·도구 호출 확인 → `AI_PROVIDER=bedrock`. STT 국내 전환 결정.
+5. 기관 종류×대상 분리, 기록 시간 집계, PC 받기함 QR, 3·4단계 기관 기능.
+
+## 9. 저장소 구조·빌드·APK·배포
+
+```
+ot-note.html            앱 화면 전체(한 파일). 웹판·안드로이드 WebView 공용
+privacy.html / privacy-personal.html
+web/pc.html             PC 받기함, web/confirmed.html 가입 확인 안내
+design/                 로고·스플래시·마스코트(icon.png·startpage.png는 사용자 파일)
+android/                Gradle 프로젝트. app/build.gradle.kts(flavor·webUi·서명), src/main(MainActivity·Vault·RecordingService·AudioInbox),
+                        src/hospital(Ocr.kt ML Kit·FileProvider 매니페스트), src/personal(Ocr stub·권한 제거 매니페스트)
+server/functions/ai/index.ts   Supabase edge function
+server/migrations/      README.md(적용 목록) + 미적용 SQL 파일
+.github/workflows/      pages.yml(병원판 웹 배포) · release-apk.yml(서명 APK) · ai-smoke.yml(서버 점검)
+serve.ps1               로컬 미리보기(8791)
+manual-screens/, report/   화면 캡처·기획 문서
+CLAUDE.md, PROJECT_HANDOFF.md
+```
+
+- 빌드·설치·서명·태그·시험 빌드 절차는 `CLAUDE.md` 3절. 최근 빌드: apk-0.30(run 40993195971, Artifacts 2026-11-13까지), apk-0.29, apk-0.28.
+- 웹판: `main` 푸시 → `pages.yml` → https://otdasol.github.io/rehab-note/ (병원판 고정, index.html + privacy + pc + confirmed + design 일부 + icon-180).
+- 테스트: Playwright 스크립트는 Cowork 세션 임시 폴더에 있었고 **저장소에는 없다**(`done-test.js` 등). 새 PC에서는 `CLAUDE.md` 3절의 방식대로 다시 만든다(시드: `localStorage otnote.v1`, 라우트 `**supabase.co/**`).
+
+## 10. 대화에서만 결정되고 코드에 없는 사항 (한눈에)
+
+- 개인판 AI 1일 1회·논문 소개(검토 중, 개인정보 원칙과 충돌) — 2절.
+- AI 목표 제안·논문 찾기 **앱 UI** — 서버 코드만 있고 미배포.
+- 서버 v20/v21 운영 배포·`org_ai_tier`(+papers kind) 마이그레이션 — "배포 허용" 대기.
+- 로컬 커밋 `9e62dc5` 미푸시(사용자 승인 대기).
+- 개인판 APK 미빌드(테스트는 병원판만).
+- Bedrock 실제 호출 미확인, STT 국내 전환 미결, 알림톡·SMTP·iOS·기관 종류×대상 분리·기록 시간 집계·QR·3/4단계 기관 기능.
+- 운영자 이름·연락처·방침 URL·수가 코드·요금 숫자 — 비공개 테스트 뒤.
+- 모의 테스터 피드백 문서(Claude Docs, 11개 분야·우선순위·반영 현황): https://claude.ai/artifact/5jd4JNrTk2JYQCJFK2joKF
+- 2026-11-02 서울재활병원 소아청소년 OT 피드백 중 미반영: 시간표형 일정 화면, SOAP를 케이스스터디 전용으로 분리, 자주 쓰는 문장 사용자 편집(지금은 `PHRASES` 고정), 센터는 환자가 종결을 정하는 흐름(병원은 기간 고정).
