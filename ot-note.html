@@ -2431,9 +2431,12 @@ function pbBank(mode) {
       free: kid ? ["가정 연계 활동 지속 권고함", "어린이집·학교와 연계 권고함", "6개월 후 재평가 권고함", "필요 시 치료 재개 권고함"]
         : ["가정 프로그램(HEP) 지속 권고함", "외래 재활 치료 권고함", "보조도구 지속 사용 권고함", "낙상 예방 위해 감독 하 이동 권고함", "주거 환경 수정(손잡이 설치 등) 권고함", "정기적 재평가 권고함"] },
   };
-  return B[mode];
+  // 치료사가 저장한 내 문장(직무·칸별, 기기 저장)을 맨 앞에 합친다 — 서울재활 피드백 "자주 쓰는 문장 수정"
+  const mine = db.settings.myPhrases?.[role()]?.[mode] || [];
+  const r = B[mode];
+  return mine.length ? { desc: r.desc, free: [...mine, ...r.free.filter((x) => !mine.includes(x))] } : r;
 }
-const pbState = {}; // 대상 칸별로 고른 영역·기간
+const pbState = {}; // 대상 칸별로 고른 영역·기간 (+ adding·edit: 내 문장 입력·편집 상태)
 /** 대상 칸 이름: rp|환자|보고서 종류|항목 또는 soap|회기|S·O·A·P */
 function pbTargetPatient(target) {
   const [kind, id] = target.split("|");
@@ -2452,7 +2455,14 @@ function pbHtml(target, mode) {
     rows.push(row(mode === "achieve" ? "① 목표" : "① 영역", doms.map((d) => chip("d", d, st.d === d))));
     rows.push(row(st.d ? `② ${esc(oneLine(st.d, 14))}` : "② 내용", bank.desc.map((x) => chip("x", x, false, !st.d))));
   } else if (mode === "achieve") rows.push(`<p class="muted small" style="margin:4px 0">${who()} 카드의 '목표'에 목표를 넣으면 여기서 달성 여부를 골라 넣을 수 있어요.</p>`);
-  if (bank.free.length) rows.push(row("자주 쓰는 문장", bank.free.map((x) => chip("f", x))));
+  const mine = db.settings.myPhrases?.[role()]?.[mode] || [];
+  rows.push(row("자주 쓰는 문장", [
+    ...bank.free.map((x) => { const my = mine.includes(x);
+      return st.edit && my ? `<button class="chip pb-chip" data-pba="fdel" data-v="${esc(x)}" style="border-color:var(--rec);color:var(--rec)">✕ ${esc(x)}</button>` : chip("f", x, false, st.edit && !my); }),
+    st.adding ? "" : `<button class="chip pb-chip" data-pba="fadd" style="border-style:dashed">＋ 내 문장</button>`,
+    mine.length ? `<button class="chip pb-chip ${st.edit ? "on" : ""}" data-pba="fedit">${st.edit ? "편집 끝" : "✎"}</button>` : "",
+  ].filter(Boolean)));
+  if (st.adding) rows.push(`<div class="pb-row"><span class="pb-label">내 문장</span><div class="row" style="flex:1;gap:6px"><input data-pbnew placeholder="저장해 두면 모든 기록에서 떠요" maxlength="80" style="flex:1;height:38px;font-size:14px"><button class="chip pb-chip" data-pba="fsave">저장</button></div></div>`);
   return `<div class="pb" data-pbt="${esc(target)}" data-pbm="${mode}">${rows.join("")}</div>`;
 }
 /** 고른 칸에 한 줄을 덧붙인다 */
@@ -2475,6 +2485,16 @@ document.addEventListener("click", (e) => {
   if (a === "k") st.kind = v;
   if (a === "x" && st.d) pbAppend(target, mode === "achieve" ? `${st.d}: ${v}` : mode === "goal" ? `${st.kind}: ${st.period} ${v.replace("{d}", st.d)}` : v.replace("{d}", st.d));
   if (a === "f") pbAppend(target, mode === "goal" ? `${st.kind}: ${st.period} ${v}` : v);
+  if (a === "fadd") st.adding = true; // 내 문장: 추가·저장·편집·삭제 (직무·칸별, 기기에만 저장)
+  if (a === "fsave") {
+    const t = (box.querySelector("[data-pbnew]")?.value || "").trim();
+    if (t) { const list = (((db.settings.myPhrases ||= {})[role()] ||= {})[mode] ||= []);
+      if (!list.includes(t)) list.unshift(t); if (list.length > 30) list.pop();
+      save(); toast("저장했어요. 이제 모든 기록에서 이 문장이 떠요"); }
+    st.adding = false;
+  }
+  if (a === "fedit") st.edit = !st.edit;
+  if (a === "fdel") { const list = db.settings.myPhrases?.[role()]?.[mode]; const ix = list ? list.indexOf(v) : -1; if (ix >= 0) { list.splice(ix, 1); save(); } }
   box.outerHTML = pbHtml(target, mode);
 }, true);
 
@@ -2715,7 +2735,7 @@ function renderSheetInner() {
     const d = s.draft || { soap: { S: "", O: "", A: "", P: "" } };
     const ph = PHRASES[role()];
     body = `
-      <p class="muted small" style="margin:0 0 10px">SOAP는 평가한 날처럼 필요할 때만 써요.${aiOn() ? " 평가 점수가 있는 날은 <b>기록 완료</b> 때 저절로 만들어져요." : " 아래 자주 쓰는 문구를 눌러 채울 수 있어요."}</p>
+      <p class="muted small" style="margin:0 0 10px">SOAP는 평가한 날이나 <b>케이스 스터디·발표 준비</b>처럼 필요할 때만 써요. 매 회기는 치료기록이면 충분해요.${aiOn() ? " 평가 점수가 있는 날은 <b>기록 완료</b> 때 저절로 만들어져요." : " 아래 자주 쓰는 문구를 눌러 채울 수 있어요."}</p>
       ${aiOn() && !(s.draft && Object.values(s.draft.soap).some((v) => v.trim())) ? `<button class="btn block" data-x="aiSoap" style="margin-bottom:10px" ${isBusy ? "disabled" : ""}>${icon("spark", 18)}지금 SOAP 만들기</button>` : ""}
       ${aiOn() && s.draft && Object.values(s.draft.soap).some((v) => v.trim()) ? `<button class="btn ghost block" data-x="aiSoap" style="margin-bottom:10px;height:36px;font-size:14px" ${isBusy ? "disabled" : ""}>${icon("retry", 15)}다시 만들기</button>` : ""}
       ${isBusy ? `<div class="note-tip info" style="margin:0 0 10px"><span class="spin"></span><span class="spacer">${esc(s.busyText)}</span><b id="busyEl"></b></div>` : ""}
