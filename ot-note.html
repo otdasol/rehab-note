@@ -2115,7 +2115,7 @@ function renderRecbar() {
   bar.classList.add("show"); fab.classList.add("on"); fab.innerHTML = icon("stop");
   const s = findSession(recording.id) || todaySession(recording.id);
   $("#recWho").textContent = `${slotName(s)} · 말로 남기기`;
-  $("#recHint").textContent = ROLE[role()].hint.join(" · ");
+  $("#recHint").textContent = `말하면 이 ${who()}의 치료기록에 입력돼요`;
   const tick = () => {
     if (!recording) return;
     const sec = Math.floor((Date.now() - recording.startedAt) / 1000);
@@ -2672,6 +2672,7 @@ function renderSheetInner() {
           <button class="sec-copy" data-x="copyRecord" aria-label="치료기록 복사">${icon("copy", 16)}</button></div>
         ${s.status === "questions" ? qChipsHtml(s) : ""}
         <textarea data-rec="1" rows="6" style="margin-top:10px" placeholder="위에서 고르면 여기에 자동으로 채워져요">${esc(recordText(s))}</textarea>
+        ${aiOn() && !s.finalized ? `<button class="btn block" data-x="aiRecord" style="margin-top:8px" ${isBusy || !(hasLog(s) || s.transcript.trim()) ? "disabled" : ""}>${icon("spark", 16)}AI로 정리 <span class="small" style="font-weight:600;opacity:.75">· 복사해서 바로 붙여 넣는 문장으로</span></button>` : ""}
         ${cloudVoice(s) && !s.finalized ? `<p class="muted small" style="margin:8px 0 0">아래 <b>기록 완료</b>를 누르면 AI가 문장을 다듬고${needSoap(s) ? " SOAP까지 만든 뒤" : ""} 완성해요.</p>` : ""}
         ${s.rec ? `<div class="row" style="margin-top:8px;gap:8px"><button class="btn" style="flex:1" data-x="resetRecord">${icon("retry", 16)}고른 내용으로 다시</button></div>` : ""}
       </div>
