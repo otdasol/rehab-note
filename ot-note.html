@@ -1112,7 +1112,7 @@ function save() {
 const uid = () => crypto.randomUUID().slice(0, 8);
 const today = () => new Date().toLocaleDateString("sv-SE");
 
-function emptyLog() { return { fees: [], minutes: "", items: [], assist: "", response: [], note: "", acts: [], feeMin: {} }; }
+function emptyLog() { return { fees: [], minutes: "", items: [], assist: "", response: [], note: "", acts: [], feeMin: {}, done: {} }; } // done: 치료 항목별 보조 수준 (항목 누르면 팝업으로 고름)
 // 병원판 치료 시간은 수가별로 적는다: 수가를 누르고 시간을 누르면 "그 수가 N분"이 치료 하나로 들어가고, 다음 수가를 누르면 새 치료가 이어진다.
 // l.minutes는 수가별 시간의 합(통계·산정 기준·기존 기록과 호환). 수가가 없으면 예전처럼 시간 하나만 적는다.
 const feeMinOf = (l) => (l.feeMin ||= {});
@@ -1429,10 +1429,12 @@ function composeRecord(s) {
   // 연하·보행은 아래 상세 문장에 이미 들어가므로 같은 말을 두 번 쓰지 않는다
   const gaitDetail = l.pt && (l.pt.aid.length || l.pt.dist || l.pt.reps);
   const items = l.items.filter((x) => !((x === "연하 훈련" || x === "삼킴 훈련" || x === "섭식·연하 훈련") && hasSwal(l.swal)) && !(x === "보행 훈련" && gaitDetail));
-  if (items.length) lines.push(`- ${items.join(", ")} 시행함`);
+  const leveled = items.filter((x) => l.done?.[x]); const plain = items.filter((x) => !l.done?.[x]);
+  lines.push(...leveled.map((x) => `- ${x}: ${koA(l.done[x])} 수준으로 수행함`));
+  if (plain.length) lines.push(`- ${plain.join(", ")} 시행함`);
   lines.push(...swalLines(l.swal), ...ptLines(l.pt));
   if (adlLine(l)) lines.push(adlLine(l));
-  if (l.assist) lines.push(role() === "SLPA" ? `- ${l.assist === "독립" ? "단서 없이 수행함" : `${l.assist} 수준에서 수행함`}` : `- ${l.assist} 수준으로 수행함`);
+  if (l.assist) lines.push(role() === "SLPA" ? `- ${l.assist === "독립" ? "단서 없이 수행함" : `${koA(l.assist)} 수준에서 수행함`}` : `- ${koA(l.assist)} 수준으로 수행함`);
   if (l.response.length) lines.push(`- 치료 중 ${l.response.join(", ")}`);
   if (l.note.trim()) lines.push(`- ${l.note.trim()}`);
   const memo = memoText(s);
@@ -1513,7 +1515,7 @@ function sessionContext(s) {
     `슬롯: ${slotName(s)} · ${sessionNumber(s)}회기 · 진단명: ${s.dx || "(미입력)"}`,
     isCenter() ? `아동발달센터 ${s.kind || "정규"} 회기(50분)` : "",
     l.acts?.length ? `오늘 활동: ${l.acts.map((a) => actLine(a).slice(2)).join(" / ")}${l.parentNote?.trim() ? ` / 보호자 안내: ${l.parentNote.trim()}` : ""}` : "",
-    `오늘 일지: 수가 ${feesOf(s).map(feeLabel).join(", ") || "-"} · 시간 ${l.minutes || "?"}분 · 중재 ${l.items.join(", ") || "-"} · 보조 수준 ${l.assist || "-"} · 반응 ${l.response.join(", ") || "-"}${l.note ? ` · 특이사항 ${l.note}` : ""}`,
+    `오늘 일지: 수가 ${feesOf(s).map(feeLabel).join(", ") || "-"} · 시간 ${l.minutes || "?"}분 · 중재 ${l.items.map((i) => (l.done?.[i] ? `${i}(${koA(l.done[i])})` : i)).join(", ") || "-"}${l.assist ? ` · 보조 수준 ${koA(l.assist)}` : ""}${l.response.length ? ` · 반응 ${l.response.join(", ")}` : ""}${l.note ? ` · 특이사항 ${l.note}` : ""}`,
     hasSwal(l.swal) ? `오늘 연하치료:\n${swalLines(l.swal).join("\n")}` : "",
     hasAdl(l) ? `오늘 ${adlLine(l).slice(2)}` : "",
     hasPt(l.pt) ? `오늘 물리치료 상세:\n${ptLines(l.pt).join("\n")}` : "",
@@ -2089,7 +2091,7 @@ function renderNotes() {
     <span class="spacer small"><b>⚠ 아직 기록을 완료하지 않은 ${who()} ${notYet.length}명</b><br>${esc(notYet.slice(0, 5).map((s) => `${s.time} ${s.label}${who()}`).join(", "))}${notYet.length > 5 ? " 외" : ""}</span>
     <button class="btn" data-openslot="${notYet[0].id}" style="height:36px;padding:0 12px;font-size:13px;flex:none">열기</button></div>` : "";
   if (!list.length) {
-    $("#notes").innerHTML = warnHtml + `<div class="empty-state"><div class="big"><img src="./design/mascot-desk.webp" alt=""></div><p><b>아직 남긴 기록이 없어요</b></p><p class="small">환자를 눌러 오늘 한 치료를 탭으로 골라 보세요.</p></div>`;
+    $("#notes").innerHTML = warnHtml + `<div class="empty-state"><div class="big"><img src="./design/mascot-desk.webp" alt=""></div><p><b>아직 남긴 기록이 없어요</b></p><p class="small">환자를 눌러 수가와 치료를 탭으로 골라 보세요.</p></div>`;
     return;
   }
   const waiting = studentOn() ? list.filter((s) => s.review?.status === "pending") : [];
@@ -2140,7 +2142,8 @@ const LOG_ITEMS = {
 const ASSIST = ["indep", "mod I", "SBA", "CGA", "min A", "mod A", "max A", "dep"];
 // 칩에만 붙는 한국어 풀이. 기록 글에는 임상에서 쓰는 약어 그대로 들어간다.
 const ASSIST_KO = { indep: "독립", "mod I": "도구 쓰면 독립", SBA: "옆에서 지켜봄", CGA: "손 대고 대기", "min A": "최소 도움", "mod A": "중간 도움", "max A": "최대 도움", dep: "전적 도움" };
-const assistChip = (a) => `${esc(a)}${ASSIST_KO[a] ? `<small class="ko">${ASSIST_KO[a]}</small>` : ""}`;
+const assistChip = (a) => `${esc(ASSIST_KO[a] || a)}${ASSIST_KO[a] ? `<small class="ko">${esc(a)}</small>` : ""}`; // 한글 먼저, 영문 약어는 작게
+const koA = (a) => ASSIST_KO[a] || a; // 기록 글에도 한글로
 
 // ---------- 물리치료 상세 기록 ----------
 // 물리요법(장비)·보행·운동·활력징후를 탭으로 고르면 치료기록 문장과 AI 입력에 들어간다.
@@ -2411,15 +2414,15 @@ function pbBank(mode) {
     chief: kid ? { desc: ["보호자: {d} 어렵다고 함", "보호자: {d} 늘었다고 함", "보호자: {d} 걱정된다고 함", "보호자: 집에서 {d} 연습 중이라고 함"], free: [...(ph.S || []), "보호자: 특이 사항 없다고 함"] }
       : { desc: ["{d} 어려움 호소함", "{d} 시 통증 호소함", "{d} 시 불안감 호소함", "{d} 혼자 하고 싶다고 함", "{d} 이전보다 편해졌다고 함"],
         free: ["특이 호소 없음", ...(ph.S || []), "퇴원 후 집으로 가고 싶다고 함", "보호자 보고상 병동 내 수행 향상됨"] },
-    perform: { desc: [...lvls().map((l) => `{d} ${l} 수준으로 수행함`), ...(kid ? ["{d} 자발적으로 시도함", "{d} 중 회피 반응 보임"] : ["{d} 보조도구 사용하여 수행함", "{d} 중 보상 동작 보임", "{d} 중 휴식 필요함"])],
+    perform: { desc: [...lvls().map((l) => `{d} ${koA(l)} 수준으로 수행함`), ...(kid ? ["{d} 자발적으로 시도함", "{d} 중 회피 반응 보임"] : ["{d} 보조도구 사용하여 수행함", "{d} 중 보상 동작 보임", "{d} 중 휴식 필요함"])],
       free: ph.O || [] },
     opinion: { desc: ["{d} 향상됨", "{d} 점진적 향상 보임", "{d} 유지됨", "{d} 변화 없음", "{d} 저하됨", kid ? "{d} 촉구 수준 감소함" : "{d} 보조 수준 감소함", kid ? "{d} 참여 시간 증가함" : "{d} 수행 시간 단축됨", kid ? "{d} 자발적 시도 늘어남" : "{d} 안정성 향상됨"],
       free: [kid ? "초기 평가 대비 전반적 참여 향상됨" : "초기 평가 대비 전반적 기능 향상됨", ...(ph.A || []), "치료 참여도 양호함", kid ? "보호자 목표 향해 진전 보임" : "보호자 협조 양호함",
         "기능 향상 위해 지속적 치료 필요한 것으로 사료됨"] },
-    problem: { desc: [...lvls(kid ? ["독립"] : ["indep", "mod I"]).map((l) => `{d} 시 ${l} 필요함`), "{d} 저하", "{d} 제한",
+    problem: { desc: [...lvls(kid ? ["독립"] : ["indep", "mod I"]).map((l) => `{d} 시 ${koA(l)} 필요함`), "{d} 저하", "{d} 제한",
         ...(kid ? ["{d} 어려움 보임", "{d} 시 회피 반응 보임", "{d} 지속시간 짧음", "{d} 시 정서 반응 보임"] : ["{d} 시 통증으로 제한됨", "{d} 시 보상 동작 보임", "{d} 지구력 저하로 지속 어려움", "{d} 시 낙상 위험 있음"])],
       free: kid ? ["감각 조절 어려움", "주의 집중 시간 짧음", "활동 전환 어려움"] : ["안전 인식 부족", "인지 저하로 단계 수행 어려움", "지구력 저하", "보호자 부양 부담"] },
-    goal: { desc: [...lvls(kid ? ["전체 신체 촉구"] : ["max A", "dep"]).map((l) => `{d} ${l} 수준으로 수행`), kid ? "{d} 자발적으로 수행" : "{d} 독립적으로 수행", kid ? "{d} 5분 이상 지속" : "{d} 통증 없이 수행"],
+    goal: { desc: [...lvls(kid ? ["전체 신체 촉구"] : ["max A", "dep"]).map((l) => `{d} ${koA(l)} 수준으로 수행`), kid ? "{d} 자발적으로 수행" : "{d} 독립적으로 수행", kid ? "{d} 5분 이상 지속" : "{d} 통증 없이 수행"],
       free: kid ? ["보호자 목표(COPM) 수행도 2점 이상 향상"] : ["낙상 없이 병동 내 이동", "보호자 도움 줄이기", "가정 복귀 위한 ADL 독립"] },
     achieve: { desc: ["달성", "부분 달성", "진행 중", "미달성", "목표 수정 필요"], free: [] },
     plan: { desc: ["{d} 훈련 지속 예정", "{d} 난이도 상향 예정", "{d} 과제 지향 훈련 예정", kid ? "{d} 가정 연계 활동 안내 예정" : "{d} 보상 전략 교육 예정"],
@@ -2517,7 +2520,7 @@ function ideaHtml(s, it, i) {
     ${it.observe ? `<p class="small" style="margin:6px 0 0"><b>관찰·기록</b> ${esc(it.observe)}</p>` : ""}
     ${it.evidence ? `<p class="small" style="margin:6px 0 0"><b>근거</b> ${esc(it.evidence)}</p>` : ""}
     ${it.record_example ? `<p class="small" style="margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--surface-2)">✎ ${esc(it.record_example)}</p>` : ""}
-    <button class="btn" data-idea="${i}" style="height:32px;padding:0 12px;font-size:13px;margin-top:8px">${added ? "✓ 오늘 한 치료에 들어감" : "+ 오늘 한 치료에 추가"}</button>
+    <button class="btn" data-idea="${i}" style="height:32px;padding:0 12px;font-size:13px;margin-top:8px">${added ? "✓ 새로 한 치료에 들어감" : "+ 새로 한 치료에 추가"}</button>
   </details>`;
 }
 /** 코치 노트: 예전의 "치료 아이디어"와 "슈퍼비전"을 하나로. 다음 회기를 위한 이론 한 줄 + 아이디어. 정체 신호가 있으면 케이스 상담으로 이어 준다. */
@@ -2585,6 +2588,7 @@ function askSupervisor(fn) { supAction = fn; showLock("supchk"); }
 
 let sheetFor = null, sheetTab = "record", catGroup = null;
 let qOpen = null; // 기록 카드의 빨간 확인 표시 중 말풍선이 열린 질문 id
+let pickFor = null; // '새로 한 치료'에서 보조 수준 팝업이 열린 항목 이름
 let secOpen = {}, renderedAcc = {}; // 기록 시트 접이식 섹션: 치료사가 손으로 연/닫은 상태(재렌더에도 유지)와 마지막으로 그린 상태
 const itemsMore = new Set(); // "오늘 한 치료" 목록을 다 펼친 세션 (자주 쓰는 것만 보이게 접어 두는 기본값)
 let infoOpen = false; // 세션 위쪽 환자 정보 펼침. 표시가 없는 새 칸만 펼쳐서 연다.
@@ -2605,7 +2609,7 @@ function completeBar(s, isBusy) {
 function openSheet(id, tabName) {
   const s0 = findSession(id); if (s0) s0.confirmWhy = false;
   infoOpen = !s0?.label;
-  sheetFor = id; sheetTab = tabName || "record"; jointPick = null; qOpen = null; secOpen = {}; renderedAcc = {};
+  sheetFor = id; sheetTab = tabName || "record"; jointPick = null; qOpen = null; pickFor = null; secOpen = {}; renderedAcc = {};
   renderSheet(); if (!$("#sheet").open) $("#sheet").showModal();
   if (sheetTab === "record" && !s0?.finalized) tipShow("record");
 }
@@ -2648,21 +2652,18 @@ function renderSheetInner() {
       ${acc("time", "치료 시간", l.minutes ? `합계 ${esc(String(l.minutes))}분 ✓` : "눌러서 고르기", `${l.fees.length && !isCenter() ? `<span class="muted small">→ <b>${esc(fees.find((x) => x.id === (l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)))?.name || "")}</b>에 붙어요</span>` : ""}
         <div>${(() => { const cur = l.fees.length && !isCenter() ? String(feeMinOf(l)[l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)] || "") : String(l.minutes); return chipRow(minutesList().map(String), "minutes", (v) => cur === v, (v) => `${v}분`); })()}</div>
         <input data-logf="minutes" inputmode="numeric" value="${esc(l.fees.length && !isCenter() ? feeMinOf(l)[l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)] || "" : l.minutes)}" placeholder="직접 입력 (분)" style="margin-top:8px">`, l.fees.length && !isCenter() ? !feeMinOf(l)[l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)] : !l.minutes, "var(--soap)", "cal")}
-      ${isCenter() ? actsCard(s) : acc("items", "오늘 한 치료", l.items.length ? `${esc(l.items.slice(0, 2).join(" · "))}${l.items.length > 2 ? ` 외 ${l.items.length - 2}` : ""} ✓` : "여러 개 고를 수 있어요", `<div>${chipRow(shownItems, "items", (v) => l.items.includes(v))}</div>
+      ${isCenter() ? actsCard(s) : acc("items", "새로 한 치료", l.items.length ? `${esc(l.items.slice(0, 2).join(" · "))}${l.items.length > 2 ? ` 외 ${l.items.length - 2}` : ""} ✓` : "눌러서 고르기", `<p class="muted small" style="margin:0 0 8px">치료를 누르면 ${assistWord()} 수준을 고르고 바로 치료기록에 들어가요. <b>최초 입력하면 고정돼요~</b></p>
+        <div>${chipRow(shownItems, "items", (v) => l.items.includes(v))}</div>
+        ${pickFor ? `<div class="q-bubble" style="border-color:var(--eval)"><div class="q-b-q">${esc(pickFor)} — ${assistWord()} 수준</div>
+          <div class="chips">${assistList().map((a) => `<button class="chip" data-pick="${esc(a)}">${assistChip(a)}</button>`).join("")}<button class="chip" data-pick="">해당 없음</button></div>
+          ${l.items.includes(pickFor) ? `<button class="chip" data-pickdel style="margin-top:8px;color:var(--rec);border-color:var(--rec)">이 치료 빼기</button>` : ""}</div>` : ""}
         ${shownItems.length < items.length ? `<button class="chip" data-x="moreItems" style="margin-top:6px">+ 나머지 ${items.length - shownItems.length}개 더 보기</button>` : ""}
         <div class="row" style="margin-top:8px"><input id="customItem" placeholder="목록에 없는 치료"><button class="btn" data-x="addItem">추가</button></div>`, !l.items.length, "var(--eval)", "edit")}
-      ${swalCard(s)}${ptCard(s)}${adlCard(s)}
-      ${acc("assist", `${assistWord()} 수준 · 반응`, [l.assist, ...l.response].filter(Boolean).length ? `${esc([l.assist, ...l.response].filter(Boolean).slice(0, 3).join(" · "))} ✓` : "눌러서 고르기", `<div class="chips">${assistList().map((v) => `<button class="chip ${l.assist === v ? "on" : ""}" data-log="assist" data-v="${esc(v)}">${assistChip(v)}</button>`).join("")}</div>
-        <b style="display:block;margin-top:14px">${isCenter() ? "아동 반응" : "대상자 반응"}</b>
-        <div style="margin-top:8px">${chipRow(responseList(), "response", (v) => l.response.includes(v))}</div>
-        <b style="display:block;margin-top:14px">오늘 달라진 점 · 특이사항</b>
-        ${s.fromPrev && !l.note.trim() ? `<p class="small" style="margin:4px 0 0;color:var(--warn)">지난 회기와 같게 채웠어요. 매일 같은 기록은 심사에서 반복 기록으로 보일 수 있으니 달라진 점을 한 줄 남겨 주세요.</p>` : ""}
-        <input data-logf="note" id="noteInput" value="${esc(l.note)}" placeholder="예: 숟가락 사용 시 verbal cue 2회로 줄어듦" style="margin-top:8px">`, !(l.assist || l.response.length || l.note.trim()) || !!s.confirmWhy, "var(--coach)", "spark")}
-      <div class="card"><div class="row"><b>메모</b><span class="spacer"></span><span class="muted small">선택</span></div>
-        <div class="hint">${r.hint.map((h) => `<span>${esc(h)}</span>`).join("")}</div>
-        <textarea data-f="transcript" rows="3" style="margin-top:10px" placeholder="${esc(r.example)}">${esc(s.transcript)}</textarea>
-        <button class="btn ${isRec ? "danger" : ""} block mic-only" style="margin-top:8px" data-x="rec" ${!canRec || isBusy ? "disabled" : ""}>${icon(isRec ? "stop" : "mic", 18)}${isRec ? "말하기 끝" : "말로 남기기"}</button>
-        <p class="muted small" style="margin:8px 0 0">${PERSONAL ? "회기가 끝난 뒤 달라진 점을 짧게 적어 주세요. 이름은 적지 마세요." : `회기가 끝난 뒤 선생님이 정리하며 말해 주세요. <b>천천히, 또박또박</b> 말하면 약어(min A, ROM 등)도 잘 알아들어요. ${cloudVoice(s) ? "글로 바꾼 뒤 AI가 아래 치료기록까지 정리해요." : "말은 폰 안에서만 글로 바뀌고, 소리·글은 밖으로 나가지 않아요."} 이름은 말하지 마세요.`}</p></div>
+      ${swalCard(s)}${ptCard(s)}
+      <div class="card"><div class="row"><b>특이사항</b><span class="spacer"></span><span class="muted small">선택</span></div>
+        ${s.fromPrev && !l.note.trim() ? `<p class="small" style="margin:8px 0 0;color:var(--warn)">지난 회기와 같게 채웠어요. 매일 같은 기록은 심사에서 반복 기록으로 보일 수 있으니 달라진 점을 한 줄 남겨 주세요.</p>` : ""}
+        <input data-logf="note" id="noteInput" value="${esc(l.note)}" placeholder="예: 통증 호소 · 컨디션 저하 · 보호자 면담" style="margin-top:8px">
+        ${s.transcript?.trim() ? `<label class="field" style="margin:10px 0 0">말로 남긴 메모<textarea data-f="transcript" rows="3">${esc(s.transcript)}</textarea></label>` : ""}</div>
       ${isBusy ? `<div class="note-tip info" style="margin:0 0 10px"><span class="spin"></span><span class="spacer">${esc(s.busyText)}</span><b id="busyEl"></b></div>` : ""}
       ${s.lastError ? `<div class="note-tip err" style="margin:0 0 10px"><span class="spacer">⚠ ${esc(s.lastError)}</span>
         ${audioRetry[s.id] ? `<button class="btn" style="height:32px;padding:0 10px;font-size:13px" data-x="retry">${icon("retry", 15)}다시 변환</button>` : ""}</div>` : ""}
@@ -2735,7 +2736,7 @@ function renderSheetInner() {
   const labels = [...new Set([...used.sort((a, b) => a.length - b.length || a.localeCompare(b)), ...freeLabels(4)])];
   const p = patientOf(s);
   const tabs = [["record", "치료기록", "edit"], ["eval", `평가${s.tools.length ? ` ${s.tools.length}` : ""}`, "ruler"], ["soap", "SOAP", "doc"]];
-  const AREA_HEAD = { record: ["Record", "치료기록", "오늘 한 치료를 눌러 고르면 글이 돼요"], eval: ["Assessment", "평가", "평가한 날만 · 도구 이름과 점수"], soap: ["SOAP note", "SOAP", "평가한 날 완료하면 저절로 채워져요"] };
+  const AREA_HEAD = { record: ["Record", "치료기록", "수가와 치료를 누르면 글이 돼요"], eval: ["Assessment", "평가", "평가한 날만 · 도구 이름과 점수"], soap: ["SOAP note", "SOAP", "평가한 날 완료하면 저절로 채워져요"] };
   $("#sheet").dataset.area = sheetTab;
   $("#sheet").innerHTML = `
     <div class="full-head"><div class="wrap row">
@@ -2896,6 +2897,22 @@ $("#sheet").addEventListener("click", (e) => {
     save(); renderSheet();
     $(`#sheet [data-tai="${+b.dataset.taadd}|${t.areas.length - 1}"]`)?.focus(); return;
   }
+  if (b.dataset.pick !== undefined) { // 새로 한 치료: 보조 수준을 고르면 바로 기록에 고정
+    const l = s.log; const item = pickFor; pickFor = null;
+    if (item) {
+      if (!l.items.includes(item)) l.items.push(item);
+      (l.done ||= {})[item] = b.dataset.pick;
+      if (!b.dataset.pick) delete l.done[item];
+      if (!s.finalized && s.status !== "busy") settle(s);
+      refreshRecordBox(s); save(); toast("치료기록에 추가되었습니다");
+    }
+    renderSheet(); return;
+  }
+  if (b.dataset.pickdel !== undefined) { // 잘못 눌렀을 때 빼기
+    const l = s.log; const item = pickFor; pickFor = null;
+    if (item) { l.items = l.items.filter((x) => x !== item); if (l.done) delete l.done[item]; refreshRecordBox(s); save(); }
+    renderSheet(); return;
+  }
   if (b.dataset.tadel) {
     const [ti, ai] = b.dataset.tadel.split("|").map(Number);
     const t = s.tools[ti]; t.areas.splice(ai, 1); saveAreasTpl(t); save(); renderSheet(); return;
@@ -2943,6 +2960,8 @@ $("#sheet").addEventListener("click", (e) => {
   if (b.dataset.adl) { const a = adlOf(s); a[b.dataset.adl] = a[b.dataset.adl] === b.dataset.v ? "" : b.dataset.v; if (!s.finalized && s.status !== "busy") settle(s); save(); renderSheet(); renderSummary(); return; }
   if (b.dataset.log) { // 시간·보조 수준은 하나만, 수가·중재·반응은 여러 개
     const l = s.log; const k = b.dataset.log; const v = b.dataset.v;
+    if (k === "fees" && !l.fees.includes(v)) secOpen.time = true; // 수가를 고르면 치료 시간이 바로 열린다
+    if (k === "items") { pickFor = pickFor === v ? null : v; renderSheet(); return; } // 새로 한 치료: 누르면 보조 수준 팝업
     if (k === "minutes" && l.fees.length && !isCenter()) { // 활성 수가(마지막에 누른 수가)에 시간을 붙인다
       const fid = l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1); const fm = feeMinOf(l);
       fm[fid] = String(fm[fid]) === v ? "" : v; if (!fm[fid]) delete fm[fid]; sumFeeMin(l);
@@ -2997,7 +3016,11 @@ $("#sheet").addEventListener("click", (e) => {
   if (x === "moreItems") { itemsMore.add(s.id); renderSheet(); return; }
   if (x === "chartPhoto") { pickChartPhoto(s); return; }
   if (x === "copyRecord") { copy(recordText(s), "치료기록을 복사했어요"); return; }
-  if (x === "copySession") { copy(sessionText(s)); return; }
+  if (x === "copySession") {
+    copy(sessionText(s));
+    if (!db.settings.copyTold) { db.settings.copyTold = 1; save(); setTimeout(() => toast("원하는 곳에 붙여 넣을 수 있어요. 개인정보 보호에 주의하세요."), 1400); } // 최초 1회 안내
+    return;
+  }
   if (x === "copySoap") { if (s.draft) copy(["S", "O", "A", "P"].map((k) => `${k}: ${sectionText(s, k)}`).join("\n"), "SOAP를 복사했어요"); return; }
   if (x === "resetRecord") { s.rec = null; if (!s.finalized) settle(s); save(); renderSheet(); return; }
   if (x === "aiRecord") busy(s, "AI가 치료기록을 정리하는 중…", () => draftRecord(s));
@@ -3008,7 +3031,7 @@ $("#sheet").addEventListener("click", (e) => {
     // 수가 시간 기준에 맞지 않아도 한 번만 되묻는다
     const why = confirmReason(s);
     if (why && !s.confirmWhy) { // 이유를 버튼 바로 위에 띄우고, 한 번 더 누르면 그대로 완료
-      s.confirmWhy = true; secOpen.assist = true; renderSheet(); // '달라진 점' 칸이 접혀 있으면 펼친다
+      s.confirmWhy = true; renderSheet();
       if (!feeWarnings(s).length) $("#noteInput")?.focus();
       return;
     }
@@ -3492,7 +3515,7 @@ function plateauOf(p) {
   const ranks = (xs) => xs.map(({ s }) => assistRank(s.log.assist)).filter((x) => x !== null);
   const recent = ranks(done.filter(({ day }) => day > cut)), prior = ranks(done.filter(({ day }) => day <= cut && day > cut2));
   if (recent.length >= 2 && prior.length >= 2 && Math.min(...recent) >= Math.min(...prior))
-    out.push(`2주째 ${isCenter() ? "촉구" : "보조"} 수준이 ${assistList()[Math.min(...recent)]}에서 나아지지 않았어요`);
+    out.push(`2주째 ${isCenter() ? "촉구" : "보조"} 수준이 ${koA(assistList()[Math.min(...recent)])}에서 나아지지 않았어요`);
   for (const [name, t] of Object.entries(scoreTrends(p))) {
     const pts = t.points.filter((x) => !isNaN(parseFloat(x.v)));
     if (pts.length < 2) continue;
