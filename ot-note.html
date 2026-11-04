@@ -1312,9 +1312,13 @@ function toolText(t) {
 const toolFilled = (t) => t.score !== "" || t.note?.trim() || t.areas?.some((a) => a.v !== "");
 /** 치료사가 직접 적은 영역 이름을 도구별로 기기에 저장해, 다음 기록·다른 환자 때 자동으로 띄운다 (앱이 공식 문항을 제공하는 게 아님) */
 function saveAreasTpl(tool) {
+  // 더하기만 한다 — 한 번 적은 영역 이름은 기기에서 지워지지 않는다. (오늘 세션에서 줄을 빼거나 이름을 지우는 중이어도
+  // 다음 기록·다른 환자의 자동 생성 틀은 그대로. 과거 세션에 이미 적은 값도 각 세션에 그대로 남는다.)
   const tpl = (db.settings.toolAreas ||= {});
   const names = (tool.areas || []).map((a) => a.n.trim()).filter(Boolean);
-  if (names.length) tpl[tool.name] = names; else delete tpl[tool.name];
+  if (!names.length) return;
+  const old = tpl[tool.name] || [];
+  tpl[tool.name] = [...old, ...names.filter((n) => !old.includes(n))];
 }
 const areasFromTpl = (name) => (db.settings.toolAreas?.[name] || []).map((n) => ({ n, v: "" }));
 
