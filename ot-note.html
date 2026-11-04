@@ -15,7 +15,7 @@
   /* 휴대폰이 다크 모드여도 늘 흰 배경으로 쓴다. 색은 아이콘의 청록색에 맞춘다. */
   :root {
     color-scheme: light;
-    --bg: #F7F9F9; --surface: #FFFFFF; --surface-2: #F0F4F4; --ink: #15282C; --ink-2: #3B4D52; --muted: #6E7F84; --line: #E2EAEA;
+    --bg: #F9F7F2; --surface: #FFFFFF; --surface-2: #F2F1EA; --ink: #15282C; --ink-2: #3B4D52; --muted: #6E7F84; --line: #E6E3D9; /* 흰 화면 지적: 차가운 회색 → 따뜻한 크림 톤 */
     --primary: #0E7C7B; --primary-ink: #FFFFFF; --primary-soft: #E2F3F1;
     --teal: #12857F; --teal-soft: #E2F6F3;
     --warn: #C2660A; --warn-soft: #FFF2DE; --ok: #0A8754; --ok-soft: #E1F5EB; --rec: #E5484D; --rec-soft: #FFE9EA;
@@ -140,6 +140,18 @@
   details.acc[data-acc^="soap"] { --sec: var(--soap); }
   details.acc[data-acc] { border-color: color-mix(in srgb, var(--sec, var(--line)) 40%, var(--line)); background: color-mix(in srgb, var(--sec, var(--surface)) 7%, var(--surface)); }
   details.acc[data-acc] > .acc-sum .acc-title { color: color-mix(in srgb, var(--sec, var(--ink)) 72%, var(--ink)); }
+  .sec-ico { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: #fff; flex: none; }
+  .sec-ico .icon { width: 15px; height: 15px; }
+  /* 최초 1회 가이드: 실제 화면 위 점선 상자 + 말풍선 (마미톡식 코치마크) */
+  #guide { position: fixed; inset: 0; z-index: 60; background: rgba(11,15,25,.55); }
+  #guide .g-hole { position: absolute; border: 2.5px dashed #fff; border-radius: 18px; background: rgba(255,255,255,.08); pointer-events: none; }
+  #guide .g-tip { position: absolute; left: 24px; right: 24px; display: flex; gap: 12px; align-items: flex-start; background: var(--surface); border-radius: 18px; padding: 14px 16px; box-shadow: 0 12px 32px rgba(0,0,0,.28); }
+  #guide .g-tip b { font-size: 16.5px; } #guide .g-tip p { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); line-height: 1.5; }
+  #guide .g-foot { position: absolute; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; padding: 0 22px; }
+  #guide .g-foot button { background: none; border: 0; color: #fff; font-weight: 800; font-size: 15.5px; padding: 10px; cursor: pointer; }
+  #guide .g-next { color: #A7EFE6; }
+  #guide .g-dots i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.4); margin: 0 3px; }
+  #guide .g-dots i.on { background: #fff; }
   .consent-chip { display: block; margin: 6px 0 0 auto; border: 1.5px solid var(--coach); color: var(--coach); background: transparent; border-radius: 8px; font-size: 11.5px; font-weight: 800; padding: 3px 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { flex: none; white-space: nowrap; height: 44px; padding: 0 15px; border-radius: 99px; background: var(--surface-2); font-weight: 700; font-size: 14.5px; color: var(--ink-2); }
@@ -273,6 +285,10 @@
   body.kid .slot-card { border-radius: 24px; }
   body.kid .avatar { border-radius: 50%; background: #FFF1D9; color: #B4621B; }
   body.kid .slot-card.empty .avatar { background: var(--surface-2); color: var(--muted); }
+  /* 환자별 파스텔 타일: 라벨로 색을 정해 같은 환자는 늘 같은 색 (마미톡식 친숙한 색감) */
+  body .avatar.av1 { background: #E3F0FB; color: #3E7BC0; } body .avatar.av2 { background: #ECE7FA; color: #7A63C9; }
+  body .avatar.av3 { background: #FBE7EC; color: #C9566F; } body .avatar.av4 { background: #FBF2D9; color: #B0821F; }
+  body .avatar.av5 { background: #E2F4E8; color: #3E9A60; } body .avatar.av6 { background: #FCEBDD; color: #C06A2E; }
   body.kid .card { border-radius: 24px; }
   body.kid .fab { box-shadow: 0 8px 22px rgba(233,92,80,.35), 0 0 0 5px #FFF1E6; }
   .empty-state { text-align: center; padding: 36px 16px 48px; color: var(--muted); }
@@ -409,6 +425,9 @@
   /* 세션 탭: 영역 색으로 켜진다 */
   .seg.areas button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
   .seg.areas button .icon { width: 16px; height: 16px; }
+  .seg.areas button[data-tab2="record"] { color: var(--rec-area); background: color-mix(in srgb, var(--rec-area) 9%, transparent); }
+  .seg.areas button[data-tab2="eval"] { color: var(--eval); background: color-mix(in srgb, var(--eval) 9%, transparent); }
+  .seg.areas button[data-tab2="soap"] { color: var(--soap); background: color-mix(in srgb, var(--soap) 9%, transparent); }
   .seg.areas button[data-tab2="record"].on { background: var(--rec-area); color: #fff; }
   .seg.areas button[data-tab2="eval"].on { background: var(--eval); color: #fff; }
   .seg.areas button[data-tab2="soap"].on { background: var(--soap); color: #fff; }
@@ -1268,6 +1287,8 @@ const sorted = () => dayData().sessions.slice().sort((a, b) => a.time.localeComp
 const findSession = (id) => dayData().sessions.find((s) => s.id === id);
 const todaySession = (id) => db.days[today()]?.sessions.find((s) => s.id === id);
 const slotName = (s) => `${s.time} ${s.label ? `${s.label}${who()}` : who()}`;
+/** 라벨 → 파스텔 아바타 색 (같은 환자는 늘 같은 색) */
+const avClass = (label) => (label ? `av${([...label].reduce((a, c) => a + c.charCodeAt(0), 0) % 6) + 1}` : "");
 
 // ---------- 기록 글 만들기 ----------
 function toolText(t) {
@@ -1993,7 +2014,7 @@ function renderToday() {
     html += `<div class="slot">
       <div class="slot-time">${esc(s.time)}${consentChipHtml(s)}</div>
       <div class="slot-card st-${s.status} ${s.status === "empty" && !s.label ? "empty" : ""} ${s.status === "absent" ? "absent" : ""} ${isNow ? "now" : ""}" data-open="${s.id}">
-        <div class="avatar">${esc(s.label?.slice(0, 2) || "+")}</div>
+        <div class="avatar ${avClass(s.label)}">${esc(s.label?.slice(0, 2) || "+")}</div>
         <div class="slot-main"><div class="slot-name">${esc(slotName(s))}${pname(s)}${s.alias ? ` <span class="alias">${esc(s.alias)}</span>` : ""}${s.kind && s.kind !== "정규" ? ` <span class="pill teal" style="padding:2px 7px">${s.kind}</span>` : ""}${s.role && s.role !== role() && ROLE[s.role] ? ` <span class="pill" style="padding:2px 7px">${esc(ROLE[s.role].short)}</span>` : ""}${s.status !== "absent" && sameTime(s) > 1 ? ` <span class="pill info" style="padding:2px 7px">같은 시간 ${sameTime(s)}명</span>` : ""}${!s.finalized && isDue(patientOf(s)) ? ' <span class="pill warn" style="padding:2px 7px">재평가</span>' : ""}${studentOn() && s.review ? ` <span class="pill ${REVIEW[s.review.status][1]}" style="padding:2px 7px">${REVIEW[s.review.status][0]}</span>` : ""}</div><div class="slot-sub">${esc(slotSub(s))}</div></div>
         ${label && !["empty", "final"].includes(s.status) ? `<span class="pill ${cls}">${s.status === "recording" ? '<span class="dot"></span>' : s.status === "busy" ? '<span class="spin" style="width:12px;height:12px;border-width:2px"></span>' : ""}${label}${q ? ` ${q}` : ""}</span>` : ""}
         ${s.status === "final" ? `<button class="start-btn" style="background:var(--primary);color:#fff" data-copyone="${s.id}" aria-label="기록 완료 · 복사">✓ 복사</button>` : ""}
@@ -2596,9 +2617,9 @@ function renderSheetInner() {
     const warns = feeWarnings(s);
     const shownItems = itemsMore.has(s.id) || items.length <= 10 ? items : [...new Set([...l.items, ...items.slice(0, 8)])];
     // 접이식 섹션: 채우면 요약 한 줄로 접히고, 치료사가 손으로 연/닫은 상태는 secOpen이 기억한다. 왼쪽 색 띠로 기능을 구분한다.
-    const acc = (key, title, sum, inner, defOpen, color) => { const open = secOpen[key] ?? false; renderedAcc[key] = open; // 처음엔 모두 접힘(깔끔하게) — 치료사가 연 것만 기억
+    const acc = (key, title, sum, inner, defOpen, color, ico) => { const open = secOpen[key] ?? false; renderedAcc[key] = open; // 처음엔 모두 접힘(깔끔하게) — 치료사가 연 것만 기억
       return `<details class="card acc" data-acc="${key}" ${open ? "open" : ""} style="border-left:4px solid ${color}">
-        <summary class="acc-sum row"><b class="acc-title">${title}</b><span class="spacer acc-sumtext muted small">${sum}</span><span class="acc-arrow">▾</span></summary>
+        <summary class="acc-sum row">${ico ? `<span class="sec-ico" style="background:${color}">${icon(ico, 15)}</span>` : ""}<b class="acc-title">${title}</b><span class="spacer acc-sumtext muted small">${sum}</span><span class="acc-arrow">▾</span></summary>
         <div class="acc-body">${inner}</div></details>`; };
     body = `
       ${doneCard(s)}
@@ -2611,20 +2632,20 @@ function renderSheetInner() {
           ${l.minutes ? `<p class="muted small" style="margin:6px 0 0;text-align:right">합계 ${esc(l.minutes)}분</p>` : ""}</div>` : ""}
         <div class="fee-note ${warns.length ? "warn" : ""}">${warns.length ? `⚠ ${esc(warns[0])}${warns.length > 1 ? ` (외 ${warns.length - 1}건)` : ""}`
           : feesOf(s).length ? esc(feesOf(s).map((f) => `${f.name}: ${f.rule}`).join(" · ")) + (l.minutes ? "" : " · 시간을 넣으면 기준에 맞는지 확인해요")
-          : "수가를 고르면 산정 기준이 여기에 보여요"}</div>`, !l.fees.length, "var(--rec-area)") : ""}
+          : "수가를 고르면 산정 기준이 여기에 보여요"}</div>`, !l.fees.length, "var(--rec-area)", "chart") : ""}
       ${acc("time", "치료 시간", l.minutes ? `합계 ${esc(String(l.minutes))}분 ✓` : "눌러서 고르기", `${l.fees.length && !isCenter() ? `<span class="muted small">→ <b>${esc(fees.find((x) => x.id === (l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)))?.name || "")}</b>에 붙어요</span>` : ""}
         <div>${(() => { const cur = l.fees.length && !isCenter() ? String(feeMinOf(l)[l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)] || "") : String(l.minutes); return chipRow(minutesList().map(String), "minutes", (v) => cur === v, (v) => `${v}분`); })()}</div>
-        <input data-logf="minutes" inputmode="numeric" value="${esc(l.fees.length && !isCenter() ? feeMinOf(l)[l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)] || "" : l.minutes)}" placeholder="직접 입력 (분)" style="margin-top:8px">`, l.fees.length && !isCenter() ? !feeMinOf(l)[l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)] : !l.minutes, "var(--soap)")}
+        <input data-logf="minutes" inputmode="numeric" value="${esc(l.fees.length && !isCenter() ? feeMinOf(l)[l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)] || "" : l.minutes)}" placeholder="직접 입력 (분)" style="margin-top:8px">`, l.fees.length && !isCenter() ? !feeMinOf(l)[l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)] : !l.minutes, "var(--soap)", "cal")}
       ${isCenter() ? actsCard(s) : acc("items", "오늘 한 치료", l.items.length ? `${esc(l.items.slice(0, 2).join(" · "))}${l.items.length > 2 ? ` 외 ${l.items.length - 2}` : ""} ✓` : "여러 개 고를 수 있어요", `<div>${chipRow(shownItems, "items", (v) => l.items.includes(v))}</div>
         ${shownItems.length < items.length ? `<button class="chip" data-x="moreItems" style="margin-top:6px">+ 나머지 ${items.length - shownItems.length}개 더 보기</button>` : ""}
-        <div class="row" style="margin-top:8px"><input id="customItem" placeholder="목록에 없는 치료"><button class="btn" data-x="addItem">추가</button></div>`, !l.items.length, "var(--eval)")}
+        <div class="row" style="margin-top:8px"><input id="customItem" placeholder="목록에 없는 치료"><button class="btn" data-x="addItem">추가</button></div>`, !l.items.length, "var(--eval)", "edit")}
       ${swalCard(s)}${ptCard(s)}${adlCard(s)}
       ${acc("assist", `${assistWord()} 수준 · 반응`, [l.assist, ...l.response].filter(Boolean).length ? `${esc([l.assist, ...l.response].filter(Boolean).slice(0, 3).join(" · "))} ✓` : "눌러서 고르기", `<div class="chips">${assistList().map((v) => `<button class="chip ${l.assist === v ? "on" : ""}" data-log="assist" data-v="${esc(v)}">${assistChip(v)}</button>`).join("")}</div>
         <b style="display:block;margin-top:14px">${isCenter() ? "아동 반응" : "대상자 반응"}</b>
         <div style="margin-top:8px">${chipRow(responseList(), "response", (v) => l.response.includes(v))}</div>
         <b style="display:block;margin-top:14px">오늘 달라진 점 · 특이사항</b>
         ${s.fromPrev && !l.note.trim() ? `<p class="small" style="margin:4px 0 0;color:var(--warn)">지난 회기와 같게 채웠어요. 매일 같은 기록은 심사에서 반복 기록으로 보일 수 있으니 달라진 점을 한 줄 남겨 주세요.</p>` : ""}
-        <input data-logf="note" id="noteInput" value="${esc(l.note)}" placeholder="예: 숟가락 사용 시 verbal cue 2회로 줄어듦" style="margin-top:8px">`, !(l.assist || l.response.length || l.note.trim()) || !!s.confirmWhy, "var(--coach)")}
+        <input data-logf="note" id="noteInput" value="${esc(l.note)}" placeholder="예: 숟가락 사용 시 verbal cue 2회로 줄어듦" style="margin-top:8px">`, !(l.assist || l.response.length || l.note.trim()) || !!s.confirmWhy, "var(--coach)", "spark")}
       <div class="card"><div class="row"><b>메모</b><span class="spacer"></span><span class="muted small">선택</span></div>
         <div class="hint">${r.hint.map((h) => `<span>${esc(h)}</span>`).join("")}</div>
         <textarea data-f="transcript" rows="3" style="margin-top:10px" placeholder="${esc(r.example)}">${esc(s.transcript)}</textarea>
@@ -2711,7 +2732,7 @@ function renderSheetInner() {
     <div class="full-body">
       <details class="card info-card" data-info ${infoOpen ? "open" : ""}>
         <summary class="row">
-          <div class="avatar" style="width:46px;height:46px;border-radius:14px;font-size:18px;flex:none">${esc(s.label?.slice(0, 2) || "?")}</div>
+          <div class="avatar ${avClass(s.label)}" style="width:46px;height:46px;border-radius:14px;font-size:18px;flex:none">${esc(s.label?.slice(0, 2) || "?")}</div>
           <div class="spacer" style="min-width:0"><div class="info-name">${s.label ? esc(`${s.label}${who()}`) : `<span class="muted">${who()} 표시를 넣어 주세요</span>`}</div>
             <div class="muted small info-sub">${esc([s.dx, history(s).length ? `${sessionNumber(s)}회기` : "첫 회기", p?.active ? weekSummary(p) : p ? `${md(p.dischargedAt)} ${endWord()}` : ""].filter(Boolean).join(" · "))}</div></div>
           <span class="info-more">${infoOpen ? "접기" : `${who()} 정보 ›`}</span>
@@ -3952,7 +3973,7 @@ function renderCard() {
     </div></div>
     <div class="full-body">
       <div class="row" style="margin-top:6px">
-        <div class="avatar" style="width:52px;height:52px;border-radius:16px;font-size:20px">${esc(p.label.slice(0, 2))}</div>
+        <div class="avatar ${avClass(p.label)}" style="width:52px;height:52px;border-radius:16px;font-size:20px">${esc(p.label.slice(0, 2))}</div>
         <div class="spacer"><div style="font-size:20px;font-weight:800;letter-spacing:-0.03em">${esc(p.label)}${who()}${pname(p)} ${p.active ? `<span class="pill ok">${isCenter() ? "치료 중" : "재원"}</span>` : `<span class="pill">${endWord()}</span>`}</div>
           <div class="muted small">${esc([p.dx, `${md(p.since)} 등록`, `${done.length}회기 기록`, p.dischargedAt ? `${md(p.dischargedAt)} ${endWord()}` : weekSummary(p), isCenter() && p.pay].filter(Boolean).join(" · "))}</div></div>
       </div>
@@ -5542,7 +5563,7 @@ function leaveSplash() {
   if (!db.settings.role) { showRoleScreen(); return; }
   if (!PERSONAL && (!(instOrg() && inst()?.session) || !lockOn()) && db.settings.instSkipDay !== today()) { showOnboardInst(); return; } // 기관 미연결이거나 앱 잠금이 꺼져 있으면 기관 연결 화면부터
   if (lockOn()) showLock("unlock");
-  setTimeout(() => { if (!$("#lock").open && tab === "today") tipShow("home"); }, 600);
+  setTimeout(() => { if (!$("#lock").open && tab === "today") { if (!db.settings.guideSeen) showGuide(); else tipShow("home"); } }, 600);
   // 기록이 쌓였는데 2주 넘게 백업하지 않았으면 하루 한 번 알려 준다
   const finals = Object.values(db.days).reduce((n, d) => n + d.sessions.filter((s) => s.finalized).length, 0);
   const last = db.settings.lastBackup || db.settings.joinedAt;
@@ -5553,6 +5574,39 @@ function leaveSplash() {
 }
 $("#splashStart").onclick = leaveSplash;
 $("#splash").onclick = () => { if (db.settings.role) leaveSplash(); };
+
+// ---------- 최초 1회 가이드: 꼭 필요한 흐름만 실제 화면 위에 점선으로 짚어 준다 ----------
+let guideAt = 0;
+function guideSteps() {
+  return [
+    { sel: "#slots", t: "오늘 일정", d: `${who()} 칸을 누르면 기록이 시작돼요. 수가·치료를 탭으로 고르면 글이 돼요.` },
+    PERSONAL ? null : { sel: "#fab", t: "말로 남기기", d: "치료가 끝난 뒤 혼자 정리하며 말하면 AI가 치료기록으로 만들어 줘요." },
+    { sel: '.tab[data-tab="notes"]', t: "하루 마감", d: "퇴근 전 여기서 오늘 기록을 한 번에 확인하고 복사해요." },
+  ].filter(Boolean);
+}
+function showGuide() {
+  if (db.settings.guideSeen || !db.settings.role) return;
+  guideAt = 0; paintGuide();
+}
+function paintGuide() {
+  const steps = guideSteps(); const st = steps[guideAt];
+  let g = $("#guide");
+  if (!g) { g = document.createElement("div"); g.id = "guide"; document.body.appendChild(g); }
+  const r = document.querySelector(st.sel)?.getBoundingClientRect();
+  const hole = r && r.width ? `<div class="g-hole" style="top:${Math.max(r.top - 8, 8)}px;left:${Math.max(r.left - 8, 8)}px;width:${Math.min(r.width + 16, innerWidth - 16)}px;height:${Math.min(r.height + 16, 340)}px"></div>` : "";
+  const below = !r || r.top < innerHeight / 2;
+  const tipPos = below ? `top:${Math.min((r?.bottom ?? 120) + 18, innerHeight - 230)}px` : `bottom:${innerHeight - (r?.top ?? innerHeight - 120) + 18}px`;
+  g.innerHTML = `${hole}
+    <div class="g-tip" style="${tipPos}"><img src="./design/mascot.webp" alt="" width="52" height="52"><div class="spacer"><b>${st.t}</b><p>${st.d}</p></div></div>
+    <div class="g-foot"><button data-g="skip">건너뛰기</button>
+      <span class="g-dots">${steps.map((_, i) => `<i class="${i === guideAt ? "on" : ""}"></i>`).join("")}</span>
+      <button data-g="next" class="g-next">${guideAt === steps.length - 1 ? "시작하기" : "다음"}</button></div>`;
+  g.onclick = (e) => {
+    const a = e.target.closest("[data-g]")?.dataset.g; if (!a) return;
+    if (a === "next" && guideAt < steps.length - 1) { guideAt++; paintGuide(); return; }
+    db.settings.guideSeen = 1; save(); g.remove(); if (a !== "skip") tipShow("home");
+  };
+}
 
 save();
 renderAll();
