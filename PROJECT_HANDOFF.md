@@ -36,7 +36,7 @@ Cowork(Claude 웹) 세션에서 해 온 개발을 Claude Code에서 그대로 �
 - [코드] 판 구분은 `ot-note.html`의 `const EDITION` 한 줄. `android/app/build.gradle.kts`의 `webUi()`가 flavor별로 이 줄을 바꾸고, 개인판은 `RELAY_URL`·`RELAY_KEY`·`SB_URL`을 비우고 `cdn.jsdelivr.net`이 든 줄을 지운다. JS에서 `PERSONAL`이면 `inst()`·`instOrg()`는 null, `aiOn()`은 false. 웹 미리보기는 `?edition=hospital`.
 - [코드] `android/app/src/personal/AndroidManifest.xml`이 INTERNET·RECORD_AUDIO·알림·녹음 서비스 권한을 제거한다(남는 건 생체인증).
 - [확정] 병원판은 **기관으로만 판다**: 직무 선택 직후 기관 연결 화면(`#onboardInst`), 기관에 들어가야 시작. 관리자(교수)가 초대 코드를 만들고(코드 하나=한 사람, 7일; "여러 명·30일"은 20명·30일), 테스터는 가입(이메일)→메일 확인→로그인→초대 코드 입력.
-- [확정] **AI 등급 두 개**(2026-10-30): `basic`(구독료 포함, 가성비) / `pro`(추가 요금, 보고서 전문가 초안·코치 노트·케이스 상담에 Opus). 요금 숫자는 앱에 넣지 않는다("계약서 기준"). → 6절 모델 표.
+- [확정] **AI 등급 두 개**(2026-10-30): `basic`(구독료 포함, 가성비) / `pro`(추가 요금, 보고서 전문가 초안·코치 노트·케이스 상담을 더 깊게). 요금 숫자는 앱에 넣지 않는다("계약서 기준"). → 6절 모델 표. **2026-11-04 수지타산 결정: pro에서도 Opus 제거, Sonnet 통일**(코드만, 운영 미배포).
 - [검토 중][대화] 2026-11-02 사용자: "이번 릴리즈에서는 일반버전도 업데이트해서 다운받게 할 거야. 구독버전과 다른 점은 AI 버튼이 비활성화… 내 환자 관련 최신 논문 소개… 비구독버전은 하루에 1개만 AI 사용." → **개인판 원칙(네트워크·AI 전혀 없음)과 충돌**. 아직 결정·구현 전. 제안안(Claude): 개인판 AI는 '논문 찾기' 하나만, 하루 1회, 보내는 내용은 진단명·목표·중재명뿐(기록 원문 없음), 처음 쓸 때 동의 화면, INTERNET 권한 추가, `privacy-personal.html` 갱신. 나머지 AI 버튼은 "병원판 구독" 표시로 비활성. **사용자 결정 필요.**
 - [확정][대화] 대학병원처럼 망분리·깐깐한 곳은 초기 고객에서 제외, 재활병원·요양병원·의원 우선. 판매 전 AI 처리를 국내로(→ 6절 Bedrock).
 - [확정][대화] iOS 앱(TestFlight·App Store)은 사업화 단계에서. 알림톡·SMTP는 사용자가 준비하면.
@@ -108,7 +108,7 @@ Cowork(Claude 웹) 세션에서 해 온 개발을 Claude Code에서 그대로 �
 - Supabase 프로젝트 `orlabcbhnarulribebvy`(서울). 표·함수는 `server/migrations/README.md`(원문 SQL은 Supabase `supabase_migrations.schema_migrations`). 핵심: `organizations(ai_enabled, ai_basis, show_names, ai_tier*)`, `org_members`, `invites`(해시, max_uses), `devices`, `audit_log`, 환자 토큰·동의·리포트·추적·월 집계 표, `ai_usage`(기기·일·kind 카운터, 30일 보관), `pc_relay`(10분 뒤 삭제), 매일 3시 자동 파기(pg_cron). `*ai_tier`는 **미적용**.
 - 인증: Supabase Auth 이메일(가입 비밀번호 10자+영문+숫자, 확인 링크→`web/confirmed.html`). 앱이 `inst.session`(access/refresh) 보관. 서버 호출 헤더 `x-device-id`, `x-inst-token`, `x-org-id`, `x-patient-ref`.
 - edge function `ai`(`server/functions/ai/index.ts`): Anthropic API(기본) 또는 Bedrock(`AI_PROVIDER=bedrock`, 서울, 도구 호출 강제로 같은 스키마) — **Bedrock 미확인**(키 없음). STT는 OpenAI `gpt-4o-mini-transcribe`(+임상 약어 힌트)→실패 시 `whisper-1`(미국; 국내 전환 대기).
-- 모델 표 `MODELS`: basic — cheap Haiku 5.5 / write Sonnet 5.5 low / think Sonnet 5.5 low; pro — cheap Sonnet 5.5 low / write Sonnet 5.5 medium / think **Opus 5.5** medium. `planCtx`(AsyncLocalStorage)로 `instGate`가 읽은 등급을 `askJson`까지 전달.
+- 모델 표 `MODELS`: basic — cheap Haiku 5.5 / write Sonnet 5.5 low / think Sonnet 5.5 low; pro — cheap Sonnet 5.5 low / write Sonnet 5.5 medium / think **Sonnet 5.5 medium**(2026-11-04 Opus 제거 — 수지타산, 운영 미배포). `planCtx`(AsyncLocalStorage)로 `instGate`가 읽은 등급을 `askJson`까지 전달.
 - 배포 상태(2026-11-04):
   - 운영 `ai` = **v19**(chart·SLPA, 2026-10-28). 시험 함수 `ai-next` = **v20**(ai_tier 등급, 커밋 `fb09c58`, smoke 200). 로컬·커밋 `9e62dc5`의 파일(POT 규칙·goals·papers)은 **어디에도 미배포**.
   - 배포 방식: 한 줄 shim `import "https://raw.githubusercontent.com/otdasol/rehab-note/<SHA>/server/functions/ai/index.ts";` → `ai-next` → Actions `ai-smoke` → `ai`. Claude 세션에서는 사용자가 "배포 허용"이라고 해야 운영 배포.

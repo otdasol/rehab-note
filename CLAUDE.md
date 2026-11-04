@@ -38,7 +38,7 @@
 - 주요 표(상수): 직무 `ROLE`·`ROLE_ORDER`·`CENTER_ROLES`, 수가 `FEES`, 치료 항목 `LOG_ITEMS`, 평가 `CATALOGS`, 관절 `JOINTS`·`JOINT_SETS`, PT 상세 `PTD`, 문장 `PHRASES`, 보고서 단어 `PB_DOMAINS`·`FOCUS`, 아동 꼬리표 `ACT_TAGS`, ADL `ADL_LEVELS_ITEMS`, 말풍선 `TIPS`. 직무를 추가하면 이 표 전부 + 온보딩 카드 + 설정 `data-r` + 서버 `ROLE_RULES/ROLE_NAME/MENTOR/OBS`에 같이 넣는다.
 - 주요 함수: 회기 글 `sessionText`, 완료 `finishWithAi`→`finishExtras`→`doneCard`, 서버 호출 `relay(path, body)`, 평가 해석 `interpret`, PT `vitalFlags`·`ptChange`, 보고서 `renderReports`→`docCard`·`reportAuto`·`draftReport`·`sortReport`·`courseDigest`·`recordDigest`, 차트 사진 `pickChartPhoto`→`maskChart`→`chartApply`, 기관 `paintInst`·`instGate`(서버), 잠금 `lockOn`, 이름 `namesOn`·`pname`.
 - 영역 디자인: `data-area="record|eval|soap|report|coach"`가 `--accent`를 바꾼다. 새 화면은 알맞은 영역에 두고 `.area-head`(아이콘·eyebrow·제목·한 줄 설명)를 붙인다. 환자 정보 카드·기록 완료 버튼은 늘 청록.
-- 서버: Supabase 프로젝트 `orlabcbhnarulribebvy`(서울). edge function `ai` = `server/functions/ai/index.ts`(ops soap/record/ideas/summary/review/report/stt/chart/papers, 기기별 하루 한도 `LIMITS`, 기관 게이트 `instGate`, 등급별 모델 `MODELS[plan][tier]`: `basic` Haiku/Sonnet, `pro` think=Opus). 표·함수 목록은 `server/migrations/README.md`. 새 마이그레이션은 README 표에 한 줄 추가.
+- 서버: Supabase 프로젝트 `orlabcbhnarulribebvy`(서울). edge function `ai` = `server/functions/ai/index.ts`(ops soap/record/ideas/summary/review/report/stt/chart/papers, 기기별 하루 한도 `LIMITS`, 기관 게이트 `instGate`, 등급별 모델 `MODELS[plan][tier]`: `basic` Haiku/Sonnet, `pro`도 Sonnet — 2026-11-04 Opus 제거(수지타산), 운영 배포 전). 표·함수 목록은 `server/migrations/README.md`. 새 마이그레이션은 README 표에 한 줄 추가.
 - `src/<flavor>/assets`는 빌드 때 만들어지므로 git에 없다.
 
 ## 4. 설계 원칙·기존 기능 보호

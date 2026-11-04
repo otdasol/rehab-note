@@ -214,13 +214,14 @@ const RECORD_SCHEMA = {
 // - write: 매 회기 기록·SOAP처럼 정해진 형식으로 옮겨 쓰기
 // - think: 보고서 전문가 초안·중재 추천·슈퍼비전처럼 임상 추론이 필요한 것 (모델은 아래 MODELS 표, 기관 등급별)
 type Tier = "cheap" | "write" | "think";
-// AI 등급(기관 설정 organizations.ai_tier). basic = 구독료에 포함되는 가성비 구성, pro = 추가 요금을 내는 기관에만 최고급 모델.
+// AI 등급(기관 설정 organizations.ai_tier). basic = 구독료에 포함되는 가성비 구성, pro = 추가 요금 기관은 더 깊은 추론(effort) 구성.
 // - basic: cheap Haiku 5.5 · write Sonnet 5.5 low · think Sonnet 5.5 low
-// - pro:   cheap Sonnet 5.5 low · write Sonnet 5.5 medium · think Opus 5.5 medium (보고서 전문가 초안·코치 노트·케이스 상담)
+// - pro:   cheap Sonnet 5.5 low · write Sonnet 5.5 medium · think Sonnet 5.5 medium
+// 수지타산(2026-11-04): pro에서도 Opus 제거. 단가 약 1/5, 차별화는 모델이 아니라 effort·프롬프트 깊이로.
 type Plan = "basic" | "pro";
 const MODELS: Record<Plan, Record<Tier, [string, "low" | "medium"]>> = {
   basic: { cheap: ["claude-haiku-5-5", "low"], write: ["claude-sonnet-5-5", "low"], think: ["claude-sonnet-5-5", "low"] },
-  pro: { cheap: ["claude-sonnet-5-5", "low"], write: ["claude-sonnet-5-5", "medium"], think: ["claude-opus-5-5", "medium"] },
+  pro: { cheap: ["claude-sonnet-5-5", "low"], write: ["claude-sonnet-5-5", "medium"], think: ["claude-sonnet-5-5", "medium"] },
 };
 const planCtx = new AsyncLocalStorage<Plan>(); // 요청마다 등급을 들고 다닌다 (askJson이 읽는다)
 const planOf = (): Plan => planCtx.getStore() || "basic";
