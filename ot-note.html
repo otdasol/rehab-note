@@ -268,6 +268,7 @@
   .hero { display: none; } /* 큰 진행률 카드 대신 '오늘 일정' 옆에 기록 수만 작게 */
   .today-count { margin-left: 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
   .tool-box { padding: 6px 0 10px; border-bottom: 1px solid var(--line); }
+  .tool-area { gap: 6px; margin-top: 6px; } .tool-area input { height: 38px; font-size: 14px; }
   .tool-note { gap: 6px; }
   .tool-note input { height: 40px; font-size: 14px; }
   .act-row { margin-top: 10px; padding: 10px 12px; border-radius: 16px; background: var(--surface-2); }
@@ -312,14 +313,14 @@
 
   /* 하단 탭 + 녹음 버튼 (떠 있는 캡슐) */
   .tabbar { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 10; padding: 0 16px; pointer-events: none; }
-  .tabbar .inner { pointer-events: auto; max-width: 420px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr 76px 1fr; align-items: center; height: 68px; padding: 0 6px; border-radius: 26px; background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(20px); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(11,15,25,.14); }
+  .tabbar .inner { pointer-events: auto; max-width: 420px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); align-items: center; height: 68px; padding: 0 6px; border-radius: 26px; background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(20px); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(11,15,25,.14); }
   .tab { display: grid; justify-items: center; gap: 2px; font-size: 13px; font-weight: 700; color: var(--muted); padding: 6px 0; position: relative; }
   /* 설정 > 글자 크게: 화면 전체를 한 단계 키운다 */
   html.big { zoom: 1.12; }
   .tab.on { color: var(--primary); }
   .tab.on .icon { stroke-width: 2.4; }
   .tab .badge { position: absolute; top: 0; left: 56%; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--rec); color: #fff; font-size: 11px; display: grid; place-items: center; }
-  .fab { justify-self: center; width: 58px; height: 58px; border-radius: 20px; background: var(--rec); color: #fff; display: grid; place-items: center; box-shadow: 0 8px 20px rgba(244,63,94,.38); }
+  .fab { position: fixed; right: 18px; bottom: calc(94px + env(safe-area-inset-bottom)); z-index: 11; width: 60px; height: 60px; border-radius: 50%; background: var(--rec); color: #fff; display: grid; place-items: center; box-shadow: 0 8px 20px rgba(244,63,94,.38); border: 0; cursor: pointer; } /* 탭바에서 분리한 우측 하단 마이크 */
   .fab.on { border-radius: 50%; animation: pulse 1.6s infinite; }
   .fab .icon { width: 26px; height: 26px; }
   @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(244,63,94,.5); } 70% { box-shadow: 0 0 0 16px rgba(244,63,94,0); } 100% { box-shadow: 0 0 0 0 rgba(244,63,94,0); } }
@@ -570,11 +571,11 @@
   <div class="inner">
     <button class="tab on" data-tab="today"><svg class="icon"><use href="#i-cal"/></svg>오늘</button>
     <button class="tab" data-tab="report"><svg class="icon"><use href="#i-chart"/></svg>보고서</button>
-    <button class="fab" id="fab" aria-label="녹음"><svg class="icon"><use href="#i-mic"/></svg></button>
     <button class="tab" data-tab="notes"><svg class="icon"><use href="#i-doc"/></svg>마감</button>
     <button class="tab" id="tabSettings" hidden><svg class="icon"><use href="#i-gear"/></svg>설정</button> <!-- 설정은 위쪽 톱니 버튼으로 -->
   </div>
 </nav>
+<button class="fab" id="fab" aria-label="녹음"><svg class="icon"><use href="#i-mic"/></svg></button>
 
 <dialog class="full" id="sheet"></dialog>
 <dialog class="full" id="dlgWeek"></dialog>
@@ -1239,7 +1240,7 @@ function readmit(p) {
   syncFixed(p.id); syncRef(p);
 }
 
-const hasEval = (s) => s.tools.some((t) => t.score !== "" || t.note?.trim()) || Object.values(s.draft?.soap || {}).some((v) => String(v).trim());
+const hasEval = (s) => s.tools.some(toolFilled) || Object.values(s.draft?.soap || {}).some((v) => String(v).trim());
 const hasLog = (s) => { const l = s.log; return !!(l.fees.length || l.minutes || l.items.length || l.assist || l.response.length || l.note.trim() || l.parentNote?.trim() || hasAdl(l) || hasSwal(l.swal) || hasPt(l.pt) || hasEval(s) || l.acts?.length); };
 /** 진행 중인 작업이 없을 때 세션의 상태를 데이터로부터 다시 정한다. "처리 중"에 멈추는 일을 막는다. */
 function settle(s) {
@@ -1292,11 +1293,22 @@ const avClass = (label) => (label ? `av${([...label].reduce((a, c) => a + c.char
 
 // ---------- 기록 글 만들기 ----------
 function toolText(t) {
-  // "점·초·%" 같은 짧은 단위는 붙이고, "원점수·표준점수"처럼 긴 단위는 띄운다. 계산값은 [ ], '기타'는 괄호로 붙인다.
+  // "점·초·%" 같은 짧은 단위는 붙이고, "원점수·표준점수"처럼 긴 단위는 띄운다. 계산값은 [ ], 영역별 점수·'기타'는 괄호로 붙인다.
   const unit = baseName(t.name) === "10MWT" && parseFloat(t.score) >= 3 ? "초" : t.unit; // 10MWT는 초로 적어도 된다 (계산값에 m/s가 붙는다)
   const sc = t.score !== "" ? ` ${t.score}${t.max ? `/${t.max}` : unit ? (unit.length > 2 ? ` ${unit}` : unit) : ""}` : "";
-  return `${t.name}${sc}${t.calc && t.score !== "" ? ` [${t.calc}]` : ""}${t.note?.trim() ? ` (${t.note.trim()})` : ""}`;
+  const ar = (t.areas || []).filter((a) => a.n.trim() && a.v !== "").map((a) => `${a.n.trim()} ${a.v}`).join(", ");
+  const extra = [ar, t.note?.trim()].filter(Boolean).join(" · ");
+  return `${t.name}${sc}${t.calc && t.score !== "" ? ` [${t.calc}]` : ""}${extra ? ` (${extra})` : ""}`;
 }
+/** 점수·영역·기타 중 하나라도 적은 도구만 기록에 넣는다 */
+const toolFilled = (t) => t.score !== "" || t.note?.trim() || t.areas?.some((a) => a.v !== "");
+/** 치료사가 직접 적은 영역 이름을 도구별로 기기에 저장해, 다음 기록·다른 환자 때 자동으로 띄운다 (앱이 공식 문항을 제공하는 게 아님) */
+function saveAreasTpl(tool) {
+  const tpl = (db.settings.toolAreas ||= {});
+  const names = (tool.areas || []).map((a) => a.n.trim()).filter(Boolean);
+  if (names.length) tpl[tool.name] = names; else delete tpl[tool.name];
+}
+const areasFromTpl = (name) => (db.settings.toolAreas?.[name] || []).map((n) => ({ n, v: "" }));
 
 // ---------- 손 기능 등 측정값 계산 (엑셀 대신) ----------
 // 정상 기준값은 앱에 넣지 않고 치료사가 병원에서 쓰는 기준표 값을 직접 넣는다. 건측 대비는 기준표 없이 계산된다.
@@ -1401,7 +1413,7 @@ function adlEvidence(s, t) {
 }
 function evalList(s) {
   return [
-    ...s.tools.filter((t) => t.score !== "" || t.note?.trim()).map(toolText),
+    ...s.tools.filter(toolFilled).map(toolText),
     ...(s.draft?.assessments || []).filter((a) => !s.tools.some((t) => t.name === a.tool)).map((a) => `${a.tool} ${a.result}`),
   ];
 }
@@ -2669,7 +2681,7 @@ function renderSheetInner() {
     const cat = catalog();
     const group = cat.find((g) => g.group === catGroup) || cat[0];
     body = `
-      <p class="muted small" style="margin:0 0 10px">평가한 날에만 입력하세요. ${isCenter() ? "" : "원내 평가지에 적은 점수를 여기엔 도구 이름·총점만 옮기고, "}<b>치료사 해석</b>(무엇을 뜻하는지·치료에 어떻게 쓸지)은 '기타'에 적어 주세요. 검사지의 문항·채점 기준은 저작권이 있으니 옮겨 적지 마세요.</p>
+      <p class="muted small" style="margin:0 0 10px">평가한 날에만 입력하세요. ${isCenter() ? "" : "원내 평가지에 적은 점수를 여기엔 도구 이름·총점만 옮기고, "}<b>치료사 해석</b>(무엇을 뜻하는지·치료에 어떻게 쓸지)은 '기타'에 적어 주세요. 영역별 점수가 필요하면 <b>+ 영역별 점수</b>로 영역 이름을 선생님 말로 직접 적어 주세요 — 최초 평가도구 기록 시 결과 항목은 자동 저장돼, 다음 기록이나 다른 ${who()} 때 자동으로 채워져요. 검사지의 공식 문항·채점 기준을 그대로 옮기는 건 저작권 위험이 있어요.</p>
       ${s.tools.some((t) => sideIn(t.name)) ? `<div class="row side-row"><b class="small">손상측</b><span class="muted small spacer">건측 대비를 계산해요</span>
         ${["Rt", "Lt"].map((x) => `<button class="chip ${sideOf(s) === x ? "on" : ""}" data-side="${x}" style="height:34px;padding:0 14px;font-size:13px">${x}</button>`).join("")}</div>` : ""}
       ${s.tools.map((t, i) => {
@@ -2680,6 +2692,8 @@ function renderSheetInner() {
         ${isMeasure(t) ? `<div class="row tool-norm"><span class="muted small spacer">정상 기준값 (선택)</span><input data-tnorm="${i}" inputmode="decimal" value="${esc(t.norm || "")}" placeholder="기준표 값"><span class="unit">${esc(unitWord)}</span></div>` : ""}
         <p class="calc-line" data-calc="${i}" ${t.calc && t.score !== "" ? "" : "hidden"}>${t.calc && t.score !== "" ? `= ${esc(t.calc)}` : ""}</p>
         ${adlEvidence(s, t)}
+        ${(t.areas || []).map((a, ai) => `<div class="row tool-area"><input data-tai="${i}|${ai}" value="${esc(a.n)}" placeholder="영역 이름 (선생님 말로 적어요)"><input data-tav="${i}|${ai}" inputmode="decimal" value="${esc(a.v)}" placeholder="점수" style="width:76px;flex:none"><button class="muted" data-tadel="${i}|${ai}" aria-label="영역 빼기" style="font-size:18px;width:26px">×</button></div>`).join("")}
+        ${t.text || isMeasure(t) || /^(MMT|AROM|PROM) /.test(t.name) ? "" : `<button class="chip" data-taadd="${i}" style="height:30px;padding:0 10px;font-size:12.5px;margin-top:6px">+ 영역별 점수</button>`}
         <div class="row tool-note"><input data-tn="${i}" value="${esc(t.note || "")}" placeholder="치료사 해석 · 하위 결과 (예: 촉각 회피 높음 → 촉각 놀이 단계적 노출)"></div></div>`;
       }).join("")}
       ${s.tools.some(isMeasure) ? `<p class="muted small" style="margin:8px 0 0">정상 기준값은 병원에서 쓰는 기준표(나이·성별) 값을 넣어 주세요. 같은 ${who()}는 다음 평가 때 자동으로 채워져요. 초 단위는 지연배수(측정값÷기준값), 나머지는 정상 대비 %로 계산해요.</p>` : ""}
@@ -2693,7 +2707,7 @@ function renderSheetInner() {
       ${jointPick ? jointPickHtml(s) : ""}
       <datalist id="mmtGrades">${MMT_GRADES.map((g) => `<option value="${g}">`).join("")}</datalist>
       <div class="row" style="margin-top:14px"><input id="customTool" placeholder="목록에 없는 도구"><input id="customMax" style="width:84px;flex:none" placeholder="만점" inputmode="numeric"><button class="btn" data-x="custom">추가</button></div>
-      ${patientOf(s) && s.tools.some((t) => t.score !== "" || t.note?.trim()) ? `<button class="btn primary block" data-x="chart" style="margin-top:16px">이 평가로 ${reportName(chartFor(patientOf(s), s))} 쓰기</button>
+      ${patientOf(s) && s.tools.some(toolFilled) ? `<button class="btn primary block" data-x="chart" style="margin-top:16px">이 평가로 ${reportName(chartFor(patientOf(s), s))} 쓰기</button>
         <p class="muted small" style="margin:6px 0 0">이 회기가 보고서에 자동으로 들어가요. 다른 회기도 눌러서 더할 수 있어요.</p>` : ""}`;
   } else {
     const d = s.draft || { soap: { S: "", O: "", A: "", P: "" } };
@@ -2805,6 +2819,8 @@ $("#sheet").addEventListener("input", (e) => {
   if (t.dataset.tn) { s.tools[+t.dataset.tn].note = t.value; if (!s.finalized && s.status !== "busy") settle(s); save(); }
   if (t.dataset.i) { s.tools[+t.dataset.i].score = t.value; recalc(s); paintCalc(s); if (!s.finalized && s.status !== "busy") settle(s); save(); }
   if (t.dataset.tnorm) { s.tools[+t.dataset.tnorm].norm = t.value.replace(/[^0-9.]/g, ""); recalc(s); paintCalc(s); save(); }
+  if (t.dataset.tai) { const [ti, ai] = t.dataset.tai.split("|").map(Number); const tool = s.tools[ti]; tool.areas[ai].n = t.value; saveAreasTpl(tool); if (!s.finalized && s.status !== "busy") settle(s); save(); } // 영역 이름: 적는 즉시 기기에 저장
+  if (t.dataset.tav) { const [ti, ai] = t.dataset.tav.split("|").map(Number); s.tools[ti].areas[ai].v = t.value; if (!s.finalized && s.status !== "busy") settle(s); save(); }
   if (t.dataset.q) { s.rec.answers[t.dataset.q] = t.value; save(); renderSummary(); }
 });
 $("#sheet").addEventListener("change", (e) => {
@@ -2867,12 +2883,23 @@ $("#sheet").addEventListener("click", (e) => {
     const it = catalog().flatMap((g) => g.items).find((x) => x.name === b.dataset.add);
     // 저작권 때문에 도구 이름 한 줄(총점 + 기타)만 넣는다
     const rows = [it.name];
-    for (const name of rows) s.tools.push({ name, max: it.max || null, unit: it.unit || "", score: "", note: "", text: !!it.text, norm: lastNorm(s, name) });
+    for (const name of rows) s.tools.push({ name, max: it.max || null, unit: it.unit || "", score: "", note: "", text: !!it.text, norm: lastNorm(s, name), areas: areasFromTpl(name) }); // 전에 적은 영역이 있으면 자동으로 띄운다
     save(); renderSheet();
     $(`#sheet [data-i="${s.tools.length - rows.length}"]`)?.focus();
     return;
   }
   if (b.dataset.del) { s.tools.splice(+b.dataset.del, 1); recalc(s); save(); renderSheet(); return; }
+  if (b.dataset.taadd !== undefined) { // 영역별 점수: 치료사가 영역 이름을 직접 적는다 (최초 한 번만 — 다음부턴 자동)
+    const t = s.tools[+b.dataset.taadd];
+    (t.areas ||= []).push({ n: "", v: "" });
+    if (!db.settings.taTold) { db.settings.taTold = 1; toast("최초 입력한 평가항목을 다시 적지 않도록 저장해드릴게요!"); }
+    save(); renderSheet();
+    $(`#sheet [data-tai="${+b.dataset.taadd}|${t.areas.length - 1}"]`)?.focus(); return;
+  }
+  if (b.dataset.tadel) {
+    const [ti, ai] = b.dataset.tadel.split("|").map(Number);
+    const t = s.tools[ti]; t.areas.splice(ai, 1); saveAreasTpl(t); save(); renderSheet(); return;
+  }
   if (b.dataset.table) { // MMT·ROM 부위 고르기 열기/닫기
     const it = catalog().flatMap((g) => g.items).find((x) => x.name === b.dataset.table);
     jointPick = jointPick?.tool === it.name ? null : { tool: it.name, unit: it.unit, joint: Object.keys(JOINTS)[0], motions: [], sides: sideOf(s) ? [sideOf(s)] : ["Rt", "Lt"] };
@@ -2950,7 +2977,7 @@ $("#sheet").addEventListener("click", (e) => {
   if (x === "retry") { const a = audioRetry[s.id]; if (a) runTranscription(s, a.blob, a.filename, a.nativeName); }
   if (x === "custom") {
     const name = $("#customTool").value.trim(); if (!name) return;
-    s.tools.push({ name, max: Number($("#customMax").value) || null, unit: "", score: "" });
+    s.tools.push({ name, max: Number($("#customMax").value) || null, unit: "", score: "", areas: areasFromTpl(name) });
     save(); renderSheet();
   }
   if (x === "addItem") {
@@ -3013,7 +3040,7 @@ $("#sheet").addEventListener("click", (e) => {
     });
   }
   if (x === "card") openCard(patientOf(s).id);
-  if (x === "chart") { const p = patientOf(s); const t = chartFor(p, s); if (s.tools.some((x) => x.score !== "" || x.note?.trim())) evalChoice(p, t).cur = s.id; save(); openCard(p.id, t); }
+  if (x === "chart") { const p = patientOf(s); const t = chartFor(p, s); if (s.tools.some(toolFilled)) evalChoice(p, t).cur = s.id; save(); openCard(p.id, t); }
   if (x === "dropToday") { // 갑자기 빠진 날: 오늘 칸만 빈 칸으로 (고정 일정은 그대로)
     const p = patientOf(s); const pid = s.pid; const lbl = s.label;
     Object.assign(s, newSlot(s.time), { id: s.id, dropped: pid });
@@ -3340,7 +3367,7 @@ function chartsOf(p) {
   return p.charts;
 }
 /** 점수나 소견을 넣은 평가 날 (오래된 순) */
-function evalDays(p) { return sessionsOf(p).filter(({ s }) => s.tools.some((t) => t.score !== "" || t.note?.trim())); }
+function evalDays(p) { return sessionsOf(p).filter(({ s }) => s.tools.some(toolFilled)); }
 function defaultChart(p) { return !p.active ? "종결" : !chartsOf(p).초기 ? "초기" : "중간"; }
 /** 세션의 평가 탭에서 차트로 갈 때: 이 환자의 첫 평가면 초기, 종결한 뒤면 종결, 그 사이는 중간 */
 function chartFor(p, s) {
@@ -3379,7 +3406,7 @@ function courseDigest(done) {
 function chartInput(p, type) {
   const ev = evalDays(p); const first = ev[0]; const base = chartBase(p, type);
   const done = sessionsOf(p).filter(({ s }) => s.finalized);
-  const evalBlock = (label, e) => (e ? `[${label} ${e.day}]\n${e.s.tools.filter((t) => t.score !== "" || t.note?.trim()).map((t) => `- ${toolText(t)}`).join("\n")}` : "");
+  const evalBlock = (label, e) => (e ? `[${label} ${e.day}]\n${e.s.tools.filter(toolFilled).map((t) => `- ${toolText(t)}`).join("\n")}` : "");
   const soap = base?.s.draft && Object.values(base.s.draft.soap).some((v) => v.trim()) ? `\nSOAP: ${["S", "O", "A", "P"].map((k) => `${k}: ${base.s.draft.soap[k]}`).join(" / ")}` : "";
   const dayRec = base ? recordText(base.s).trim() + soap : "";
   const weekly = (p.active ? p.slots : p.lastSlots || []).length;
@@ -3794,9 +3821,9 @@ function reportAuto(p, t) {
   if (p.precaution) L.push(`- 주의사항: ${p.precaution}`);
 
   L.push("", "[평가 결과]");
-  const scored = picked.filter(({ s }) => s.tools.some((x) => x.score !== "" || x.note?.trim()));
+  const scored = picked.filter(({ s }) => s.tools.some(toolFilled));
   if (!scored.length) L.push("- 고른 회기에 평가 점수가 없어요 [확인 필요]");
-  for (const { day, s } of scored) L.push(`- ${day}: ${s.tools.filter((x) => x.score !== "" || x.note?.trim()).map(toolText).join(", ")}`);
+  for (const { day, s } of scored) L.push(`- ${day}: ${s.tools.filter(toolFilled).map(toolText).join(", ")}`);
 
   if (picked.length >= 2) {
     const a = picked[0], b = picked.at(-1);
