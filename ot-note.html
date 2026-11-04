@@ -119,9 +119,22 @@
   .now-line i::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--rec); }
 
   /* 질문함 */
-  .q-card { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--line); padding: 16px; margin-bottom: 10px; }
-  .q-card .who { font-size: 12px; font-weight: 800; color: var(--primary); }
-  .q-card .q { font-size: 16px; font-weight: 700; margin: 4px 0 10px; }
+  /* AI 확인 질문: 기록 카드 안 빨간 표시 + 말풍선 */
+  .q-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+  .q-chip { border: 1.5px solid var(--rec); color: var(--rec); background: transparent; border-radius: 999px; height: 34px; padding: 0 12px; font-size: 13px; font-weight: 700; }
+  .q-chip.ok { border-color: var(--ok); color: var(--ok); }
+  .q-chip.on { background: var(--rec); color: #fff; }
+  .q-bubble { background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px 16px 16px 16px; padding: 12px; margin: 10px 0 0; }
+  .q-bubble .q-b-q { font-size: 15px; font-weight: 800; margin-bottom: 10px; }
+  /* 접이식 섹션(아코디언): 제목 크게, 접힌 요약은 오른쪽 */
+  .acc-sum { list-style: none; cursor: pointer; }
+  .acc-sum::-webkit-details-marker { display: none; }
+  .acc-title { font-size: 16.5px; letter-spacing: -0.02em; }
+  .acc-sumtext { text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .acc-arrow { color: var(--ink-2); font-size: 12px; flex: none; transition: transform .2s; }
+  details[open] > .acc-sum .acc-arrow { transform: rotate(180deg); }
+  details.acc > .acc-body { margin-top: 12px; }
+  .consent-chip { display: block; margin: 6px 0 0 auto; border: 1.5px solid var(--coach); color: var(--coach); background: transparent; border-radius: 8px; font-size: 11.5px; font-weight: 800; padding: 3px 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { flex: none; white-space: nowrap; height: 44px; padding: 0 15px; border-radius: 99px; background: var(--surface-2); font-weight: 700; font-size: 14.5px; color: var(--ink-2); }
   .chip.on { background: var(--primary); color: var(--primary-ink); }
@@ -231,7 +244,7 @@
   .pb-chip { height: 34px; padding: 0 11px; font-size: 13px; background: var(--surface); }
   .pb-chip:disabled { opacity: .35; }
   .rp-auto { white-space: pre-wrap; font: inherit; font-size: 13.5px; line-height: 1.6; background: var(--surface-2); border-radius: 12px; padding: 12px; margin: 6px 0 0; max-height: 380px; overflow: auto; }
-  html.personal #fab, html.personal #recbar, html.personal .mic-only, html.personal .tab[data-tab="inbox"] { display: none !important; } /* 개인판: 마이크·AI 확인함 없음 */
+  html.personal #fab, html.personal #recbar, html.personal .mic-only { display: none !important; } /* 개인판: 마이크 없음 */
   html.personal .tabbar .inner { grid-template-columns: repeat(3, 1fr); }
   html.personal .ai-only-stat { display: none; } html.personal .hero-stats { grid-template-columns: repeat(2, 1fr); } /* AI 질문 수는 병원판에만 */
   .hero { display: none; } /* 큰 진행률 카드 대신 '오늘 일정' 옆에 기록 수만 작게 */
@@ -277,7 +290,7 @@
 
   /* 하단 탭 + 녹음 버튼 (떠 있는 캡슐) */
   .tabbar { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 10; padding: 0 16px; pointer-events: none; }
-  .tabbar .inner { pointer-events: auto; max-width: 420px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr 76px 1fr 1fr; align-items: center; height: 68px; padding: 0 6px; border-radius: 26px; background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(20px); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(11,15,25,.14); }
+  .tabbar .inner { pointer-events: auto; max-width: 420px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr 76px 1fr; align-items: center; height: 68px; padding: 0 6px; border-radius: 26px; background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(20px); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(11,15,25,.14); }
   .tab { display: grid; justify-items: center; gap: 2px; font-size: 13px; font-weight: 700; color: var(--muted); padding: 6px 0; position: relative; }
   /* 설정 > 글자 크게: 화면 전체를 한 단계 키운다 */
   html.big { zoom: 1.12; }
@@ -420,7 +433,7 @@
   .report-card { border-color: #E3D6F1; background: linear-gradient(180deg, #F8F3FD, #FFFFFF 60%); }
   .report-card .step { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--report); color: #fff; font-size: 12px; font-weight: 800; margin-right: 6px; }
   /* 아래 탭: 영역 색으로 켜진다 */
-  .tab[data-tab="today"].on { color: var(--rec-area); } .tab[data-tab="report"].on { color: var(--report); } .tab[data-tab="inbox"].on { color: var(--coach); } .tab[data-tab="notes"].on { color: var(--soap); }
+  .tab[data-tab="today"].on { color: var(--rec-area); } .tab[data-tab="report"].on { color: var(--report); } .tab[data-tab="notes"].on { color: var(--soap); }
   .tab.on::after { content: ""; width: 18px; height: 3px; border-radius: 99px; background: currentColor; margin-top: 1px; }
   /* 홈 */
   .slot-card .avatar { border-radius: 14px; }
@@ -506,24 +519,17 @@
     <div id="reportList"></div>
   </section>
 
-  <section id="view-inbox" hidden data-area="coach">
-    <div class="area-head" style="margin-top:14px"><div class="area-ico"><svg class="icon"><use href="#i-q"/></svg></div><div class="spacer"><span class="eyebrow">Check</span><b>확인할 것 <span class="muted small" id="inboxCount"></span></b><div class="sub">AI가 정리하다 애매했던 부분 · 탭해서 답하면 마무리돼요</div></div></div>
-    <div id="inbox"></div>
-  </section>
-
   <section id="view-notes" hidden data-area="soap">
-    <div class="area-head" style="margin-top:14px"><div class="area-ico"><svg class="icon"><use href="#i-doc"/></svg></div><div class="spacer"><span class="eyebrow">Summary</span><b>정리</b><div class="sub">오늘 기록을 한 장으로 · 월 실적</div></div></div>
+    <div class="area-head" style="margin-top:14px"><div class="area-ico"><svg class="icon"><use href="#i-doc"/></svg></div><div class="spacer"><span class="eyebrow">Wrap-up</span><b>하루 마감</b><div class="sub">완료 확인 → 오늘 기록 복사 → 월 실적</div></div></div>
     <div class="seg" id="notesSeg" style="margin-top:0"><button data-nm="day" class="on">오늘 기록</button><button data-nm="month">월 실적</button></div>
     <div id="notesMonth" hidden></div>
     <div id="notesDay">
-    <div class="section-title">오늘 기록 한 장<span class="spacer"></span><span class="muted small" id="dayCount"></span></div>
-    <div class="card" id="dayCard" style="padding:0;overflow:hidden">
-      <pre id="dayText" class="day-text"></pre>
-      <div class="row" style="padding:12px;gap:8px;border-top:1px solid var(--line)">
-        <button class="btn primary" id="btnCopyAll" style="flex:1"><svg class="icon" style="width:18px;height:18px"><use href="#i-copy"/></svg>오늘 기록 전체 복사</button>
-      </div>
-    </div>
-    <p class="muted small" id="notesHint" style="margin:4px 0 16px">복사해서 EMR에 바로 붙여 넣으세요. 아래에서 환자별로 복사할 수도 있어요. 개인정보 보호를 위해 메신저로 보내기는 하지 않아요.</p>
+    <details class="card acc" id="dayCard" style="padding:0;overflow:hidden">
+      <summary class="acc-sum row" style="padding:14px 16px"><b class="acc-title">오늘 전체 기록</b><span class="muted small" id="dayCount"></span><span class="spacer"></span>
+        <button class="btn primary" id="btnCopyAll" style="height:38px;padding:0 14px;font-size:14px;flex:none"><svg class="icon" style="width:17px;height:17px"><use href="#i-copy"/></svg>복사</button><span class="acc-arrow">▾</span></summary>
+      <pre id="dayText" class="day-text" style="border-top:1px solid var(--line)"></pre>
+    </details>
+    <p class="muted small" id="notesHint" style="margin:4px 0 16px">위는 오늘 전체, 아래는 환자별이에요. 눌러서 펼쳐 보고, 복사 버튼으로 옮겨요. 개인정보 보호를 위해 메신저로 보내기는 하지 않아요.</p>
     <div id="notes"></div>
     </div>
   </section>
@@ -540,8 +546,7 @@
     <button class="tab on" data-tab="today"><svg class="icon"><use href="#i-cal"/></svg>오늘</button>
     <button class="tab" data-tab="report"><svg class="icon"><use href="#i-chart"/></svg>보고서</button>
     <button class="fab" id="fab" aria-label="녹음"><svg class="icon"><use href="#i-mic"/></svg></button>
-    <button class="tab" data-tab="inbox"><svg class="icon"><use href="#i-q"/></svg>확인<span class="badge" id="tabBadge" hidden></span></button>
-    <button class="tab" data-tab="notes"><svg class="icon"><use href="#i-doc"/></svg>정리</button>
+    <button class="tab" data-tab="notes"><svg class="icon"><use href="#i-doc"/></svg>마감</button>
     <button class="tab" id="tabSettings" hidden><svg class="icon"><use href="#i-gear"/></svg>설정</button> <!-- 설정은 위쪽 톱니 버튼으로 -->
   </div>
 </nav>
@@ -1524,7 +1529,9 @@ async function finishExtras(s) {
   s.aiFailed = false; save(); renderAll();
   toast(s.draft ? "기록 완료! 치료기록과 SOAP가 준비됐어요" : "기록 완료! 복사해서 붙여 넣으면 끝이에요");
   tipShow("done");
-  $("#sheet")?.scrollTo({ top: 0, behavior: "smooth" });
+  // 완료되면 처음 화면이 아니라 그 환자의 '환자 정보'로 돌아간다 (완료·복사 카드가 맨 위에 뜬다)
+  if (s.pid && s.finalized && !s.lastError) { doneFor = s.id; $("#sheet").close(); openCard(s.pid); }
+  else $("#sheet")?.scrollTo({ top: 0, behavior: "smooth" });
 }
 /** 다음 회기에 해 볼 중재 아이디어. 참고용이라 기록·복사에는 넣지 않는다. */
 async function draftIdeas(s, more) {
@@ -1797,7 +1804,6 @@ let tab = "today";
 function renderAll() {
   renderSummary();
   if (tab === "today") renderToday();
-  if (tab === "inbox") renderInbox();
   if (tab === "report") renderReports();
   if (tab === "notes") renderNotes();
   renderRecbar();
@@ -1926,7 +1932,6 @@ function renderSummary() {
   $("#ringPct").textContent = `${pct}%`;
   $("#stDone").textContent = done; $("#stQ").textContent = qs; $("#stTodo").textContent = todo;
   $("#todayCount").textContent = used.length ? `기록 ${done}/${used.length}${todo ? "" : " ✓"}` : "";
-  const badge = $("#tabBadge"); badge.hidden = !qs; badge.textContent = qs;
   $("#roleChip").textContent = `${ROLE[role()].short} ▾`;
   const d = new Date(currentDay + "T00:00");
   $("#dateLabel").textContent = d.toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" });
@@ -1980,7 +1985,7 @@ function renderToday() {
     const q = openQuestions(s);
     const isNow = isToday && s.id === currentSlot()?.id;
     html += `<div class="slot">
-      <div class="slot-time">${esc(s.time)}</div>
+      <div class="slot-time">${esc(s.time)}${consentChipHtml(s)}</div>
       <div class="slot-card st-${s.status} ${s.status === "empty" && !s.label ? "empty" : ""} ${s.status === "absent" ? "absent" : ""} ${isNow ? "now" : ""}" data-open="${s.id}">
         <div class="avatar">${esc(s.label?.slice(0, 2) || "+")}</div>
         <div class="slot-main"><div class="slot-name">${esc(slotName(s))}${pname(s)}${s.alias ? ` <span class="alias">${esc(s.alias)}</span>` : ""}${s.kind && s.kind !== "정규" ? ` <span class="pill teal" style="padding:2px 7px">${s.kind}</span>` : ""}${s.role && s.role !== role() && ROLE[s.role] ? ` <span class="pill" style="padding:2px 7px">${esc(ROLE[s.role].short)}</span>` : ""}${s.status !== "absent" && sameTime(s) > 1 ? ` <span class="pill info" style="padding:2px 7px">같은 시간 ${sameTime(s)}명</span>` : ""}${!s.finalized && isDue(patientOf(s)) ? ' <span class="pill warn" style="padding:2px 7px">재평가</span>' : ""}${studentOn() && s.review ? ` <span class="pill ${REVIEW[s.review.status][1]}" style="padding:2px 7px">${REVIEW[s.review.status][0]}</span>` : ""}</div><div class="slot-sub">${esc(slotSub(s))}</div></div>
@@ -1997,26 +2002,24 @@ function renderToday() {
   $("#slots").innerHTML = html;
 }
 
-function questionCards(s) {
-  return s.rec.questions.map((q) => {
-    const ans = s.rec.answers?.[q.id] || "";
-    return `<div class="q-card"><div class="who">${esc(slotName(s))}</div><div class="q">${esc(q.question)}</div>
+/** 동의가 아직 없는 환자: 오늘 일정 시간 아래 '동의서' 버튼 (기관이 환자별 동의 기준일 때만) */
+function consentChipHtml(s) {
+  if (PERSONAL || instOrg()?.ai_basis !== "per_patient_consent" || !s.pid || s.status === "absent") return "";
+  const p = patientOf(s); if (!p || !p.active || activeConsent(p)) return "";
+  return `<button class="consent-chip" data-slotconsent="${s.pid}">동의서</button>`;
+}
+/** AI가 정리하다 애매했던 부분: 치료기록 카드 안에 빨간 표시로 묶고, 누르면 그 자리에 말풍선이 열린다 (다른 화면으로 가지 않음) */
+function qChipsHtml(s) {
+  const qs = s.rec?.questions || [];
+  if (!qs.length) return "";
+  return `<div class="q-chips">${qs.map((q) => { const ans = s.rec.answers?.[q.id] || "";
+    return `<button class="q-chip ${ans ? "ok" : ""} ${qOpen === q.id ? "on" : ""}" data-qpop="${esc(q.id)}">${ans ? "✓" : "!"} ${esc(oneLine(q.question, 16))}</button>`; }).join("")}</div>
+  ${qs.filter((q) => qOpen === q.id).map((q) => { const ans = s.rec.answers?.[q.id] || "";
+    return `<div class="q-bubble"><div class="q-b-q">${esc(q.question)}</div>
       ${q.options?.length ? `<div class="chips" style="margin-bottom:8px">${q.options.map((o) => `<button class="chip ${ans === o ? "on" : ""}" data-s="${s.id}" data-q="${esc(q.id)}" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div>` : ""}
       <input data-s="${s.id}" data-q="${esc(q.id)}" value="${esc(q.options?.includes(ans) ? "" : ans)}" placeholder="${q.options?.length ? "직접 입력" : "답 입력 (모르면 비워두세요)"}">
-    </div>`;
-  }).join("");
-}
-
-function renderInbox() {
-  const list = sorted().filter((s) => s.status === "questions");
-  const qTotal = list.reduce((n, s) => n + openQuestions(s), 0);
-  $("#inboxCount").textContent = list.length ? `${list.length}명 · 확인 ${qTotal}개` : "";
-  if (!list.length) {
-    $("#inbox").innerHTML = `<div class="empty-state"><div class="big"><img src="./design/mascot.webp" alt=""></div><p><b>확인할 게 없어요</b></p><p class="small">AI가 기록을 정리하다 애매한 부분이 있으면 여기에 모아요.</p></div>`;
-    return;
-  }
-  $("#inbox").innerHTML = list.map(questionCards).join("") +
-    `<button class="btn primary block" data-x="answerAll" style="height:54px;margin-top:4px">${icon("spark", 18)}답 반영해서 ${list.length}명 기록 완료</button>`;
+      <p class="muted small" style="margin:8px 0 0">답하고 아래 <b>답 반영해서 기록 완료</b>를 누르면 기록에 반영돼요. 모르면 비워 둬도 돼요.</p>
+    </div>`; }).join("")}`;
 }
 
 function dayText() {
@@ -2054,9 +2057,9 @@ function renderNotes() {
   $("#notes").innerHTML = warnHtml + (waiting.length ? `<div class="card row" style="gap:10px"><span class="spacer"><b>지도 치료사 확인 대기 ${waiting.length}건</b><br><span class="muted small">지도 치료사가 이 폰에서 PIN으로 확인해요</span></span>
     <button class="btn" data-sendsup style="height:38px;padding:0 12px;font-size:13px">${icon("copy", 15)}복사</button></div>` : "") + list.map((s) => {
     const [label, cls] = STATUS[s.status] || ["", ""];
-    return `<div class="note"><div class="row"><b>${esc(slotName(s))}</b>${label ? `<span class="pill ${cls}">${label}</span>` : ""}<span class="spacer"></span>
-      <button class="btn" style="height:34px;padding:0 12px;font-size:13px" data-copyone="${s.id}">${icon("copy", 15)}복사</button></div>
-      <pre class="day-text" style="padding:10px 0 0;max-height:none">${esc(sessionText(s))}</pre></div>`;
+    return `<details class="note acc"><summary class="acc-sum row"><b class="acc-title">${esc(slotName(s))}</b>${label ? `<span class="pill ${cls}">${label}</span>` : ""}<span class="spacer"></span>
+      <button class="btn" style="height:34px;padding:0 12px;font-size:13px" data-copyone="${s.id}">${icon("copy", 15)}복사</button><span class="acc-arrow">▾</span></summary>
+      <pre class="day-text" style="padding:10px 0 0;max-height:none">${esc(sessionText(s))}</pre></details>`;
   }).join("");
 }
 
@@ -2542,6 +2545,8 @@ let supAction = null;
 function askSupervisor(fn) { supAction = fn; showLock("supchk"); }
 
 let sheetFor = null, sheetTab = "record", catGroup = null;
+let qOpen = null; // 기록 카드의 빨간 확인 표시 중 말풍선이 열린 질문 id
+let secOpen = {}, renderedAcc = {}; // 기록 시트 접이식 섹션: 치료사가 손으로 연/닫은 상태(재렌더에도 유지)와 마지막으로 그린 상태
 const itemsMore = new Set(); // "오늘 한 치료" 목록을 다 펼친 세션 (자주 쓰는 것만 보이게 접어 두는 기본값)
 let infoOpen = false; // 세션 위쪽 환자 정보 펼침. 표시가 없는 새 칸만 펼쳐서 연다.
 /** 기록 완료 전에 한 번 되물을 이유 (수가 시간 기준, 지난 회기와 똑같음) */
@@ -2561,7 +2566,7 @@ function completeBar(s, isBusy) {
 function openSheet(id, tabName) {
   const s0 = findSession(id); if (s0) s0.confirmWhy = false;
   infoOpen = !s0?.label;
-  sheetFor = id; sheetTab = tabName || "record"; jointPick = null;
+  sheetFor = id; sheetTab = tabName || "record"; jointPick = null; qOpen = null; secOpen = {}; renderedAcc = {};
   renderSheet(); if (!$("#sheet").open) $("#sheet").showModal();
   if (sheetTab === "record" && !s0?.finalized) tipShow("record");
 }
@@ -2584,10 +2589,15 @@ function renderSheetInner() {
     const items = [...new Set([...LOG_ITEMS[role()], ...l.items])];
     const warns = feeWarnings(s);
     const shownItems = itemsMore.has(s.id) || items.length <= 10 ? items : [...new Set([...l.items, ...items.slice(0, 8)])];
+    // 접이식 섹션: 채우면 요약 한 줄로 접히고, 치료사가 손으로 연/닫은 상태는 secOpen이 기억한다. 왼쪽 색 띠로 기능을 구분한다.
+    const acc = (key, title, sum, inner, defOpen, color) => { const open = secOpen[key] ?? (defOpen && !s.finalized); renderedAcc[key] = open;
+      return `<details class="card acc" data-acc="${key}" ${open ? "open" : ""} style="border-left:4px solid ${color}">
+        <summary class="acc-sum row"><b class="acc-title">${title}</b><span class="spacer acc-sumtext muted small">${sum}</span><span class="acc-arrow">▾</span></summary>
+        <div class="acc-body">${inner}</div></details>`; };
     body = `
       ${doneCard(s)}
       ${prev && !s.finalized ? `<button class="btn block prev-btn" data-x="logPrev" style="margin-bottom:10px">${icon("retry", 18)}지난 회기(${esc(prev.day.slice(5))})와 같게 채우기 <span class="muted small" style="font-weight:600">→ 달라진 점만 적기</span></button>` : ""}
-      ${kindCard(s)}${fees.length ? `<div class="card"><b>수가</b> <span class="muted small">수가 누르고 → 아래에서 시간 누르면 치료 하나가 들어가요. 다음 수가를 누르면 새 치료가 이어져요.</span>
+      ${kindCard(s)}${fees.length ? acc("fee", "수가", l.fees.length ? `${esc(feesOf(s).map((f) => f.name).join(" · "))} ✓` : "눌러서 고르기", `<span class="muted small">수가 누르고 → 아래에서 시간 누르면 치료 하나가 들어가요. 다음 수가를 누르면 새 치료가 이어져요.</span>
         ${[...new Set(fees.map((f) => f.group || ""))].map((g) => `${g ? `<p class="muted small" style="margin:10px 0 0;font-weight:700">${esc(g)}</p>` : ""}
           <div class="chips" style="margin-top:8px">${fees.filter((f) => (f.group || "") === g).map((f) => `<button class="chip ${l.fees.includes(f.id) ? "on" : ""}" data-log="fees" data-v="${f.id}">${esc(f.name)}${f.noCode ? "" : ` <span style="opacity:.6;font-weight:600">${f.id}</span>`}</button>`).join("")}</div>`).join("")}
         ${l.fees.length ? `<div class="fee-list">${l.fees.map((id, n) => { const f = fees.find((x) => x.id === id); const m = feeMinOf(l)[id]; const active = (l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)) === id;
@@ -2595,23 +2605,20 @@ function renderSheetInner() {
           ${l.minutes ? `<p class="muted small" style="margin:6px 0 0;text-align:right">합계 ${esc(l.minutes)}분</p>` : ""}</div>` : ""}
         <div class="fee-note ${warns.length ? "warn" : ""}">${warns.length ? `⚠ ${esc(warns[0])}${warns.length > 1 ? ` (외 ${warns.length - 1}건)` : ""}`
           : feesOf(s).length ? esc(feesOf(s).map((f) => `${f.name}: ${f.rule}`).join(" · ")) + (l.minutes ? "" : " · 시간을 넣으면 기준에 맞는지 확인해요")
-          : "수가를 고르면 산정 기준이 여기에 보여요"}</div>
-      </div>` : ""}
-      <div class="card"><b>치료 시간</b>${l.fees.length && !isCenter() ? ` <span class="muted small">→ <b>${esc(fees.find((x) => x.id === (l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)))?.name || "")}</b>에 붙어요</span>` : ""}
-        <div style="margin-top:8px">${(() => { const cur = l.fees.length && !isCenter() ? String(feeMinOf(l)[l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)] || "") : String(l.minutes); return chipRow(minutesList().map(String), "minutes", (v) => cur === v, (v) => `${v}분`); })()}</div>
-        <input data-logf="minutes" inputmode="numeric" value="${esc(l.fees.length && !isCenter() ? feeMinOf(l)[l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)] || "" : l.minutes)}" placeholder="직접 입력 (분)" style="margin-top:8px"></div>
-      ${isCenter() ? actsCard(s) : `<div class="card"><b>오늘 한 치료</b> <span class="muted small">여러 개 고를 수 있어요</span>
-        <div style="margin-top:8px">${chipRow(shownItems, "items", (v) => l.items.includes(v))}</div>
+          : "수가를 고르면 산정 기준이 여기에 보여요"}</div>`, !l.fees.length, "var(--rec-area)") : ""}
+      ${acc("time", "치료 시간", l.minutes ? `합계 ${esc(String(l.minutes))}분 ✓` : "눌러서 고르기", `${l.fees.length && !isCenter() ? `<span class="muted small">→ <b>${esc(fees.find((x) => x.id === (l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)))?.name || "")}</b>에 붙어요</span>` : ""}
+        <div>${(() => { const cur = l.fees.length && !isCenter() ? String(feeMinOf(l)[l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)] || "") : String(l.minutes); return chipRow(minutesList().map(String), "minutes", (v) => cur === v, (v) => `${v}분`); })()}</div>
+        <input data-logf="minutes" inputmode="numeric" value="${esc(l.fees.length && !isCenter() ? feeMinOf(l)[l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)] || "" : l.minutes)}" placeholder="직접 입력 (분)" style="margin-top:8px">`, l.fees.length && !isCenter() ? !feeMinOf(l)[l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)] : !l.minutes, "var(--soap)")}
+      ${isCenter() ? actsCard(s) : acc("items", "오늘 한 치료", l.items.length ? `${esc(l.items.slice(0, 2).join(" · "))}${l.items.length > 2 ? ` 외 ${l.items.length - 2}` : ""} ✓` : "여러 개 고를 수 있어요", `<div>${chipRow(shownItems, "items", (v) => l.items.includes(v))}</div>
         ${shownItems.length < items.length ? `<button class="chip" data-x="moreItems" style="margin-top:6px">+ 나머지 ${items.length - shownItems.length}개 더 보기</button>` : ""}
-        <div class="row" style="margin-top:8px"><input id="customItem" placeholder="목록에 없는 치료"><button class="btn" data-x="addItem">추가</button></div></div>`}
+        <div class="row" style="margin-top:8px"><input id="customItem" placeholder="목록에 없는 치료"><button class="btn" data-x="addItem">추가</button></div>`, !l.items.length, "var(--eval)")}
       ${swalCard(s)}${ptCard(s)}${adlCard(s)}
-      <div class="card"><b>${assistWord()} 수준</b>
-        <div class="chips" style="margin-top:8px">${assistList().map((v) => `<button class="chip ${l.assist === v ? "on" : ""}" data-log="assist" data-v="${esc(v)}">${assistChip(v)}</button>`).join("")}</div>
+      ${acc("assist", `${assistWord()} 수준 · 반응`, [l.assist, ...l.response].filter(Boolean).length ? `${esc([l.assist, ...l.response].filter(Boolean).slice(0, 3).join(" · "))} ✓` : "눌러서 고르기", `<div class="chips">${assistList().map((v) => `<button class="chip ${l.assist === v ? "on" : ""}" data-log="assist" data-v="${esc(v)}">${assistChip(v)}</button>`).join("")}</div>
         <b style="display:block;margin-top:14px">${isCenter() ? "아동 반응" : "대상자 반응"}</b>
         <div style="margin-top:8px">${chipRow(responseList(), "response", (v) => l.response.includes(v))}</div>
         <b style="display:block;margin-top:14px">오늘 달라진 점 · 특이사항</b>
         ${s.fromPrev && !l.note.trim() ? `<p class="small" style="margin:4px 0 0;color:var(--warn)">지난 회기와 같게 채웠어요. 매일 같은 기록은 심사에서 반복 기록으로 보일 수 있으니 달라진 점을 한 줄 남겨 주세요.</p>` : ""}
-        <input data-logf="note" id="noteInput" value="${esc(l.note)}" placeholder="예: 숟가락 사용 시 verbal cue 2회로 줄어듦" style="margin-top:8px"></div>
+        <input data-logf="note" id="noteInput" value="${esc(l.note)}" placeholder="예: 숟가락 사용 시 verbal cue 2회로 줄어듦" style="margin-top:8px">`, !(l.assist || l.response.length || l.note.trim()) || !!s.confirmWhy, "var(--coach)")}
       <div class="card"><div class="row"><b>메모</b><span class="spacer"></span><span class="muted small">선택</span></div>
         <div class="hint">${r.hint.map((h) => `<span>${esc(h)}</span>`).join("")}</div>
         <textarea data-f="transcript" rows="3" style="margin-top:10px" placeholder="${esc(r.example)}">${esc(s.transcript)}</textarea>
@@ -2620,14 +2627,15 @@ function renderSheetInner() {
       ${isBusy ? `<div class="note-tip info" style="margin:0 0 10px"><span class="spin"></span><span class="spacer">${esc(s.busyText)}</span><b id="busyEl"></b></div>` : ""}
       ${s.lastError ? `<div class="note-tip err" style="margin:0 0 10px"><span class="spacer">⚠ ${esc(s.lastError)}</span>
         ${audioRetry[s.id] ? `<button class="btn" style="height:32px;padding:0 10px;font-size:13px" data-x="retry">${icon("retry", 15)}다시 변환</button>` : ""}</div>` : ""}
-      ${s.status === "questions" ? questionCards(s) + `<button class="btn primary block" data-x="answerOne" style="margin-bottom:10px">답 반영해서 기록 완료</button>` : ""}
-      <div class="card" style="border-color:var(--primary)">
-        <div class="row"><b>치료기록</b><span class="muted small">복사용 글</span><span class="spacer"></span>
+      <div class="card" style="border-color:${s.status === "questions" ? "var(--rec)" : "var(--primary)"}">
+        <div class="row"><b>치료기록</b><span class="muted small">${s.status === "questions" ? `<b style="color:var(--rec)">빨간 표시를 눌러 답해 주세요</b>` : "복사용 글"}</span><span class="spacer"></span>
           <button class="sec-copy" data-x="copyRecord" aria-label="치료기록 복사">${icon("copy", 16)}</button></div>
+        ${s.status === "questions" ? qChipsHtml(s) : ""}
         <textarea data-rec="1" rows="6" style="margin-top:10px" placeholder="위에서 고르면 여기에 자동으로 채워져요">${esc(recordText(s))}</textarea>
         ${cloudVoice(s) && !s.finalized ? `<p class="muted small" style="margin:8px 0 0">아래 <b>기록 완료</b>를 누르면 AI가 문장을 다듬고${needSoap(s) ? " SOAP까지 만든 뒤" : ""} 완성해요.</p>` : ""}
         ${s.rec ? `<div class="row" style="margin-top:8px;gap:8px"><button class="btn" style="flex:1" data-x="resetRecord">${icon("retry", 16)}고른 내용으로 다시</button></div>` : ""}
       </div>
+      ${s.status === "questions" ? `<button class="btn primary block" data-x="answerOne" style="margin-bottom:10px">${icon("spark", 18)}답 반영해서 기록 완료</button>` : ""}
       ${reviewCard(s, isBusy)}
       ${ideasCard(s, isBusy, prev)}`;
   } else if (sheetTab === "eval") {
@@ -2669,15 +2677,17 @@ function renderSheetInner() {
       ${aiOn() && s.draft && Object.values(s.draft.soap).some((v) => v.trim()) ? `<button class="btn ghost block" data-x="aiSoap" style="margin-bottom:10px;height:36px;font-size:14px" ${isBusy ? "disabled" : ""}>${icon("retry", 15)}다시 만들기</button>` : ""}
       ${isBusy ? `<div class="note-tip info" style="margin:0 0 10px"><span class="spin"></span><span class="spacer">${esc(s.busyText)}</span><b id="busyEl"></b></div>` : ""}
       ${s.lastError ? `<div class="note-tip err" style="margin:0 0 10px"><span class="spacer">⚠ ${esc(s.lastError)}</span></div>` : ""}
-      ${["S", "O", "A", "P"].map((k) => `
-        <div class="card">
-          <div class="row"><b class="soap-badge">${k}</b><b>${SOAP_GUIDE[k][0]}</b><span class="spacer"></span>
-            <button class="sec-copy" data-sec="${k}" aria-label="${k} 복사">${icon("copy", 16)}</button></div>
-          <p class="muted small" style="margin:6px 0 8px">${SOAP_GUIDE[k][1]}</p>
+      ${["S", "O", "A", "P"].map((k) => { const txt = d.soap[k] || ""; const key = `soap${k}`; const open = secOpen[key] ?? !txt.trim(); renderedAcc[key] = open; // 쓴 칸은 첫 줄만 보이게 접고, 빈 칸은 열어 둔다
+        return `
+        <details class="card acc" data-acc="${key}" ${open ? "open" : ""}>
+          <summary class="acc-sum row"><b class="soap-badge">${k}</b><b class="acc-title">${SOAP_GUIDE[k][0]}</b><span class="spacer acc-sumtext muted small">${esc(oneLine(txt, 20))}</span>
+            <button class="sec-copy" data-sec="${k}" aria-label="${k} 복사">${icon("copy", 16)}</button><span class="acc-arrow">▾</span></summary>
+          <div class="acc-body"><p class="muted small" style="margin:0 0 8px">${SOAP_GUIDE[k][1]}</p>
           <textarea data-soap="${k}" data-pbta="soap|${s.id}|${k}" rows="${k === "S" ? 3 : 5}">${esc(d.soap[k])}</textarea>
           ${pbHtml(`soap|${s.id}|${k}`, { S: "chief", O: "perform", A: "opinion", P: "plan" }[k])}
           ${k === "O" && evalList(s).length ? `<p class="muted small" style="margin:8px 0 0">평가 점수는 복사할 때 자동으로 붙어요: ${esc(evalList(s).join(", "))}</p>` : ""}
-        </div>`).join("")}
+          </div>
+        </details>`; }).join("")}
       <button class="btn block" data-x="copySoap" ${s.draft ? "" : "disabled"}>${icon("copy", 18)}SOAP 전체 복사</button>`;
   }
   const used = activePatients().map((x) => x.label).filter(Boolean);
@@ -2724,7 +2734,7 @@ function renderSheetInner() {
       </div>` : ""}
       </details>
       ${s.precaution && !infoOpen ? `<p class="small" style="margin:8px 2px 0;color:var(--warn);font-weight:700">⚠ 주의: ${esc(s.precaution)}</p>` : ""}
-      ${p ? `<button class="btn block" data-x="card" style="margin-top:10px">${isDue(p) ? '<span class="pill warn">재평가 시기</span>' : ""}${who()} 카드 · 목표 · 평가 차트${isCenter() ? " · 보고서" : ""}</button>` : ""}
+      ${p ? `<button class="btn block" data-x="card" style="margin-top:10px;font-weight:800">${isDue(p) ? '<span class="pill warn">재평가 시기</span>' : ""}${who()} 정보 <span class="muted small" style="font-weight:600">목표 · 평가 차트${isCenter() ? " · 보고서" : ""}</span></button>` : ""}
       <div class="seg areas">${tabs.map(([k, v, ic]) => `<button class="${sheetTab === k ? "on" : ""}" data-tab2="${k}">${icon(ic, 16)}${v}</button>`).join("")}</div>
       <div class="area-head"><div class="area-ico">${icon(tabs.find((t) => t[0] === sheetTab)[2], 20)}</div><div class="spacer"><span class="eyebrow">${AREA_HEAD[sheetTab][0]}</span><b>${AREA_HEAD[sheetTab][1]}</b><div class="sub">${AREA_HEAD[sheetTab][2]}</div></div></div>
       ${body}
@@ -2890,6 +2900,7 @@ $("#sheet").addEventListener("click", (e) => {
     if (!s.finalized && s.status !== "busy") settle(s);
     save(); renderSheet(); renderSummary(); return;
   }
+  if (b.dataset.qpop) { qOpen = qOpen === b.dataset.qpop ? null : b.dataset.qpop; renderSheet(); return; } // 빨간 확인 표시 → 말풍선 열고 닫기
   if (b.dataset.v !== undefined && b.dataset.q) { // 확인 질문의 보기
     s.rec.answers[b.dataset.q] = s.rec.answers[b.dataset.q] === b.dataset.v ? "" : b.dataset.v;
     save(); renderSheet(); renderSummary(); return;
@@ -2904,7 +2915,7 @@ $("#sheet").addEventListener("click", (e) => {
     ensureDraft(s).soap[k] = ta.value; save();
     return;
   }
-  if (b.dataset.sec) { if (s.draft) copy(sectionText(s, b.dataset.sec), `${b.dataset.sec} 항목을 복사했어요`); return; }
+  if (b.dataset.sec) { e.preventDefault(); if (s.draft) copy(sectionText(s, b.dataset.sec), `${b.dataset.sec} 항목을 복사했어요`); return; } // summary 안 버튼: 접힘 토글 막기
   const x = b.dataset.x;
   if (x === "close") { $("#sheet").close(); return; }
   if (x === "rec") recording?.id === s.id ? stopRecording() : startRecording(s);
@@ -2943,7 +2954,7 @@ $("#sheet").addEventListener("click", (e) => {
     // 수가 시간 기준에 맞지 않아도 한 번만 되묻는다
     const why = confirmReason(s);
     if (why && !s.confirmWhy) { // 이유를 버튼 바로 위에 띄우고, 한 번 더 누르면 그대로 완료
-      s.confirmWhy = true; renderSheet();
+      s.confirmWhy = true; secOpen.assist = true; renderSheet(); // '달라진 점' 칸이 접혀 있으면 펼친다
       if (!feeWarnings(s).length) $("#noteInput")?.focus();
       return;
     }
@@ -2953,7 +2964,7 @@ $("#sheet").addEventListener("click", (e) => {
     // 다음 환자로 바로 넘어가게 목록으로 돌아간다. 실습생 모드는 지도 치료사 확인 카드를 봐야 하니 그대로 둔다.
     if (studentOn()) { renderAll(); toast("기록 완료! 지도 치료사 확인을 기다려요."); }
     else if (s.aiFailed) { s.aiFailed = false; save(); renderAll(); toast("고른 내용 그대로 완료했어요"); tipShow("done"); }
-    else { $("#sheet").close(); renderAll(); toast("기록 완료! 정리 탭에서 오늘 기록을 한 번에 복사할 수 있어요."); }
+    else { doneFor = s.id; $("#sheet").close(); if (s.pid) openCard(s.pid); else renderAll(); toast("기록 완료!"); }
   }
   if (x === "aiIdeas") busy(s, "코치가 다음 회기를 준비하는 중…", () => draftIdeas(s));
   if (x === "moreIdeas") busy(s, "코치가 다른 아이디어를 찾는 중…", () => draftIdeas(s, true));
@@ -2991,8 +3002,10 @@ $("#sheet").addEventListener("click", (e) => {
 });
 $("#sheet").addEventListener("close", () => { sheetFor = null; catGroup = null; renderAll(); });
 $("#sheet").addEventListener("toggle", (e) => { // toggle은 버블링되지 않아 capture로 받는다
-  if (e.target.dataset?.info === undefined || e.target.open === infoOpen) return;
-  infoOpen = e.target.open; renderSheet();
+  const el = e.target;
+  if (el.dataset?.acc) { if (renderedAcc[el.dataset.acc] !== el.open) { secOpen[el.dataset.acc] = el.open; renderedAcc[el.dataset.acc] = el.open; } return; } // 손으로 연/닫은 상태 기억 (그릴 때 생긴 toggle은 무시)
+  if (el.dataset?.info === undefined || el.open === infoOpen) return;
+  infoOpen = el.open; renderSheet();
 }, true);
 
 // ---------- 말로 남길 환자 고르기 (가운데 버튼) ----------
@@ -3047,31 +3060,16 @@ $("#slots").addEventListener("click", (e) => {
     else { s.status = "absent"; if (isCenter() && s.pid) toast(`결석 처리했어요. ${s.label} 보강 ${makeupOwed(s.pid)}회 남았어요. 칸의 '보강'으로 잡을 수 있어요.`); }
     save(); renderAll(); return;
   }
+  if (b?.dataset.slotconsent) { // 시간 아래 '동의서' 버튼: 환자 정보의 동의 칸을 바로 연다
+    openCard(b.dataset.slotconsent);
+    consentForm = { method: "", guardian: isKid(), relation: "" }; renderCard();
+    $("#consentCard")?.scrollIntoView({ block: "start" }); return;
+  }
   const c = e.target.closest("[data-open]"); if (c) openSheet(c.dataset.open);
-});
-$("#inbox").addEventListener("click", async (e) => {
-  const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.v !== undefined) {
-    const s = findSession(b.dataset.s);
-    s.rec.answers[b.dataset.q] = s.rec.answers[b.dataset.q] === b.dataset.v ? "" : b.dataset.v;
-    save(); renderInbox(); renderSummary();
-  }
-  if (b.dataset.x === "answerAll") {
-    const list = dayData().sessions.filter((s) => s.status === "questions");
-    b.disabled = true; b.innerHTML = `<span class="spin"></span>${list.length}명 기록 마무리 중…`;
-    await Promise.all(list.map((s) => busy(s, "답을 반영하는 중…", () => answerRecord(s))));
-    toast("기록 완료! 메모는 삭제되었습니다.");
-    switchTab("notes");
-  }
-});
-$("#inbox").addEventListener("input", (e) => {
-  const { s: sid, q } = e.target.dataset; if (!sid) return;
-  const s = findSession(sid); s.rec.answers[q] = e.target.value; save(); renderSummary();
-  e.target.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("on"));
 });
 $("#notes").addEventListener("click", async (e) => {
   const o = e.target.closest("[data-openslot]"); if (o) { openSheet(o.dataset.openslot); return; }
-  const b = e.target.closest("[data-copyone]"); if (b) copy(sessionText(findSession(b.dataset.copyone)));
+  const b = e.target.closest("[data-copyone]"); if (b) { e.preventDefault(); copy(sessionText(findSession(b.dataset.copyone))); return; } // summary 안 버튼: 접힘 토글 막기
   if (e.target.closest("[data-sendsup]")) { // 확인 대기 기록을 한 번에 복사한다 (메신저로 보내지 않는다)
     const list = sorted().filter((s) => s.review?.status === "pending");
     const text = [`📝 ${currentDay} 기록 확인 요청 (${list.length}건)`, ...list.map((s) => `━━━━━━━━━━━━\n${sessionText(s)}`)].join("\n");
@@ -3119,7 +3117,7 @@ async function pcSend(title, text) {
 // ---------- 하단 탭 · 상단 · 설정 ----------
 function switchTab(t) {
   tab = t;
-  for (const v of ["today", "report", "inbox", "notes"]) $(`#view-${v}`).hidden = v !== t;
+  for (const v of ["today", "report", "notes"]) $(`#view-${v}`).hidden = v !== t;
   document.querySelectorAll(".tab[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
   renderAll(); window.scrollTo({ top: 0 });
 }
@@ -3925,6 +3923,7 @@ function docCard(p) {
 
 
 let cardFor = null, cardBusy = false, goalType = "단기";
+let doneFor = null; // 방금 완료한 회기: 환자 정보 맨 위에 완료·복사 카드를 띄운다
 function openCard(pid, chart) {
   const p = db.patients.find((x) => x.id === pid);
   consentForm = null; if (p) syncConsents(p);
@@ -3943,7 +3942,7 @@ function renderCard() {
   $("#dlgPatient").innerHTML = `
     <div class="full-head"><div class="wrap row">
       <button class="icon-btn" data-c="close" aria-label="뒤로">${icon("back")}</button>
-      <div class="spacer" style="text-align:center"><b>${esc(p.label)}${who()} 카드</b></div><span style="width:40px"></span>
+      <div class="spacer" style="text-align:center"><b>${esc(p.label)}${who()} 정보</b></div><span style="width:40px"></span>
     </div></div>
     <div class="full-body">
       <div class="row" style="margin-top:6px">
@@ -3952,6 +3951,13 @@ function renderCard() {
           <div class="muted small">${esc([p.dx, `${md(p.since)} 등록`, `${done.length}회기 기록`, p.dischargedAt ? `${md(p.dischargedAt)} ${endWord()}` : weekSummary(p), isCenter() && p.pay].filter(Boolean).join(" · "))}</div></div>
       </div>
 
+      ${(() => { const ds = doneFor && findSession(doneFor); if (!ds || ds.pid !== p.id || !ds.finalized) return ""; // 방금 완료한 회기: 복사까지 여기서 끝낸다
+        const soap = ds.draft && Object.values(ds.draft.soap).some((v) => v.trim());
+        return `<div class="card done-card"><div class="row"><b>✅ 기록 완료</b><span class="spacer"></span><button class="btn ghost" data-dreopen="${ds.id}" style="height:32px;padding:0 10px;font-size:13px">기록 다시 열기</button></div>
+        <div class="row" style="gap:8px;margin-top:10px">
+          <button class="btn primary" style="flex:1" data-dcopy="rec">${icon("copy", 16)}치료기록</button>
+          ${soap ? `<button class="btn primary" style="flex:1" data-dcopy="soap">${icon("copy", 16)}SOAP</button>` : ""}
+          <button class="btn" style="flex:1" data-dcopy="all">${icon("copy", 16)}전체</button></div></div>`; })()}
       ${consentCard(p)}
       ${superviseCard(p)}
       ${docCard(p)}
@@ -3963,7 +3969,7 @@ function renderCard() {
           : `<p class="muted small" style="margin:8px 0 0">세션의 평가 탭에서 점수를 넣으면 여기에 변화가 쌓여요.</p>`}
       </div>
 
-      <div class="card"><b>목표</b> <span class="muted small">${PERSONAL ? "보고서에 함께 들어가요" : "AI가 기록·SOAP·아이디어에 반영해요"}</span>
+      <div class="card" data-area="coach"><div class="row"><span class="pill warn" style="font-weight:800">목표</span><b>치료 목표</b><span class="spacer"></span><span class="muted small">${PERSONAL ? "보고서에 들어가요" : "AI가 기록·SOAP에 반영해요"}</span></div>
         ${goals.map((g, i) => `<div class="goal ${g.done ? "done" : ""}"><button class="goal-check" data-gdone="${i}" aria-label="달성 표시">${g.done ? "✓" : ""}</button>
           <span class="pill ${g.type === "장기" ? "info" : g.type === "단기" ? "teal" : "warn"}">${g.type}</span><span class="spacer">${esc(g.text)}</span>
           <button class="muted" data-gdel="${i}" aria-label="빼기" style="font-size:20px;width:28px">×</button></div>${g.type === "보호자(COPM)" ? copmRow(g, i) : ""}`).join("")
@@ -3996,6 +4002,8 @@ function addGoal(p) {
 $("#dlgPatient").addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const p = db.patients.find((x) => x.id === cardFor); if (!p) return;
+  if (b.dataset.dreopen) { $("#dlgPatient").close(); openSheet(b.dataset.dreopen); return; }
+  if (b.dataset.dcopy) { const ds = findSession(doneFor); if (ds) { if (b.dataset.dcopy === "rec") copy(recordText(ds), "치료기록을 복사했어요"); else if (b.dataset.dcopy === "soap") copy(["S", "O", "A", "P"].map((k) => `${k}: ${sectionText(ds, k)}`).join("\n"), "SOAP를 복사했어요"); else copy(sessionText(ds)); } return; }
   if (b.dataset.gtype) { goalType = b.dataset.gtype; renderCard(); return; }
   if (b.dataset.gdone) { const g = p.goals[+b.dataset.gdone]; g.done = !g.done; save(); renderCard(); return; }
   if (b.dataset.gdel) { p.goals.splice(+b.dataset.gdel, 1); save(); renderCard(); return; }
@@ -4067,7 +4075,7 @@ $("#dlgPatient").addEventListener("input", (e) => {
   if (e.target.dataset.c === "svNote") { p.svNote = e.target.value; save(); }
   if (e.target.dataset.c === "chartText") { chartsOf(p)[chartType].text = e.target.value; save(); }
 });
-$("#dlgPatient").addEventListener("close", () => { cardFor = null; if ($("#dlgWeek").open) renderWeek(); renderAll(); });
+$("#dlgPatient").addEventListener("close", () => { cardFor = null; doneFor = null; if ($("#dlgWeek").open) renderWeek(); renderAll(); });
 
 // ---------- 그룹치료 한 번에 기록 ----------
 // 단순작업치료처럼 여러 명을 함께 치료한 시간을 한 번 입력하고, 사람마다 보조 수준·반응만 따로 남긴다.
@@ -4146,7 +4154,7 @@ $("#dlgGroup").addEventListener("close", () => { group = null; });
 // 진료 기록은 계속 이 폰에만 둔다. 서버에는 기관 소속, 환자별 무작위 번호(토큰), 동의 기록(방법·시각·안내문 판), 감사 기록만 남는다.
 // 기관이 '환자별 동의'를 고르면 동의 기록이 있는 환자에게만 AI를 쓰고, AI 중계 서버도 같은 것을 다시 확인한다.
 const SB_URL = "https://orlabcbhnarulribebvy.supabase.co";
-const NOTICE_VER = "v1";
+const NOTICE_VER = "v2"; // v2(0.32): 기록 저장 항목 추가, '치료 기록 작성 안내'로 제목 변경
 const PC_PAGE = "otdasol.github.io/rehab-note/pc";
 const CONFIRM_PAGE = "https://otdasol.github.io/rehab-note/confirmed"; // 가입 확인 링크를 누른 뒤 보이는 안내 페이지 (Supabase 허용 주소에 등록해야 적용) // PC 받기함 주소 (pc.html). 정식 도메인 정하면 바꾼다
 const JOBS = ["OT", "PT", "SI", "SLP", "PLAY", "ART", "COG"];
@@ -4329,13 +4337,14 @@ function consentFormHtml() {
     <button class="btn ghost" data-c="consentNotice" style="height:32px;padding:0;margin-top:4px;font-size:13px">설명할 안내문 보기 ›</button></div>`;
 }
 function noticeHtml(o) {
-  return `<h2 style="margin:4px 0 14px;letter-spacing:-0.03em;line-height:1.35">${esc(o.name)}<br>치료 기록 AI 사용 안내</h2>
+  return `<h2 style="margin:4px 0 14px;letter-spacing:-0.03em;line-height:1.35">${esc(o.name)}<br>치료 기록 작성 안내</h2>
     <ul style="padding-left:20px;margin:0">
-      <li><b>목적</b>: 담당 치료사가 치료 기록·평가 차트를 정리할 때 AI(인공지능) 프로그램의 도움을 받아요. 최종 기록은 치료사가 확인하고 써요.</li>
+      <li><b>기록 저장</b>: 담당 치료사가 치료 내용과 평가 점수를 치료사의 기록 앱에 적어 보관해요. <b>이름·연락처·주민번호·등록번호는 적지 않고</b>, 기록은 치료사 기기 안에 암호화되어 저장돼요.</li>
+      <li><b>글 정리 도움</b>: 치료사가 기록·평가 차트를 정리할 때 자동 글 정리 도구(AI)의 도움을 받을 수 있어요. 쓸지 말지는 치료사가 정하고, 최종 기록은 치료사가 확인하고 써요. 치료는 늘 치료사가 직접 해요.</li>
       <li><b>보내는 내용</b>: 치료 내용 메모, 평가 점수, 진단명, 치료가 끝난 뒤 치료사가 말로 남긴 메모. <b>이름·연락처·주민번호·등록번호는 보내지 않아요.</b></li>
-      <li><b>받는 곳(국외)</b>: 글 정리는 Anthropic(미국), 말을 글로 바꾸는 일은 OpenAI(미국)가 해요. AI 기능을 쓸 때마다 암호화된 인터넷 통신으로 보내져요.</li>
-      <li><b>보관</b>: 중간 서버는 내용을 저장하지 않아요. AI 회사는 각 회사 정책에 따라 일정 기간 보관한 뒤 지우며, 기본적으로 AI 학습에 쓰지 않아요.</li>
-      <li><b>거부·철회</b>: 동의하지 않아도 <b>치료는 똑같이 받으세요.</b> 치료사가 AI 없이 기록해요. 언제든 담당 치료사에게 말하면 철회할 수 있고, 그때부터는 보내지 않아요.</li>
+      <li><b>받는 곳(국외)</b>: 글 정리는 Anthropic(미국), 말을 글로 바꾸는 일은 OpenAI(미국)가 해요. 정리 기능을 쓸 때마다 암호화된 인터넷 통신으로 보내져요.</li>
+      <li><b>보관</b>: 중간 서버는 내용을 저장하지 않아요. 처리 회사는 각 회사 정책에 따라 일정 기간 보관한 뒤 지우며, 기본적으로 AI 학습에 쓰지 않아요.</li>
+      <li><b>거부·철회</b>: 동의하지 않아도 <b>치료는 똑같이 받으세요.</b> 치료사가 도구 없이 직접 기록해요. 언제든 담당 치료사에게 말하면 철회할 수 있고, 그때부터는 보내지 않아요.</li>
     </ul>
     <p class="muted small" style="margin-top:14px">안내문 ${NOTICE_VER} · 개인정보 처리 책임: ${esc(o.name)} · 문의는 담당 치료사나 기관 개인정보 담당자에게 해 주세요.</p>`;
 }
@@ -4343,7 +4352,7 @@ function openNotice(p, ask) {
   const o = instOrg(); if (!o) return;
   noticeFor = ask ? p.id : null;
   $("#dlgNotice").innerHTML = `<div class="full-head"><div class="wrap row"><button class="icon-btn" data-n="close" aria-label="뒤로">${icon("back")}</button>
-      <div class="spacer" style="text-align:center"><b>AI 사용 안내</b></div><span style="width:40px"></span></div></div>
+      <div class="spacer" style="text-align:center"><b>치료 기록 작성 안내</b></div><span style="width:40px"></span></div></div>
     <div class="full-body notice">${noticeHtml(o)}
       ${ask ? `<div class="row" style="gap:8px;margin-top:18px"><button class="btn" data-n="no" style="flex:1">동의하지 않아요</button><button class="btn primary" data-n="yes" style="flex:1.4">동의합니다</button></div>`
         : `<button class="btn block" data-n="close" style="margin-top:18px">닫기</button>`}</div>`;
@@ -4568,7 +4577,7 @@ function renderAdmin() {
         <div class="small muted" style="margin-top:12px">AI 등급</div>
         <div class="seg" style="margin:6px 0 6px">${[["basic", "기본 · 구독 포함"], ["pro", "프리미엄 · 추가 요금"]].map(([k, v]) => `<button class="${(o.ai_tier || "basic") === k ? "on" : ""}" data-tier="${k}">${v}</button>`).join("")}</div>
         <p class="muted small" style="margin:6px 0 0">${(o.ai_tier || "basic") === "pro"
-          ? `<b style="color:var(--coach)">프리미엄</b>: 보고서 전문가 초안·코치 노트·케이스 상담을 <b>최고급 모델</b>이 쓰고, 매 회기 기록도 더 꼼꼼히 다듬어요. 치료사 수에 따라 추가 요금(계약서 기준).`
+          ? `<b style="color:var(--coach)">프리미엄</b>: 보고서 전문가 초안·코치 노트·케이스 상담을 더 깊은 추론으로 쓰고, 매 회기 기록도 더 꼼꼼히 다듬어요. 치료사 수에 따라 추가 요금(계약서 기준).`
           : `<b>기본</b>: 가성비 모델로 매 회기 기록·SOAP·보고서를 만들어요(구독료에 포함). 보고서 초안과 코치 노트를 더 깊게 받고 싶으면 프리미엄으로 바꾸세요.`}</p>
       </div>
       <div class="card"><b>구성원</b> ${d?.members ? `<span class="muted small">${d.members.filter((m) => m.active).length}명</span>` : ""}
@@ -5316,7 +5325,7 @@ window.otOnResume = () => {
 document.addEventListener("visibilitychange", () => (document.hidden ? otOnPause() : otOnResume()));
 
 // 오늘 기록을 꾸밈없는 글 한 덩어리로 복사한다. 진료 내용이 메신저 서버에 남지 않도록 보내기(공유)는 두지 않는다.
-$("#btnCopyAll").onclick = () => {
+$("#btnCopyAll").onclick = (e) => { e.preventDefault(); // summary 안 버튼: 접힘 토글 막기
   const text = dayText();
   if (!text) { toast("아직 남긴 기록이 없어요"); return; }
   copy(text, "오늘 기록을 복사했어요");
