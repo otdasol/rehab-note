@@ -19,7 +19,7 @@ const BEDROCK_MODEL = {
   cheap: Deno.env.get("BEDROCK_MODEL_CHEAP") || "anthropic.claude-sonnet-5-v1:0",
 };
 
-const LIMITS = { soap: 80, stt: 120, record: 150, ideas: 60, summary: 30, review: 60, report: 30, chart: 60 }; // 기기 하나가 하루에 쓸 수 있는 횟수
+const LIMITS = { soap: 80, stt: 120, record: 150, ideas: 60, summary: 30, review: 60, report: 30, chart: 60, papers: 10 }; // 기기 하나가 하루에 쓸 수 있는 횟수
 const MAX_TEXT = 30_000;
 const MAX_AUDIO = 15 * 1024 * 1024;
 
@@ -67,6 +67,9 @@ const ROLE_RULES: Record<string, string> = {
   PT: `- 직무: 물리치료(PT).
 - 문체: 한국 병원 PT 일지처럼 짧은 개조식, "~함/~보임" 체. 영어 약어(ROM, MMT, A-ROM, P-ROM, WB, PWB, FWB, min A, mod A, AFO, cane, walker, TENS, ICT, FES, HP, US 등)는 임상에서 쓰는 대로 씁니다.
 - S: 대상자/보호자의 호소·말(통증 부위·양상·정도 포함). O: 치료 종목과 시간(운동치료, 보행·균형 훈련, 매트·이동 훈련, 전기치료, 온열·한랭, 초음파 등), 체중지지 지시(NWB/PWB/WBAT/FWB), 보행 거리·보조도구·보조 수준, 운동별 강도·세트×반복·시간(FITT), 근력(MMT)·ROM은 관절·동작·좌우별로, 균형 관찰, 운동 전후 활력징후·NRS, 평가 결과. A: 치료사 관점의 변화·문제 요약(점진적 과부하·체중지지 진행 여부 포함). P: 다음 계획과 가정운동(HEP) 처방.`,
+  POT: `- 직무: 병원 소아작업치료(작업치료사). 대상은 영유아·아동(뇌성마비, 발달지연, 자폐스펙트럼, 희귀질환 등 입원·외래 소아재활).
+- 문체: 재활병원 치료기록처럼 짧은 개조식 "~함/~보임" 체. 치료 항목(감각통합 활동, 소근육·시지각, 자조, 섭식·연하, 인지)마다 "- 항목: 수행(촉구 수준·정반응/시도)·반응" 형식으로 쓰고, 섭식은 IDDSI 단계·음식·도구·섭취량·반응(사레 등)을 적되 식이 단계는 바뀌거나 나아졌을 때 위주로 씁니다. 아동은 "아동", 보호자는 "보호자"로 씁니다.
+- S: 보호자 보고와 아동의 말(주치의가 먼저 적은 S가 있으면 반복하지 않음). O: 치료 항목·시간, 촉구 수준, 정반응·시도, 섭식 관찰, 평가 점수와 치료사 해석. A: 촉구·수행의 변화와 보호자 목표 대비 진행. P: 다음 회기 활동·난이도, 식이 단계 계획(의료진 협의), 보호자 교육.`,
   SLPA: `- 직무: 병원 언어치료(언어재활사, 성인). 대상은 뇌졸중·외상성 뇌손상·퇴행성 질환 등 성인(실어증, 마비말장애, 말실행증, 연하장애, 인지-의사소통장애).
 - 문체: 한국 병원 언어치료 일지처럼 짧은 개조식, "~함/~보임" 체. 과제는 "- 과제명: 정반응 수/시도 수(단서 수준)" 형식으로 쓰고, 단서(음소·의미·글자·모델링), 반응 지연, 보속, 자가수정, 조음 명료도·발성·호흡·운율, 삼킴(식이 단계·사레·보상전략)을 구체적으로 적습니다. 영어 약어(AQ, MPT, DDK, FOIS, NPO 등)는 임상에서 쓰는 대로 씁니다.
 - S: 대상자·보호자의 호소·말(의사소통·삼킴 어려움, 바람). O: 과제·시간, 정반응률, 단서 수준, 말·음성·삼킴 관찰, 평가 결과. A: 언어·말·삼킴 변화와 목표 대비 진행, 의사소통 효율. P: 다음 과제·난이도·단서 수준, 식이 단계 계획, 보호자 의사소통 전략 교육, 재평가.`,
@@ -88,9 +91,10 @@ const ROLE_RULES: Record<string, string> = {
 - S: 보호자 보고와 아동의 말. O: 과제·시간, 정반응 비율, 주의 지속, 촉구 수준, 평가 점수. A: 인지 수행의 변화와 보호자 목표 대비 진행. P: 다음 회기 과제와 난이도, 가정 연계 활동.`,
 };
 const ROLE_NAME: Record<string, string> = {
-  OT: "작업치료", PT: "물리치료", SLPA: "언어치료(성인)", SI: "감각통합(작업치료)", SLP: "언어치료", PLAY: "놀이치료", ART: "미술치료", COG: "인지치료",
+  OT: "작업치료", PT: "물리치료", POT: "소아작업치료", SLPA: "언어치료(성인)", SI: "감각통합(작업치료)", SLP: "언어치료", PLAY: "놀이치료", ART: "미술치료", COG: "인지치료",
 };
-const KID = new Set(["SI", "SLP", "PLAY", "ART", "COG"]);
+const KID = new Set(["SI", "SLP", "PLAY", "ART", "COG", "POT"]); // 아동 어휘·보호자 목표를 쓰는 직무 (POT는 병원 소아재활)
+const site = (role: string) => (role === "POT" ? "병원 소아재활" : KID.has(role) ? "아동발달센터" : "한국 병원");
 
 const systemPrompt = (role: string) => `당신은 한국 병원의 재활치료 업무일지 작성을 돕는 보조자입니다. 치료사가 세션이 끝난 뒤 남긴 메모와 탭으로 기록한 일지를 읽고 EMR에 옮겨 적을 SOAP 초안을 만듭니다.
 
@@ -270,7 +274,7 @@ async function record(req: Request) {
 // 처방이 아니며, 최종 판단은 치료사가 한다.
 // AI 슈퍼바이저의 관점: 해당 직무 30년차 임상가이자 관련 학과 교수 (참고 의견이며 실제 자격을 뜻하지 않는다)
 const MENTOR: Record<string, string> = {
-  OT: "경력 30년의 작업치료사이자 작업치료학과 교수", PT: "경력 30년의 물리치료사이자 물리치료학과 교수", SLPA: "경력 30년의 성인 신경언어·연하 전문 언어재활사이자 언어치료학과 교수",
+  OT: "경력 30년의 작업치료사이자 작업치료학과 교수", PT: "경력 30년의 물리치료사이자 물리치료학과 교수", POT: "경력 30년의 소아재활 작업치료사이자 작업치료학과 교수", SLPA: "경력 30년의 성인 신경언어·연하 전문 언어재활사이자 언어치료학과 교수",
   SI: "경력 30년의 아동 감각통합 작업치료사이자 작업치료학과 교수", SLP: "경력 30년의 언어재활사이자 언어치료학과 교수",
   PLAY: "경력 30년의 놀이치료사(응용행동분석 포함)이자 아동상담·놀이치료 전공 교수", ART: "경력 30년의 미술치료사이자 미술치료 전공 교수",
   COG: "경력 30년의 아동 인지치료사이자 특수교육·인지재활 전공 교수",
@@ -371,10 +375,28 @@ const IDEAS_SCHEMA = {
   additionalProperties: false,
 };
 
+// ---------- AI 목표 제안 (골 세팅) ----------
+const goalsPrompt = (role: string) => `당신은 ${MENTOR[role]}입니다. 담당 ${KID.has(role) ? "아동" : "대상자"}의 진단·평가 점수·회기 기록·보호자(대상자) 바람을 보고, 치료 목표를 제안합니다.
+
+goals: 3~5개. 각 항목은
+- kind: ${KID.has(role) ? '"보호자(COPM)" | "단기" | "장기"' : '"단기" | "장기"'} 중 하나
+- text: 조건·행동·수행 기준·기간이 들어간 측정 가능한 목표 한 문장(예: "4주 내 두꺼운 손잡이 숟가락으로 식사 시 SBA 수준으로 10분 이상 수행").
+- measure: 달성을 확인할 지표(평가도구 점수, 촉구/보조 수준, 횟수·시간).
+- why: 기록의 어떤 근거에서 나왔는지 한 줄.
+note: 목표를 정할 때 치료사가 보호자(대상자)와 확인할 점 한두 문장. 없으면 빈 문자열.
+
+규칙: 입력 기록에 근거합니다. 없는 점수·사실을 만들지 않습니다. 이미 있는 목표와 겹치지 않게 합니다. 진단·예후를 단정하지 않습니다. 이름·등록번호는 쓰지 않습니다. 짧은 한국어.`;
+const GOALS_SCHEMA = {
+  type: "object",
+  properties: { goals: { type: "array", items: { type: "object", properties: { kind: { type: "string" }, text: { type: "string" }, measure: { type: "string" }, why: { type: "string" } }, required: ["kind", "text", "measure", "why"], additionalProperties: false } }, note: { type: "string" } },
+  required: ["goals", "note"], additionalProperties: false,
+};
+
 async function ideas(req: Request) {
   const { role, text, mode } = await req.json().catch(() => ({}));
   if (!ROLE_RULES[role] || typeof text !== "string" || !text.trim()) return json(400, { error: "bad_request" });
   if (mode === "supervise") return askJson(supervisePrompt(role), SUPERVISE_SCHEMA, text, "think");
+  if (mode === "goals") return askJson(goalsPrompt(role), GOALS_SCHEMA, text, "think");
   return askJson(ideasPrompt(role), IDEAS_SCHEMA, text, "think");
 }
 
@@ -492,12 +514,13 @@ const OBS: Record<string, string> = {
   PT: "ROM, 근력, 균형, 보행·이동, 통증 등",
   SLPA: "청각적 이해, 이름대기, 따라말하기, 자발화, 조음 명료도·발성·호흡, 삼킴(식이 단계·사레) 등",
   SI: "감각 반응(추구·회피·민감·낮은 등록), 각성·자기조절, 자세·운동계획, 소근육·자조",
+  POT: "감각 반응, 소근육·양손 협응·시지각, 자조(식사·옷 입기), 섭식·삼킴(IDDSI 단계·사레), 인지·놀이 참여",
   SLP: "수용·표현 언어, 조음, 화용(차례·요구·대답)",
   PLAY: "놀이 수준, 정서 표현, 관계 맺기, 목표 행동",
   ART: "매체 사용, 표현 내용, 정서 반응",
   COG: "주의 지속, 기억, 문제 해결, 과제 수행",
 };
-const chartPrompt = (role: string, type: string) => `당신은 경력 15년의 ${ROLE_NAME[role]} 임상가입니다. ${KID.has(role) ? "아동발달센터" : "한국 병원"} 치료사가 ${type} 평가 차트를 쓰도록 초안을 만듭니다. 치료사가 검토·수정한 뒤 ${KID.has(role) ? "센터 기록지" : "EMR"}에 붙여 넣습니다.
+const chartPrompt = (role: string, type: string) => `당신은 경력 15년의 ${ROLE_NAME[role]} 임상가입니다. ${site(role)} 치료사가 ${type} 평가 차트를 쓰도록 초안을 만듭니다. 치료사가 검토·수정한 뒤 ${KID.has(role) ? "센터 기록지" : "EMR"}에 붙여 넣습니다.
 
 입력: 대상자 정보(진단명, 치료 빈도), 목표, 평가 날짜별 도구 점수와 치료사가 적은 소견(괄호 안), 점수 변화, 평가 날 기록, 회기 기록, 치료사가 차트용으로 더 적은 정보.
 
@@ -593,7 +616,7 @@ const CARE_SCHEMA = {
 // 치료사가 평가 뒤 말로 쭉 남긴 내용을 입원·중간·퇴원 보고서 칸(주호소·소견·문제점·목표·계획 등)에 나눠 개조식으로 정리한다.
 // 말한 내용만 옮기는 단순 정리라 값싼 모델을 쓴다.
 const SORT_KEYS = ["chief", "opinion", "problem", "goal", "plan", "achieve", "advice"] as const;
-const sortPrompt = (role: string, type: string, want: string[]) => `당신은 ${KID.has(role) ? "아동발달센터" : "한국 병원"} ${ROLE_NAME[role]}사의 ${type} 보고서 작성을 돕는 보조자입니다.
+const sortPrompt = (role: string, type: string, want: string[]) => `당신은 ${site(role)} ${ROLE_NAME[role]}사의 ${type} 보고서 작성을 돕는 보조자입니다.
 치료사가 평가를 마친 뒤 말로 쭉 남긴 내용을 받아, 보고서의 칸별로 나눠 정리합니다.
 
 이번 보고서의 칸(키: 제목):
@@ -608,7 +631,7 @@ ${want.map((x) => `- ${x}`).join("\n")}
 - 진단을 새로 내리거나 예후를 단정하지 않습니다. 이름·등록번호 등 개인정보는 쓰지 않습니다.
 - 평가도구의 문항·채점 기준은 옮기지 않습니다.
 ${ROLE_RULES[role].split("\n").slice(0, 2).join("\n")}`;
-const draftPrompt = (role: string, type: string, want: string[]) => `당신은 ${MENTOR[role]}입니다. ${KID.has(role) ? "아동발달센터" : "한국 병원"} 치료사가 ${type} 보고서를 쓰는데, 가진 정보가 적어도 경력 많은 임상가가 쓴 것 같은 초안을 칸별로 만들어 줍니다.
+const draftPrompt = (role: string, type: string, want: string[]) => `당신은 ${MENTOR[role]}입니다. ${site(role)} 치료사가 ${type} 보고서를 쓰는데, 가진 정보가 적어도 경력 많은 임상가가 쓴 것 같은 초안을 칸별로 만들어 줍니다.
 
 입력: 진단명, 치료 빈도, 평가 날짜별 점수와 의미 있는 변화 판정, 보조 수준, 회기 기록 요약, 목표, 치료사가 이미 칸에 적은 내용(<치료사가 쓴 칸>).
 
@@ -747,6 +770,40 @@ async function chartOcr(req: Request) {
   return askJson(chartOcrPrompt(role), CHART_OCR_SCHEMA, text, "cheap");
 }
 
+// ---------- 내 환자에 맞는 치료 논문 찾기 (웹 검색) ----------
+// 담당 대상자의 진단·목표·해 온 중재를 보고, 실제로 적용해 볼 치료기법 논문을 해외 문헌에서 찾아 소개한다.
+// 웹 검색 도구로 찾은 결과만 쓰고(지어내기 방지), 링크를 함께 돌려줘 치료사가 원문을 확인한다. 개인정보는 보내지 않는다(진단·목표·중재명만).
+const papersPrompt = (role: string) => `당신은 ${MENTOR[role]}입니다. 후배 치료사가 담당 ${KID.has(role) ? "아동" : "대상자"}에게 새로 적용해 볼 치료기법을 찾습니다.
+web_search 도구로 최근 5년 이내 영어 논문(무작위 대조 연구, 체계적 문헌고찰, 임상 지침, 사례 연구)을 검색해, 입력의 진단·목표·지금까지 한 중재에 맞는 **치료기법** 논문 3~4편을 고릅니다. 검색 결과에 실제로 있는 논문만 씁니다(제목·저자·연도·저널·URL은 검색 결과 그대로). 확실하지 않은 것은 넣지 않습니다.
+
+반드시 아래 JSON만 출력합니다(설명 문장 없이):
+{"papers":[{"title":"원제","authors":"제1저자 외","year":"2023","journal":"저널","url":"검색 결과의 링크","technique":"치료기법 이름(한국어)","population":"대상(진단·나이)","finding":"핵심 결과 한두 문장(한국어)","how_to_apply":"이 대상자에게 실제로 적용하는 방법: 빈도·시간·단계·준비물(한국어, 3~4문장)","caution":"적용 시 주의·근거 한계 한 줄"}],"summary":"전체 요약 두 문장(한국어)","search_note":"검색어와 찾은 범위 한 줄"}
+
+규칙: 입력에 없는 사실을 만들지 않습니다. 약물·수술은 다루지 않습니다. 이름·등록번호는 쓰지 않습니다. 케이스 스터디에서 소개할 수 있을 만큼 구체적으로 씁니다.`;
+async function papers(req: Request) {
+  const { role, text } = await req.json().catch(() => ({}));
+  if (!ROLE_RULES[role] || typeof text !== "string" || !text.trim()) return json(400, { error: "bad_request" });
+  const key = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!key) return json(503, { error: "not_configured" });
+  if (text.length > 8000) return json(413, { error: "too_long" });
+  const client = new Anthropic({ apiKey: key });
+  const res = await client.messages.create({
+    model: planOf() === "pro" ? "claude-opus-5-5" : "claude-sonnet-5-5",
+    max_tokens: 6000,
+    system: papersPrompt(role),
+    tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 6 } as unknown as Anthropic.Tool],
+    messages: [{ role: "user", content: text }],
+  });
+  const out = res.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("\n");
+  const m = out.match(/\{[\s\S]*\}/);
+  if (!m) return json(502, { error: "upstream" });
+  try {
+    const data = JSON.parse(m[0]);
+    data.papers = (data.papers || []).filter((x: { url?: string }) => typeof x.url === "string" && /^https?:\/\//.test(x.url)).slice(0, 4); // 링크 없는 항목은 버린다(지어낸 것일 수 있다)
+    return json(200, data);
+  } catch { return json(502, { error: "upstream" }); }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json(405, { error: "method" });
@@ -766,6 +823,7 @@ Deno.serve(async (req) => {
       if (kind === "review") return await review(req);
       if (kind === "report") return await report(req);
       if (kind === "chart") return await chartOcr(req);
+      if (kind === "papers") return await papers(req);
       return await soap(req);
     });
   } catch (e) {

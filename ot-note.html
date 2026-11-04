@@ -585,6 +585,7 @@
     <p class="onb-group">🏥 병원</p>
     <button class="role-card" data-role="OT"><span class="emo">🖐️</span><span class="spacer"><b style="font-size:17px">작업치료사</b><br><span class="muted small">ADL · 상지기능 · 인지 · 연하</span></span></button>
     <button class="role-card" data-role="PT"><span class="emo">🦵</span><span class="spacer"><b style="font-size:17px">물리치료사</b><br><span class="muted small">보행 · 균형 · 근력 · 통증 · 이학요법</span></span></button>
+    <button class="role-card" data-role="POT"><span class="emo">🧒</span><span class="spacer"><b style="font-size:17px">소아 작업치료사 (병원)</b><br><span class="muted small">감각통합 · 소근육 · 섭식 · 자조 · 수가 기록</span></span></button>
     <button class="role-card" data-role="SLPA"><span class="emo">🗣️</span><span class="spacer"><b style="font-size:17px">언어재활사 (성인)</b><br><span class="muted small">실어증 · 마비말장애 · 연하</span></span></button>
     <p class="onb-group">🧸 아동발달센터</p>
     <div class="kid-roles">
@@ -630,7 +631,7 @@
     <div class="field">직무
       <div id="setRole">
         <p class="muted small" style="margin:4px 0 6px">병원</p>
-        <div class="seg" style="margin:0"><button data-r="OT">작업치료</button><button data-r="PT">물리치료</button><button data-r="SLPA">언어(성인)</button></div>
+        <div class="seg" style="margin:0"><button data-r="OT">작업치료</button><button data-r="PT">물리치료</button><button data-r="POT">소아OT</button><button data-r="SLPA">언어(성인)</button></div>
         <p class="muted small" style="margin:10px 0 6px">아동발달센터</p>
         <div class="chips"><button class="chip" data-r="SI">감각통합</button><button class="chip" data-r="SLP">언어</button><button class="chip" data-r="PLAY">놀이</button><button class="chip" data-r="ART">미술</button><button class="chip" data-r="COG">인지</button></div>
       </div>
@@ -769,6 +770,9 @@ const ROLE = {
         example: "예: 두꺼운 손잡이 숟가락으로 콩 옮기기 10회 min A, 왼손 떨림 있음, 중간에 힘들다고 해서 2분 휴식." },
   PT: { name: "물리치료", short: "PT", hint: ["치료 종목·시간", "보행·균형 수행", "보조도구·보조 수준", "통증·활력징후", "다음 계획"],
         example: "예: 평행봉 보행 10m 4회 min A, 좌측 AFO 착용, 보행 후 무릎 통증 NRS 3." },
+  // 병원 소아작업치료: 수가 기반 기록 + 아동 어휘(촉구 수준·보호자). 센터 감각통합(SI, 활동 기반·보강·결제)과 분리한다. 서울재활병원 소아 OT 피드백(2026-11-02).
+  POT: { name: "소아작업치료(병원)", short: "소아OT", hint: ["치료 항목·시간", "촉구 수준·정반응", "섭식(IDDSI·도구·양·반응)", "달라진 점", "다음 계획"],
+        example: "예: 감각통합 30분 그네 타며 공 던지기 10회 언어 촉구, 숟가락 자조 식사 IDDSI 4단계 퓨레 1/2 섭취 사레 없음, 보호자에게 집에서 할 촉각 놀이 안내." },
   // 병원 언어치료(성인): 실어증·마비말장애·연하. 아동 언어치료(SLP, 센터)와 수가·평가도구·문장이 달라 직무를 따로 둔다.
   SLPA: { name: "언어치료(병원·성인)", short: "언어", hint: ["과제·시간", "정반응/시도·단서 수준", "조음·발성·삼킴 관찰", "특이사항", "다음 계획"],
         example: "예: 사물 이름대기 20개 중 12개 정반응(음소 단서 5회), 따라말하기 2어절 가능, 물 삼킴 시 사레 1회." },
@@ -782,6 +786,9 @@ const FEES = {
     { id: "MM113", name: "특수작업치료", rule: "1:1, 30분 이상", min: 30 },
     { id: "MM114", name: "일상생활동작훈련치료", rule: "1:1 식사·옷입기·배변·위생 등 ADL 적응훈련, 20분 이상 (1일 단위)", min: 20 },
     { id: "swallow", name: "연하장애재활치료", rule: "1:1, 30분 이상", min: 30, noCode: true },
+    { id: "cog_comp", name: "전산화인지재활치료", rule: "전산화 프로그램으로 1:1, 30분 이상", min: 30, noCode: true },
+    { id: "si_tx", name: "감각통합치료", rule: "소아 1:1, 30분 이상 (병원 EMR 코드 확인)", min: 30, noCode: true },
+    { id: "pub_child", name: "공공어린이재활", rule: "공공어린이재활의료기관 전용 코드 · 병원 EMR 기준", noCode: true },
   ],
   // 건강보험 행위 급여 목록 제7장 이학요법료 기준. 시간 기준이 있는 항목만 min을 둔다.
   PT: [
@@ -803,6 +810,16 @@ const FEES = {
     { id: "MM052", name: "골반견인", rule: "Pelvic traction", group: "물리요법" },
     { id: "MM090", name: "맛사지치료", rule: "연부조직 위축·유착 개선 목적 수기 20분 이상", min: 20, group: "물리요법" },
   ],
+  // 소아작업치료(병원): 작업치료 수가 + 감각통합·전산화인지·공공어린이. 코드는 병원 EMR 기준.
+  POT: [
+    { id: "MM112", name: "복합작업치료", rule: "1:1, 10분 이상~30분 미만", min: 10 },
+    { id: "MM113", name: "특수작업치료", rule: "1:1, 30분 이상", min: 30 },
+    { id: "MM114", name: "일상생활동작훈련치료", rule: "1:1 식사·옷입기·배변·위생 등 자조 훈련, 20분 이상", min: 20 },
+    { id: "si_tx", name: "감각통합치료", rule: "1:1, 30분 이상 (병원 EMR 코드 확인)", min: 30, noCode: true },
+    { id: "cog_comp", name: "전산화인지재활치료", rule: "전산화 프로그램 1:1, 30분 이상", min: 30, noCode: true },
+    { id: "swallow", name: "연하장애재활치료", rule: "1:1, 30분 이상", min: 30, noCode: true },
+    { id: "pub_child", name: "공공어린이재활", rule: "공공어린이재활의료기관 전용 코드 · 병원 EMR 기준", noCode: true },
+  ],
   // 언어치료(성인): 코드는 병원 EMR 기준으로 확인해서 쓴다(여기서는 이름만).
   SLPA: [
     { id: "slp_tx", name: "언어치료", rule: "1:1, 30분 이상", min: 30, noCode: true },
@@ -817,7 +834,8 @@ const feeLabel = (f) => (f.noCode ? f.name : `${f.name}(${f.id})`);
 // 치료사 본인의 회기당 수당을 자동으로 셈한다. 평가도구는 직무별로 나누고, 점수는 도구가 주는 요약 점수만 남긴다(문항·채점 기준은 넣지 않는다).
 const CENTER_ROLES = ["SI", "SLP", "PLAY", "ART", "COG"];
 const isCenter = () => CENTER_ROLES.includes(db.settings.role);
-const who = () => (isCenter() ? "아동" : "환자");
+const isKid = () => isCenter() || db.settings.role === "POT"; // 아동 어휘(아동·촉구·보호자)를 쓰는 직무. 병원 소아 OT는 수가 기록이지만 말은 아동식
+const who = () => (isKid() ? "아동" : "환자");
 Object.assign(ROLE, {
   SI: { name: "감각통합(작업치료)", short: "감각통합", hint: ["활동·시간", "감각 반응", "촉구 수준", "특이사항", "다음 계획"],
         example: "예: T스윙 5분 동안 웃으며 '또' 요구 2회, 트램펄린 20회 점프 후 차례 기다리기 언어 촉구 2회." },
@@ -841,11 +859,24 @@ const DTVP3 = { name: "K-DTVP-3", unit: "지수" };
 const BAYLEY4 = { name: "K-Bayley-4", unit: "지수" };
 Object.assign(CATALOGS, {
   SI: [
-    { group: "감각처리", items: [{ name: "SP2" }] }, // 한국판·원판 모두 쓰여서 SP2로만 적는다
+    { group: "감각처리", items: [{ name: "SP2" }, { name: "SPM-2", unit: "T점수" }, { name: "SPM-2 (학교)", unit: "T점수" }] }, // 한국판·원판 모두 쓰여서 SP2로만 적는다
     { group: "운동·시지각", items: [
-      { name: "K-BOT-2", unit: "표준점수" }, DTVP3, { name: "VMI-6", unit: "표준점수" }, { name: "PDMS-2", unit: "지수" } ] },
+      { name: "K-BOT-2", unit: "표준점수" }, DTVP3, { name: "MVPT-4", unit: "표준점수" }, { name: "VMI-6", unit: "표준점수" }, { name: "PDMS-2", unit: "지수" }, { name: "K-MBI(소아)", max: 100 } ] },
+    { group: "손 기능", items: [{ name: "QUEST", unit: "%" }, { name: "Box & Block (Rt)", unit: "개" }, { name: "Box & Block (Lt)", unit: "개" }, { name: "9-Hole Peg (Rt)", unit: "초" }, { name: "9-Hole Peg (Lt)", unit: "초" }, { name: "Grip (Rt)", unit: "kg" }, { name: "Grip (Lt)", unit: "kg" }] },
     { group: "발달·적응", items: [
       BAYLEY4, { name: "K-Vineland-II", unit: "표준점수" }, { name: "SMS 사회성숙도", unit: "사회지수" }, { name: "K-CDI 발달", unit: "발달연령(개월)" } ] },
+    KID_GOAL_TOOLS, KID_COMMON,
+  ],
+  // 병원 소아작업치료 (감각통합 센터와 분리): 평가는 원내 평가지에 적고 여기엔 도구·점수·치료사 해석만
+  POT: [
+    { group: "감각처리", items: [{ name: "SP2" }, { name: "SPM-2", unit: "T점수" }] },
+    { group: "시지각·손 기능", items: [
+      { name: "MVPT-4", unit: "표준점수" }, DTVP3, { name: "VMI-6", unit: "표준점수" }, { name: "K-BOT-2", unit: "표준점수" }, { name: "QUEST", unit: "%" },
+      { name: "Box & Block (Rt)", unit: "개" }, { name: "Box & Block (Lt)", unit: "개" }, { name: "9-Hole Peg (Rt)", unit: "초" }, { name: "9-Hole Peg (Lt)", unit: "초" }, { name: "Grip (Rt)", unit: "kg" }, { name: "Grip (Lt)", unit: "kg" } ] },
+    { group: "일상생활·발달", items: [
+      { name: "WeeFIM", max: 126 }, { name: "PEDI-K", unit: "척도점수" }, { name: "K-MBI(소아)", max: 100 }, BAYLEY4, { name: "PDMS-2", unit: "지수" }, { name: "K-Vineland-II", unit: "표준점수" } ] },
+    { group: "섭식·연하", items: [{ name: "임상 섭식 평가 소견", text: true }, { name: "IDDSI 식이 단계", unit: "단계" }, { name: "PAS", max: 8 }] },
+    { group: "인지", items: [{ name: "K-MMSE", max: 30 }, { name: "LOTCA", unit: "점" }, { name: "전산화 인지평가 (CoTras 등)", text: true }] },
     KID_GOAL_TOOLS, KID_COMMON,
   ],
   SLP: [
@@ -905,9 +936,9 @@ const PAY_TYPES = ["발달재활 바우처", "언어발달지원", "영유아발
 const KINDS = ["정규", "보강", "평가"];
 const SLPA_ASSIST = ["독립", "자가수정", "음소 단서", "의미 단서", "글자 단서", "모델링", "무반응"]; // 성인 언어치료는 보조 수준 대신 단서 수준
 const SLPA_RESPONSE = ["협조적", "동기 높음", "피로 호소", "좌절감 보임", "보속 반응", "반응 지연", "자가수정 시도", "집중 저하"];
-const assistList = () => (isCenter() ? KID_ASSIST : role() === "SLPA" ? SLPA_ASSIST : ASSIST);
-const responseList = () => (isCenter() ? KID_RESPONSE : role() === "SLPA" ? SLPA_RESPONSE : RESPONSE);
-const assistWord = () => (isCenter() ? "촉구" : role() === "SLPA" ? "단서" : "보조");
+const assistList = () => (isKid() ? KID_ASSIST : role() === "SLPA" ? SLPA_ASSIST : ASSIST);
+const responseList = () => (isKid() ? KID_RESPONSE : role() === "SLPA" ? SLPA_RESPONSE : RESPONSE);
+const assistWord = () => (isKid() ? "촉구" : role() === "SLPA" ? "단서" : "보조");
 const minutesList = () => (isCenter() ? [40, 50] : MINUTES);
 const won = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
 const payRate = () => Number(db.settings.payRate) || 0;
@@ -1140,7 +1171,7 @@ function syncFixed(pid) {
       else Object.assign(s, newSlot(s.time), { id: s.id });
     }
     for (const { p, time } of want) {
-      if (d.sessions.some((s) => s.pid === pid && s.time === time)) continue;
+      if (d.sessions.some((s) => (s.pid === pid || s.dropped === pid) && s.time === time)) continue; // 오늘만 뺀 칸은 다시 만들지 않는다
       let s = d.sessions.find((x) => x.time === time && !x.label && x.status === "empty");
       if (!s) { s = newSlot(time); d.sessions.push(s); }
       fillFrom(s, p);
@@ -1354,7 +1385,7 @@ function composeRecord(s) {
   if (l.parentNote?.trim()) lines.push(`- 보호자 안내: ${l.parentNote.trim()}`);
   // 연하·보행은 아래 상세 문장에 이미 들어가므로 같은 말을 두 번 쓰지 않는다
   const gaitDetail = l.pt && (l.pt.aid.length || l.pt.dist || l.pt.reps);
-  const items = l.items.filter((x) => !((x === "연하 훈련" || x === "삼킴 훈련") && hasSwal(l.swal)) && !(x === "보행 훈련" && gaitDetail));
+  const items = l.items.filter((x) => !((x === "연하 훈련" || x === "삼킴 훈련" || x === "섭식·연하 훈련") && hasSwal(l.swal)) && !(x === "보행 훈련" && gaitDetail));
   if (items.length) lines.push(`- ${items.join(", ")} 시행함`);
   lines.push(...swalLines(l.swal), ...ptLines(l.pt));
   if (adlLine(l)) lines.push(adlLine(l));
@@ -1880,7 +1911,7 @@ const GREETINGS = [
 function greetingFor(day) {
   const joined = db.settings.joinedAt || today();
   const n = Math.max(0, Math.round((new Date(day + "T00:00") - new Date(joined + "T00:00")) / 86400000));
-  const list = isCenter() ? KID_GREETINGS : GREETINGS;
+  const list = isKid() ? KID_GREETINGS : GREETINGS;
   return list[n % list.length];
 }
 
@@ -1900,7 +1931,7 @@ function renderSummary() {
   $("#roleChip").textContent = `${ROLE[role()].short} ▾`;
   const d = new Date(currentDay + "T00:00");
   $("#dateLabel").textContent = d.toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" });
-  document.body.classList.toggle("kid", isCenter()); // 아동발달센터는 조금 더 귀여운 화면
+  document.body.classList.toggle("kid", isKid()); // 아동발달센터는 조금 더 귀여운 화면
   document.documentElement.classList.toggle("big", !!db.settings.bigText);
   $("#notesHint").textContent = isCenter() ? "복사해서 회기 기록지에 바로 붙여 넣으세요. 아래에서 아동별로 복사할 수도 있어요. 개인정보 보호를 위해 메신저로 보내기는 하지 않아요."
     : "복사해서 EMR에 바로 붙여 넣으세요. 아래에서 환자별로 복사할 수도 있어요. 개인정보 보호를 위해 메신저로 보내기는 하지 않아요.";
@@ -2059,6 +2090,8 @@ const LOG_ITEMS = {
   // 물리요법 장비(HP·ICT·TENS·US 등)는 '물리치료 상세' 카드에서 부위와 함께 고른다
   PT: ["운동치료", "보행 훈련", "균형 훈련", "매트 운동", "이동·전이 훈련", "근력 강화 운동", "ROM 운동", "스트레칭",
        "계단 훈련", "호흡 운동", "보조도구 훈련", "보호자 교육"],
+  POT: ["감각통합 활동", "소근육·손 기능 훈련", "시지각 훈련", "양손 협응 훈련", "자조(식사·옷 입기) 훈련", "섭식·연하 훈련", "쓰기 전 기술 훈련", "인지 훈련",
+       "전산화 인지 훈련", "놀이 참여 훈련", "자세·상지 조절 훈련", "보조기·보조도구 적용", "보호자 교육"],
   SLPA: ["이름대기 훈련", "따라말하기 훈련", "청각적 이해 훈련", "읽기·쓰기 훈련", "문장 산출 훈련", "대화·화용 훈련",
        "호흡·발성 훈련", "조음 훈련", "운율·말속도 훈련", "구강운동", "삼킴 훈련", "식이·보상전략 교육", "AAC 적용", "인지-의사소통 훈련", "보호자 교육"],
   ...KID_ACTS, // 센터 직무는 그룹 기록 등에서 같은 활동 목록을 쓴다
@@ -2182,11 +2215,15 @@ const SWAL = {
   liquid: ["물 가능", "약간 걸쭉", "걸쭉하게", "액체 제한"],
   strategy: ["턱 당기기", "고개 돌리기", "상체 90° 세우기", "한 입 양 줄이기", "반복 삼킴", "교대 삼킴"],
   signs: ["사레 없음", "사레 있음", "습성 음성", "구강 잔여물", "삼킴 지연", "흘림", "전극 부위 발적"],
+  // IDDSI(국제 연하장애 식이 표준) 단계. 음식 0~7, 액체 0~4. 소아 섭식·성인 연하 공통.
+  iddsi: ["7 일반", "6 한입 크기", "5 다진·촉촉한", "4 퓨레", "3 액상(진한)", "2 약간 걸쭉", "1 조금 걸쭉", "0 얇은 액체"],
+  ftool: ["숟가락(보호자)", "숟가락(자가)", "포크", "컵", "빨대컵", "젖병", "손으로"],
+  famount: ["맛보기", "1/4", "1/2", "3/4", "전량"],
 };
-const SWAL_ONE = ["place", "smin", "diet", "liquid"]; // 하나만 고르는 항목
-function swalOf(s) { return (s.log.swal ||= { stimOn: false, place: "", ch1: "", ch2: "", smin: "", task: [], oral: [], diet: "", liquid: "", strategy: [], signs: [] }); }
-const hasSwal = (w) => !!w && (w.stimOn || w.oral.length || w.diet || w.liquid || w.strategy.length || w.signs.length);
-const showSwal = (s) => ["OT", "SLPA"].includes(role()) && (s.log.fees.includes("swallow") || s.log.fees.includes("slp_swallow") || s.log.items.includes("연하 훈련") || s.log.items.includes("삼킴 훈련") || hasSwal(s.log.swal));
+const SWAL_ONE = ["place", "smin", "diet", "liquid", "iddsi", "ftool", "famount"]; // 하나만 고르는 항목
+function swalOf(s) { const w = (s.log.swal ||= { stimOn: false, place: "", ch1: "", ch2: "", smin: "", task: [], oral: [], diet: "", liquid: "", strategy: [], signs: [] }); w.iddsi ??= ""; w.ftool ??= ""; w.famount ??= ""; w.food ??= ""; return w; }
+const hasSwal = (w) => !!w && (w.stimOn || w.oral.length || w.diet || w.liquid || w.strategy.length || w.signs.length || w.iddsi || w.food || w.ftool);
+const showSwal = (s) => ["OT", "SLPA", "POT"].includes(role()) && (s.log.fees.includes("swallow") || s.log.fees.includes("slp_swallow") || s.log.items.includes("연하 훈련") || s.log.items.includes("삼킴 훈련") || s.log.items.includes("섭식·연하 훈련") || hasSwal(s.log.swal));
 /** 연하치료 내용을 치료기록 문장으로 */
 function swalLines(w) {
   if (!hasSwal(w)) return [];
@@ -2197,6 +2234,7 @@ function swalLines(w) {
     if (w.task.length) out.push(`- 자극 중 ${w.task.join(", ")} 시행함`);
   }
   if (w.oral.length) out.push(`- ${w.oral.join(", ")} 시행함`);
+  if (w.iddsi || w.food || w.ftool || w.famount) out.push(`- 섭식: ${[w.iddsi && `IDDSI ${w.iddsi}`, w.food, w.ftool, w.famount && `${w.famount} 섭취`].filter(Boolean).join(" · ")}`);
   if (w.diet || w.liquid) out.push(`- 식이: ${[w.diet, w.liquid && `액체 ${w.liquid}`].filter(Boolean).join(", ")}`);
   if (w.strategy.length) out.push(`- 보상 전략: ${w.strategy.join(", ")} 적용함`);
   if (w.signs.length) out.push(`- 관찰: ${w.signs.join(", ")}`);
@@ -2224,13 +2262,17 @@ function swalCard(s) {
     const on = SWAL_ONE.includes(k) ? w[k] === v : w[k].includes(v);
     return `<button class="chip ${on ? "on" : ""}" data-swal="${k}" data-v="${esc(v)}">${esc(k === "smin" ? `${v}분` : v)}</button>`;
   }).join("")}</div>`;
-  return `<div class="card"><div class="row"><b>연하치료</b><span class="spacer"></span><span class="muted small">고른 내용이 기록에 들어가요</span></div>
+  return `<div class="card"><div class="row"><b>${isKid() ? "섭식·연하" : "연하치료"}</b><span class="spacer"></span><span class="muted small">고른 내용이 기록에 들어가요</span></div>
     <button class="chip ${w.stimOn ? "on" : ""}" data-swal="stimOn" style="margin-top:10px">⚡ VitalStim 전기자극 ${w.stimOn ? "시행함" : "시행"}</button>
     ${w.stimOn ? `${row("place", "전극 위치")}
       <b style="display:block;margin-top:14px">강도 (mA)</b>
       <div class="row" style="gap:8px;margin-top:8px"><input data-swalf="ch1" inputmode="decimal" value="${esc(w.ch1)}" placeholder="ch1"><input data-swalf="ch2" inputmode="decimal" value="${esc(w.ch2)}" placeholder="ch2"></div>
       ${row("smin", "자극 시간")}${row("task", "자극 중 과제")}` : ""}
-    ${row("oral", "구강·인두 운동")}${row("diet", "식이 형태")}${row("liquid", "액체")}${row("strategy", "자세·보상 전략")}${row("signs", "관찰")}
+    ${row("oral", "구강·인두 운동")}
+    ${row("iddsi", "IDDSI 단계")}<p class="muted small" style="margin:6px 0 0">단계는 <b>바뀌었을 때·나아졌을 때</b> 적어요. 지난 회기와 같으면 비워 둬도 돼요.</p>
+    <input data-swalf="food" value="${esc(w.food)}" placeholder="어떤 음식 (예: 바나나 으깬 것, 요거트)" style="margin-top:8px">
+    ${row("ftool", "도구·방법")}${row("famount", "섭취량")}
+    ${isKid() ? "" : `${row("diet", "식이 형태")}${row("liquid", "액체")}`}${row("strategy", "자세·보상 전략")}${row("signs", "관찰·반응")}
   </div>`;
 }
 const RESPONSE = ["협조적", "동기 높음", "피로 호소", "통증 호소", "집중 저하", "불안감 보임"];
@@ -2244,6 +2286,12 @@ const SOAP_GUIDE = {
 };
 // 탭해서 넣는 완성된 상용구 (빈칸 없음)
 const PHRASES = {
+  POT: {
+    S: ["보호자: 집에서 숟가락 혼자 쥐려 한다고 함", "보호자: 식사 시 사레가 줄었다고 함", "보호자: 낯선 촉감을 덜 피한다고 함", "보호자: 글씨 쓰기 힘들어한다고 함", "아동이 \"또 해요\"라고 요구함", "치료실 입실 시 울음 없음"],
+    O: ["언어 촉구 후 수행함", "모델링 후 모방함", "부분 신체 촉구로 수행함", "자발적으로 시도함", "회피 반응 보임", "IDDSI 4단계(퓨레) 숟가락으로 1/2 섭취함", "사레 없이 삼킴", "구강 잔여물 관찰됨", "눈-손 협응 과제 10회 중 7회 성공함"],
+    A: ["촉구 수준 감소함(언어→독립)", "정반응률 향상됨", "감각 회피 반응 감소함", "식이 단계 상향 가능할 것으로 사료됨", "양손 협응 과제 수행 시간 단축됨", "주의 지속 시간 증가함", "보호자 목표 향해 진전 보임"],
+    P: ["현 활동 지속하며 촉구 줄일 예정", "식이 단계 상향 검토 예정(의료진 협의)", "가정 연계 활동 보호자 교육 예정", "난이도 상향 예정", "주 5회 30분 치료 지속", "4주 후 재평가 예정"],
+  },
   SLPA: {
     S: ["말이 잘 안 나온다고 함", "이름이 생각 안 난다고 함", "발음이 어눌하다고 함", "삼킬 때 사레 든다고 함", "보호자 보고상 병동에서 의사소통 비슷함", "치료 의욕 보임"],
     O: ["음소 단서 제공함", "의미 단서 제공함", "모델링 후 산출함", "그림카드 사용함", "글자 단서 제공함", "느린 말속도로 지시함", "턱 당기기 자세 적용함", "점도 조절 액체 사용함"],
@@ -2302,6 +2350,7 @@ $("#reportList").addEventListener("click", (e) => {
 // 임상 문장은 대부분 [영역] + [수준·변화] + [끝맺음]으로 되어 있다. 영역을 누르고 내용을 누르면 한 줄이 완성돼 들어간다.
 // 접두사·접미사를 따로 고르는 것보다 손이 덜 가고, "~함/~보임/~필요함/~예정임" 끝맺음이 섞이지 않는다.
 const PB_DOMAINS = {
+  POT: ["감각 조절", "소근육", "양손 협응", "시지각", "쓰기 전 기술", "자조(식사)", "자조(옷 입기)", "섭식·삼킴", "자세 조절", "놀이 참여", "주의 집중", "보호자 수행"],
   SLPA: ["이름대기", "따라말하기", "청각적 이해", "읽기", "쓰기", "자발화", "조음 명료도", "발성", "호흡 지지", "운율·말속도", "삼킴", "의사소통 효율", "대화 참여"],
   OT: ["식사", "옷 입기", "세면·위생", "화장실", "목욕", "침상 이동", "이동·전이", "상지 기능", "손 기능", "인지", "시지각", "연하"],
   PT: ["보행", "균형", "이동·전이", "계단", "앉기·서기", "침상 이동", "근력", "관절가동범위", "지구력", "통증", "자세 조절"],
@@ -2316,7 +2365,7 @@ const PB_PERIODS = () => (isCenter() ? ["1개월 내", "3개월 내", "6개월 �
 const lvls = (skip = []) => assistList().filter((l) => !skip.includes(l));
 /** 모드별 단어 묶음. desc의 {d}는 고른 영역으로 바뀐다. free는 영역 없이 바로 들어가는 문장. */
 function pbBank(mode) {
-  const kid = isCenter(); const ph = PHRASES[role()] || {};
+  const kid = isKid(); const ph = PHRASES[role()] || {};
   const B = {
     chief: kid ? { desc: ["보호자: {d} 어렵다고 함", "보호자: {d} 늘었다고 함", "보호자: {d} 걱정된다고 함", "보호자: 집에서 {d} 연습 중이라고 함"], free: [...(ph.S || []), "보호자: 특이 사항 없다고 함"] }
       : { desc: ["{d} 어려움 호소함", "{d} 시 통증 호소함", "{d} 시 불안감 호소함", "{d} 혼자 하고 싶다고 함", "{d} 이전보다 편해졌다고 함"],
@@ -2405,6 +2454,7 @@ function feeWarnings(s) {
 
 // ---------- 치료 아이디어 (초보 치료사 가이드) ----------
 const FOCUS = {
+  POT: ["자동", "감각통합", "소근육·시지각", "자조", "섭식", "인지", "보호자 교육"],
   SLPA: ["자동", "실어증", "마비말장애", "연하", "인지-의사소통", "보호자 교육"],
   OT: ["자동", "상지기능", "ADL", "인지", "연하", "소근육", "보호자 교육"],
   PT: ["자동", "보행", "균형", "근력", "ROM·통증", "이동·전이", "보호자 교육"],
@@ -2585,7 +2635,7 @@ function renderSheetInner() {
     const cat = catalog();
     const group = cat.find((g) => g.group === catGroup) || cat[0];
     body = `
-      <p class="muted small" style="margin:0 0 10px">평가한 날에만 입력하세요. 도구 이름과 총점만 남기고, 하위 결과나 소견은 '기타'에 직접 적어 주세요. 검사지의 문항·채점 기준은 저작권이 있으니 옮겨 적지 마세요.</p>
+      <p class="muted small" style="margin:0 0 10px">평가한 날에만 입력하세요. ${isCenter() ? "" : "원내 평가지에 적은 점수를 여기엔 도구 이름·총점만 옮기고, "}<b>치료사 해석</b>(무엇을 뜻하는지·치료에 어떻게 쓸지)은 '기타'에 적어 주세요. 검사지의 문항·채점 기준은 저작권이 있으니 옮겨 적지 마세요.</p>
       ${s.tools.some((t) => sideIn(t.name)) ? `<div class="row side-row"><b class="small">손상측</b><span class="muted small spacer">건측 대비를 계산해요</span>
         ${["Rt", "Lt"].map((x) => `<button class="chip ${sideOf(s) === x ? "on" : ""}" data-side="${x}" style="height:34px;padding:0 14px;font-size:13px">${x}</button>`).join("")}</div>` : ""}
       ${s.tools.map((t, i) => {
@@ -2596,7 +2646,7 @@ function renderSheetInner() {
         ${isMeasure(t) ? `<div class="row tool-norm"><span class="muted small spacer">정상 기준값 (선택)</span><input data-tnorm="${i}" inputmode="decimal" value="${esc(t.norm || "")}" placeholder="기준표 값"><span class="unit">${esc(unitWord)}</span></div>` : ""}
         <p class="calc-line" data-calc="${i}" ${t.calc && t.score !== "" ? "" : "hidden"}>${t.calc && t.score !== "" ? `= ${esc(t.calc)}` : ""}</p>
         ${adlEvidence(s, t)}
-        <div class="row tool-note"><input data-tn="${i}" value="${esc(t.note || "")}" placeholder="기타: 하위 결과·소견을 직접 적어요"></div></div>`;
+        <div class="row tool-note"><input data-tn="${i}" value="${esc(t.note || "")}" placeholder="치료사 해석 · 하위 결과 (예: 촉각 회피 높음 → 촉각 놀이 단계적 노출)"></div></div>`;
       }).join("")}
       ${s.tools.some(isMeasure) ? `<p class="muted small" style="margin:8px 0 0">정상 기준값은 병원에서 쓰는 기준표(나이·성별) 값을 넣어 주세요. 같은 ${who()}는 다음 평가 때 자동으로 채워져요. 초 단위는 지연배수(측정값÷기준값), 나머지는 정상 대비 %로 계산해요.</p>` : ""}
       <div class="cat-tabs" style="margin-top:14px">${cat.map((g) => `<button class="chip ${g.group === group.group ? "on" : ""}" data-cat="${esc(g.group)}">${esc(g.group)}</button>`).join("")}</div>
@@ -2657,12 +2707,14 @@ function renderSheetInner() {
         <p class="muted small" style="margin:6px 0 0">사진은 폰 안에서만 글로 바뀌고 밖으로 나가지 않아요. 이름·등록번호는 지운 뒤 AI가 칸별로 나눠요.</p>` : ""}
         <p class="muted small" style="margin:8px 0 0">${icon("lock", 13)} 이름·등록번호는 적지 마세요</p>
         <label class="field" style="margin:12px 0 10px">${who()} 메모 · 이 폰에서만 보여요 (복사${PERSONAL ? "" : "·AI"}에 들어가지 않아요)
-          <input data-f="alias" value="${esc(s.alias)}" placeholder="${isCenter() ? "예: 노란 가방, 엄마와 옴" : "예: 창가 자리, 초록 모자"}"></label>
+          <input data-f="alias" value="${esc(s.alias)}" placeholder="${isKid() ? "예: 노란 가방, 엄마와 옴" : "예: 창가 자리, 초록 모자"}"></label>
         <label class="field" style="margin:0">주의사항${PERSONAL ? " · 보고서에 함께 들어가요" : " · AI가 아이디어를 낼 때 반드시 지켜요"}
-          <input data-f="precaution" value="${esc(s.precaution)}" placeholder="${isCenter() ? "예: 큰 소리에 놀람, 견과류 알레르기" : "예: Rt. THR 후 고관절 90° 이상 굴곡 금지"}"></label>
+          <input data-f="precaution" value="${esc(s.precaution)}" placeholder="${isKid() ? "예: 큰 소리에 놀람, 견과류 알레르기" : "예: Rt. THR 후 고관절 90° 이상 굴곡 금지"}"></label>
       ${p?.active ? `<div class="info-week">
         <div class="row"><b>매주 고정</b><span class="muted small spacer" style="text-align:right">${esc(weekSummary(p))}</span>
+          ${!s.finalized && !hasLog(s) ? `<button class="btn" data-x="dropToday" style="height:32px;padding:0 10px;font-size:13px">오늘만 빼기</button>` : ""}
           <button class="btn" data-x="discharge" style="height:32px;padding:0 12px;font-size:13px;color:var(--rec)">${endWord()}</button></div>
+        <p class="muted small" style="margin:6px 0 0">고정 일정은 바꾸기 전까지 그대로예요. 오늘만 빠지면 "오늘만 빼기", 시간이 바뀌면 위의 시간을 고치면 오늘만 바뀌어요.</p>
         <div class="chips" style="margin-top:10px;gap:6px">${WEEK.map((wd) => {
           const here = p.slots.some((x) => x.wd === wd && x.time === s.time);
           const other = !here && p.slots.find((x) => x.wd === wd);
@@ -2924,6 +2976,12 @@ $("#sheet").addEventListener("click", (e) => {
   }
   if (x === "card") openCard(patientOf(s).id);
   if (x === "chart") { const p = patientOf(s); const t = chartFor(p, s); if (s.tools.some((x) => x.score !== "" || x.note?.trim())) evalChoice(p, t).cur = s.id; save(); openCard(p.id, t); }
+  if (x === "dropToday") { // 갑자기 빠진 날: 오늘 칸만 빈 칸으로 (고정 일정은 그대로)
+    const p = patientOf(s); const pid = s.pid; const lbl = s.label;
+    Object.assign(s, newSlot(s.time), { id: s.id, dropped: pid });
+    $("#sheet").close(); sheetFor = null; save(); renderAll();
+    toast(`${lbl}${who()} 오늘 일정에서 뺐어요. 다음 ${p ? "고정 요일" : "날"}엔 그대로 있어요`); return;
+  }
   if (x === "discharge") {
     if (!b.dataset.confirm) { b.dataset.confirm = "1"; b.textContent = `${endWord()} 확인`; toast(`한 번 더 누르면 ${endWord()} 처리돼요. 기록한 칸은 남아요.`); return; }
     const p = patientOf(s);
@@ -3269,12 +3327,29 @@ const chartBase = (p, type) => (type === "초기" ? evalDays(p)[0] : evalDays(p)
 function recordDigest(list, max = 20000) {
   const recs = list.map(({ day, s }) => `[${day}] ${isCenter() ? s.kind || "정규" : feesOf(s).map((f) => f.name).join("·")}${s.log.minutes ? ` ${s.log.minutes}분` : ""}\n${recordText(s).trim()}`);
   let body = recs.join("\n\n");
-  if (body.length > max) {
-    const head = recs.slice(0, 5); const tail = []; let n = head.join("").length;
-    for (const r of recs.slice(5).reverse()) { if (n + r.length > max - 1000) break; tail.unshift(r); n += r.length; }
-    body = [...head, `(중간 ${recs.length - head.length - tail.length}회기 생략)`, ...tail].join("\n\n");
+  if (body.length > max) { // 길면 처음 3·끝 5회기는 그대로, 가운데는 고르게 뽑는다 (마지막만 보지 않도록)
+    const head = recs.slice(0, 3); const tail = recs.slice(-5); const mid = recs.slice(3, -5);
+    let n = head.join("").length + tail.join("").length; const picked = [];
+    const step = Math.max(1, Math.ceil(mid.join("").length / Math.max(1, max - n - 1500)));
+    for (let i = 0; i < mid.length; i += step) { if (n + mid[i].length > max - 1000) break; picked.push(mid[i]); n += mid[i].length; }
+    body = [...head, `(가운데 ${mid.length}회기 중 ${picked.length}회기만 골라 실음 · 전체 흐름은 아래 경과 요약 참고)`, ...picked, ...tail].join("\n\n");
   }
   return body;
+}
+/** 전체 회기를 앱이 집계한 경과 요약 (AI 없이): 달마다 회기 수·주로 한 중재·보조(촉구) 수준 처음→끝·특이사항. 종결·중간 보고서가 마지막 회기만 보지 않게 한다. */
+function courseDigest(done) {
+  if (done.length < 6) return "";
+  const byM = {};
+  for (const { day, s } of done) (byM[day.slice(0, 7)] ||= []).push({ day, s });
+  const rank = (a) => assistList().indexOf(a);
+  return Object.entries(byM).map(([m, xs]) => {
+    const cnt = {}; for (const { s } of xs) for (const it of [...s.log.items, ...(s.log.acts || []).map((a) => a.name)]) cnt[it] = (cnt[it] || 0) + 1;
+    const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k}(${n})`).join(", ");
+    const lv = xs.map(({ s }) => s.log.assist).filter(Boolean);
+    const best = lv.length ? lv.reduce((a, b) => (rank(b) >= 0 && rank(b) < rank(a) ? b : a)) : "";
+    const notes = xs.map(({ day, s }) => (s.log.note?.trim() ? `${md(day)} ${s.log.note.trim()}` : "")).filter(Boolean).slice(-4);
+    return `- ${m}: ${xs.length}회 · 주로 ${top || "-"}${lv.length ? ` · ${assistWord()} ${lv[0]}→${lv.at(-1)}${best && best !== lv.at(-1) ? ` (최고 ${best})` : ""}` : ""}${notes.length ? `\n  특이: ${notes.join(" / ")}` : ""}`;
+  }).join("\n");
 }
 function chartInput(p, type) {
   const ev = evalDays(p); const first = ev[0]; const base = chartBase(p, type);
@@ -3297,6 +3372,7 @@ function chartInput(p, type) {
     !ev.length ? "평가 점수: 입력 없음" : "",
     type !== "초기" && trendText(p) ? `점수 변화:\n${trendText(p)}` : "",
     dayRec ? `<평가 날 기록 ${base.day}>\n${dayRec}\n</평가 날 기록>` : "",
+    type !== "초기" && courseDigest(done) ? `<치료 경과 요약 · 앱이 전체 ${done.length}회기를 달별로 집계>\n${courseDigest(done)}\n</치료 경과 요약>` : "",
     done.length ? `<회기 기록>\n${recordDigest(type === "초기" ? done.slice(0, 3) : done)}\n</회기 기록>` : "",
     note ? `<치료사가 차트용으로 더 적은 정보>\n${note}\n</치료사가 차트용으로 더 적은 정보>` : "",
     `${type} 평가 차트를 만드세요.`,
@@ -3415,7 +3491,7 @@ function superviseCard(p) {
   return `<details class="card sv-card ${pl ? "warn" : ""}" id="svCard" ${pl || sv || svBusy ? "open" : ""}><summary><b>${pl ? "📉 정체 구간이에요" : "🎓 코치 노트 · 케이스 상담"}</b> <span class="muted small">› 정체되거나 고민될 때</span></summary>
     ${pl ? `<ul class="small sv-reasons">${pl.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted small" style="margin:8px 0 0">회기별 코치 노트가 "다음 회기 준비"라면, 여기는 기록 전체를 보고 <b>왜 안 되는지</b>와 <b>바꿀 것</b>을 짚어 줘요.</p>`}
     <label class="field" style="margin:10px 0 0">고민되는 점 (선택)
-      <textarea data-c="svNote" rows="2" maxlength="1000" placeholder="${isCenter() ? "예: 그네는 타는데 촉각 놀이는 계속 회피함" : "예: 식사 훈련에서 2주째 min A, 숟가락 들 때 어깨가 올라감"}">${esc(p.svNote || "")}</textarea></label>
+      <textarea data-c="svNote" rows="2" maxlength="1000" placeholder="${isKid() ? "예: 그네는 타는데 촉각 놀이는 계속 회피함" : "예: 식사 훈련에서 2주째 min A, 숟가락 들 때 어깨가 올라감"}">${esc(p.svNote || "")}</textarea></label>
     <button class="btn ${sv ? "" : "primary"} block" data-c="aiSupervise" style="margin-top:10px" ${svBusy ? "disabled" : ""}>${svBusy ? '<span class="spin"></span>코치가 기록 전체를 살펴보는 중…' : `${icon("spark", 18)}${sv ? "다시 상담받기" : "케이스 상담 받기"}`}</button>
     ${sv ? supervisionHtml(sv) : ""}
     <p class="muted small" style="margin:8px 0 0">AI 코치의 참고 의견이에요. 최종 판단은 담당 치료사가 해요.</p>
@@ -4240,7 +4316,7 @@ function consentCard(p) {
 }
 function consentFormHtml() {
   const f = consentForm;
-  const hint = { app_signature: `다음 화면을 ${who()}${isCenter() ? "의 보호자" : "나 보호자"}께 보여 드리고 직접 누르시게 해 주세요.`,
+  const hint = { app_signature: `다음 화면을 ${who()}${isKid() ? "의 보호자" : "나 보호자"}께 보여 드리고 직접 누르시게 해 주세요.`,
     admission_form: "기관 동의서에 AI 처리(국외 이전 포함) 항목이 있고 서명을 받은 경우예요.",
     verbal_recorded: "안내문 내용을 말로 설명하고 동의를 받은 경우예요." }[f.method] || "동의 받은 방법을 골라 주세요.";
   return `<div style="margin-top:10px"><div class="small muted">동의 받은 방법</div>
@@ -4302,7 +4378,7 @@ async function saveConsent(p) {
 }
 async function consentClick(p, b) {
   const c = b.dataset.c;
-  if (c === "consentOpen") { consentForm = { method: "", guardian: isCenter(), relation: "" }; renderCard(); return; }
+  if (c === "consentOpen") { consentForm = { method: "", guardian: isKid(), relation: "" }; renderCard(); return; }
   if (c === "consentCancel") { consentForm = null; renderCard(); return; }
   if (c === "consentNotice") { openNotice(p, false); return; }
   if (c === "consentSave") { if (consentForm?.method === "app_signature") openNotice(p, true); else await saveConsent(p); return; }
@@ -4698,13 +4774,13 @@ function openDoc() { $("#docFrame").src = "./privacy.html"; if (!$("#dlgDoc").op
 $("#btnDocClose").onclick = () => $("#dlgDoc").close();
 
 // ---------- 아동발달센터 화면 조각 ----------
-const whoObj = () => (isCenter() ? "아동을" : "환자를");
+const whoObj = () => (isKid() ? "아동을" : "환자를");
 const emr = () => (isCenter() ? "기록지" : "EMR"); // 기록을 옮겨 붙일 곳
 /** 받침에 맞는 조사: josa("아동", "과", "와") → "아동과" */
 const josa = (w, withB, noB) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? withB : noB); };
 const endWord = () => (isCenter() ? "종결" : "퇴원");
 const defWeeks = () => (isCenter() ? 12 : 4); // 아동은 보통 3개월마다 재평가
-const goalTypes = () => (isCenter() ? ["보호자(COPM)", "단기", "장기"] : ["단기", "장기"]);
+const goalTypes = () => (isKid() ? ["보호자(COPM)", "단기", "장기"] : ["단기", "장기"]);
 // 아이가 선생님께 건네는 말. 가입일부터 하루에 하나씩.
 const KID_GREETINGS = [
   "선생님이랑 노는 게 제일 좋아요!", "오늘은 그네 더 오래 탈래요", "선생님, 저 오늘 혼자 신발 신었어요",
@@ -5278,7 +5354,7 @@ $("#btnSettings").onclick = openSettings;
 $("#setBig").onchange = (e) => { db.settings.bigText = e.target.checked; save(); document.documentElement.classList.toggle("big", e.target.checked); };
 $("#setRole").onclick = (e) => { const b = e.target.closest("button"); if (b) { draftRole = b.dataset.r; paintRole(); } };
 // 상단 직무 배지 → 직무 바꾸기 (감각통합·언어처럼 두 가지 하는 치료사용). 환자·일정은 그대로, 회기에 직무가 남는다.
-const ROLE_ORDER = ["OT", "PT", "SLPA", ...CENTER_ROLES];
+const ROLE_ORDER = ["OT", "PT", "POT", "SLPA", ...CENTER_ROLES];
 $("#roleChip").onclick = () => {
   $("#roleGrid").innerHTML = ROLE_ORDER.filter((r) => ROLE[r]).map((r) => `<button class="chip ${r === role() ? "on" : ""}" data-role2="${r}" style="height:46px;padding:0 16px;font-size:15px">${esc(ROLE[r].name)}</button>`).join("");
   $("#dlgRole").showModal();

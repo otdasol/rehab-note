@@ -19,3 +19,7 @@ begin
   end if;
   return new;
 end $function$;
+-- AI 사용 횟수 표에 papers(논문 찾기) 종류 허용
+alter table public.ai_usage drop constraint ai_usage_kind_check;
+alter table public.ai_usage add constraint ai_usage_kind_check
+  check (kind = any (array['soap','stt','record','ideas','summary','review','report','chart','papers']));
