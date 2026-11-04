@@ -312,6 +312,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /** 논문 원문 같은 외부 링크를 폰 브라우저로 연다. WebView는 target=_blank를 조용히 무시한다. */
+        @JavascriptInterface
+        fun openUrl(url: String) = runOnUiThread {
+            if (url.startsWith("http://") || url.startsWith("https://"))
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        }
+
         /** 오늘 일지 글을 공유 창으로 넘긴다. 카카오톡 "나와의 채팅"이나 메모 앱을 고르면 된다. */
         @JavascriptInterface
         fun shareText(title: String, text: String) {

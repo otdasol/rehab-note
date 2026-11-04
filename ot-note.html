@@ -3586,7 +3586,7 @@ function papersCard(p) {
       <span class="muted">결과:</span> ${esc(x.finding || "")}<br>
       <span class="muted">적용:</span> ${esc(x.how_to_apply || "")}<br>
       ${x.caution ? `<span class="muted">주의:</span> ${esc(x.caution)}<br>` : ""}
-      <a href="${esc(x.url)}" target="_blank" rel="noopener" style="font-size:13px">원문 보기 ↗</a></div>`).join("")
+      <a href="${esc(x.url)}" target="_blank" rel="noopener" data-ext style="font-size:13px">원문 보기 ↗</a></div>`).join("")
       + `${r.summary ? `<p class="small" style="margin:10px 0 0">${esc(r.summary)}</p>` : ""}
       <p class="muted small" style="margin:8px 0 0">AI가 웹 검색으로 찾은 결과예요. <b>원문·출처를 꼭 확인</b>하고, 적용은 치료사가 판단하세요.</p>`
       : r ? `<p class="muted small" style="margin:10px 0 0">맞는 논문을 찾지 못했어요. 진단명·목표를 더 채우면 잘 찾아요.</p>` : ""}
@@ -4119,6 +4119,13 @@ function addGoal(p) {
   $("#goalInput").focus();
 }
 $("#dlgPatient").addEventListener("click", async (e) => {
+  const ext = e.target.closest("a[data-ext]");
+  if (ext && native) { // 안드로이드 WebView는 _blank를 무시한다: 새 앱은 폰 브라우저로, openUrl 없는 옛 앱은 링크 복사로
+    e.preventDefault();
+    if (native.openUrl) native.openUrl(ext.href);
+    else copy(ext.href, "링크를 복사했어요. 브라우저에 붙여 넣어 주세요", false);
+    return;
+  }
   const b = e.target.closest("button"); if (!b) return;
   const p = db.patients.find((x) => x.id === cardFor); if (!p) return;
   if (b.dataset.dreopen) { $("#dlgPatient").close(); openSheet(b.dataset.dreopen); return; }
