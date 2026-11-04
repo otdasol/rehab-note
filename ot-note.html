@@ -134,6 +134,12 @@
   .acc-arrow { color: var(--ink-2); font-size: 12px; flex: none; transition: transform .2s; }
   details[open] > .acc-sum .acc-arrow { transform: rotate(180deg); }
   details.acc > .acc-body { margin-top: 12px; }
+  /* 섹션별 색: 흰 화면이 되지 않게 접힌 상자에도 옅은 색을 채운다 */
+  details.acc[data-acc="fee"] { --sec: var(--rec-area); } details.acc[data-acc="time"] { --sec: var(--soap); }
+  details.acc[data-acc="items"] { --sec: var(--eval); } details.acc[data-acc="assist"] { --sec: var(--coach); }
+  details.acc[data-acc^="soap"] { --sec: var(--soap); }
+  details.acc[data-acc] { border-color: color-mix(in srgb, var(--sec, var(--line)) 40%, var(--line)); background: color-mix(in srgb, var(--sec, var(--surface)) 7%, var(--surface)); }
+  details.acc[data-acc] > .acc-sum .acc-title { color: color-mix(in srgb, var(--sec, var(--ink)) 72%, var(--ink)); }
   .consent-chip { display: block; margin: 6px 0 0 auto; border: 1.5px solid var(--coach); color: var(--coach); background: transparent; border-radius: 8px; font-size: 11.5px; font-weight: 800; padding: 3px 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { flex: none; white-space: nowrap; height: 44px; padding: 0 15px; border-radius: 99px; background: var(--surface-2); font-weight: 700; font-size: 14.5px; color: var(--ink-2); }
@@ -2590,7 +2596,7 @@ function renderSheetInner() {
     const warns = feeWarnings(s);
     const shownItems = itemsMore.has(s.id) || items.length <= 10 ? items : [...new Set([...l.items, ...items.slice(0, 8)])];
     // 접이식 섹션: 채우면 요약 한 줄로 접히고, 치료사가 손으로 연/닫은 상태는 secOpen이 기억한다. 왼쪽 색 띠로 기능을 구분한다.
-    const acc = (key, title, sum, inner, defOpen, color) => { const open = secOpen[key] ?? (defOpen && !s.finalized); renderedAcc[key] = open;
+    const acc = (key, title, sum, inner, defOpen, color) => { const open = secOpen[key] ?? false; renderedAcc[key] = open; // 처음엔 모두 접힘(깔끔하게) — 치료사가 연 것만 기억
       return `<details class="card acc" data-acc="${key}" ${open ? "open" : ""} style="border-left:4px solid ${color}">
         <summary class="acc-sum row"><b class="acc-title">${title}</b><span class="spacer acc-sumtext muted small">${sum}</span><span class="acc-arrow">▾</span></summary>
         <div class="acc-body">${inner}</div></details>`; };
@@ -2677,7 +2683,7 @@ function renderSheetInner() {
       ${aiOn() && s.draft && Object.values(s.draft.soap).some((v) => v.trim()) ? `<button class="btn ghost block" data-x="aiSoap" style="margin-bottom:10px;height:36px;font-size:14px" ${isBusy ? "disabled" : ""}>${icon("retry", 15)}다시 만들기</button>` : ""}
       ${isBusy ? `<div class="note-tip info" style="margin:0 0 10px"><span class="spin"></span><span class="spacer">${esc(s.busyText)}</span><b id="busyEl"></b></div>` : ""}
       ${s.lastError ? `<div class="note-tip err" style="margin:0 0 10px"><span class="spacer">⚠ ${esc(s.lastError)}</span></div>` : ""}
-      ${["S", "O", "A", "P"].map((k) => { const txt = d.soap[k] || ""; const key = `soap${k}`; const open = secOpen[key] ?? !txt.trim(); renderedAcc[key] = open; // 쓴 칸은 첫 줄만 보이게 접고, 빈 칸은 열어 둔다
+      ${["S", "O", "A", "P"].map((k) => { const txt = d.soap[k] || ""; const key = `soap${k}`; const open = secOpen[key] ?? false; renderedAcc[key] = open; // 처음엔 모두 접힘(깔끔하게), 요약은 첫 줄 미리보기
         return `
         <details class="card acc" data-acc="${key}" ${open ? "open" : ""}>
           <summary class="acc-sum row"><b class="soap-badge">${k}</b><b class="acc-title">${SOAP_GUIDE[k][0]}</b><span class="spacer acc-sumtext muted small">${esc(oneLine(txt, 20))}</span>
@@ -2700,7 +2706,7 @@ function renderSheetInner() {
     <div class="full-head"><div class="wrap row">
       <button class="icon-btn" data-x="close" aria-label="뒤로">${icon("back")}</button>
       <div class="spacer" style="text-align:center;padding-left:40px"><b>${esc(s.time)} 세션</b>${label && s.status !== "empty" ? ` <span class="pill ${cls}" style="padding:2px 8px;margin-left:4px">${label}</span>` : ""}</div>
-      ${p ? `<button class="btn" data-x="chart" style="height:36px;padding:0 10px;font-size:13px;flex:none">보고서</button>` : `<span style="width:40px"></span>`}
+      ${p ? `<button class="btn" data-x="chart" style="height:36px;padding:0 12px;font-size:13px;flex:none;background:var(--report);border-color:var(--report);color:#fff;font-weight:800">보고서</button>` : `<span style="width:40px"></span>`}
     </div></div>
     <div class="full-body">
       <details class="card info-card" data-info ${infoOpen ? "open" : ""}>
@@ -2734,7 +2740,7 @@ function renderSheetInner() {
       </div>` : ""}
       </details>
       ${s.precaution && !infoOpen ? `<p class="small" style="margin:8px 2px 0;color:var(--warn);font-weight:700">⚠ 주의: ${esc(s.precaution)}</p>` : ""}
-      ${p ? `<button class="btn block" data-x="card" style="margin-top:10px;font-weight:800">${isDue(p) ? '<span class="pill warn">재평가 시기</span>' : ""}${who()} 정보 <span class="muted small" style="font-weight:600">목표 · 평가 차트${isCenter() ? " · 보고서" : ""}</span></button>` : ""}
+      ${p ? `<button class="btn block" data-x="card" style="margin-top:10px;font-weight:800;background:var(--primary);border-color:var(--primary);color:#fff">${isDue(p) ? '<span class="pill warn">재평가 시기</span>' : ""}${who()} 정보 <span class="small" style="font-weight:600;opacity:.85">목표 · 평가 차트${isCenter() ? " · 보고서" : ""}</span></button>` : ""}
       <div class="seg areas">${tabs.map(([k, v, ic]) => `<button class="${sheetTab === k ? "on" : ""}" data-tab2="${k}">${icon(ic, 16)}${v}</button>`).join("")}</div>
       <div class="area-head"><div class="area-ico">${icon(tabs.find((t) => t[0] === sheetTab)[2], 20)}</div><div class="spacer"><span class="eyebrow">${AREA_HEAD[sheetTab][0]}</span><b>${AREA_HEAD[sheetTab][1]}</b><div class="sub">${AREA_HEAD[sheetTab][2]}</div></div></div>
       ${body}
