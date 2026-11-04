@@ -3559,6 +3559,39 @@ function supervisionHtml(sv) {
     ${sv.caution ? `<p class="small" style="margin:8px 0 0;color:var(--warn)">⚠ ${esc(sv.caution)}</p>` : ""}
     <p class="muted small" style="margin:8px 0 0">${md(sv.day)} 상담</p></div>`;
 }
+/** AI 목표 제안 입력: 슈퍼비전 입력과 같은 근거 묶음, 요청만 다르다 */
+function goalsInput(p) { return superviseInput(p).replace(/슈퍼비전을 해 주세요\.\s*$/, "치료 목표를 제안해 주세요."); }
+/** 논문 찾기 입력: 진단명·목표·중재 이름만 (기록 원문·라벨은 보내지 않는다) */
+function papersInput(p) {
+  const done = sessionsOf(p).filter(({ s }) => s.finalized);
+  const used = [...new Set(done.slice(-15).flatMap(({ s }) => [...s.log.items, ...(s.log.acts || []).map((a) => a.name)]))];
+  return [
+    `대상자: ${isKid() ? "아동" : "성인"} · 진단명: ${p.dx || "(미입력)"}`,
+    goalText(p) ? `치료 목표:\n${goalText(p)}` : "치료 목표: 없음",
+    used.length ? `지금까지 한 중재: ${used.join(", ")}` : "지금까지 한 중재: 기록 없음",
+    "이 대상자에게 새로 적용할 치료기법 논문을 찾아 주세요.",
+  ].filter(Boolean).join("\n");
+}
+let goalsBusy = false, papersBusy = false;
+/** 내 환자에게 맞는 해외 치료기법 논문 (서버 papers op, 웹 검색) */
+function papersCard(p) {
+  if (!aiOn() || !p.active) return "";
+  const r = p.papers;
+  return `<details class="card" id="papersCard" ${papersBusy || r ? "open" : ""}><summary class="acc-sum row"><b class="acc-title">📄 이 ${who()}에게 맞는 논문</b><span class="spacer acc-sumtext muted small">새 치료기법 찾기</span><span class="acc-arrow">▾</span></summary>
+    <p class="muted small" style="margin:8px 0 0">진단명·목표·중재 이름만 보내요(기록 원문은 보내지 않아요). 하루 10번까지.</p>
+    <button class="btn block" data-c="aiPapers" style="margin-top:8px" ${papersBusy ? "disabled" : ""}>${papersBusy ? '<span class="spin"></span>해외 논문을 찾는 중… (20~40초)' : `${icon("spark", 16)}${r ? "다시 찾기" : "논문 찾기"}`}</button>
+    ${r?.papers?.length ? r.papers.map((x) => `<div class="sv-item" style="margin-top:10px"><b>${esc(x.technique || x.title)}</b> <span class="muted small">${esc([x.year, x.journal].filter(Boolean).join(" · "))}</span><br>
+      <span class="muted small">${esc([x.title, x.authors].filter(Boolean).join(" — "))}</span><br>
+      ${x.population ? `<span class="muted">대상:</span> ${esc(x.population)}<br>` : ""}
+      <span class="muted">결과:</span> ${esc(x.finding || "")}<br>
+      <span class="muted">적용:</span> ${esc(x.how_to_apply || "")}<br>
+      ${x.caution ? `<span class="muted">주의:</span> ${esc(x.caution)}<br>` : ""}
+      <a href="${esc(x.url)}" target="_blank" rel="noopener" style="font-size:13px">원문 보기 ↗</a></div>`).join("")
+      + `${r.summary ? `<p class="small" style="margin:10px 0 0">${esc(r.summary)}</p>` : ""}
+      <p class="muted small" style="margin:8px 0 0">AI가 웹 검색으로 찾은 결과예요. <b>원문·출처를 꼭 확인</b>하고, 적용은 치료사가 판단하세요.</p>`
+      : r ? `<p class="muted small" style="margin:10px 0 0">맞는 논문을 찾지 못했어요. 진단명·목표를 더 채우면 잘 찾아요.</p>` : ""}
+  </details>`;
+}
 function superviseCard(p) {
   const pl = plateauOf(p); const sv = p.supervision;
   if (!aiOn()) return pl && p.active ? `<div class="card sv-card warn"><b>📉 정체 구간이에요</b><ul class="small sv-reasons">${pl.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
@@ -4038,6 +4071,7 @@ function renderCard() {
           <button class="btn" style="flex:1" data-dcopy="all">${icon("copy", 16)}전체</button></div></div>`; })()}
       ${consentCard(p)}
       ${superviseCard(p)}
+      ${papersCard(p)}
       ${docCard(p)}
 
       <div class="card" data-area="eval"><div class="row"><span class="pill info" style="font-weight:800">평가</span><b>평가 점수 변화</b></div>
@@ -4054,6 +4088,13 @@ function renderCard() {
           || `<p class="muted small" style="margin:8px 0 0">${isCenter() ? "예: (보호자) 혼자 신발 신기 · (단기) 4주 안에 언어 촉구 1회로 차례 기다리기" : "예: 2주 안에 두꺼운 손잡이 숟가락으로 혼자 식사하기 (SBA)"}</p>`}
         <div class="seg" style="margin:12px 0 8px">${goalTypes().map((t) => `<button class="${goalType === t ? "on" : ""}" data-gtype="${t}">${t === "보호자(COPM)" ? "보호자 목표" : `${t} 목표`}</button>`).join("")}</div>
         <div class="row" style="gap:8px"><input id="goalInput" placeholder="목표를 적고 추가"><button class="btn" data-c="addGoal" style="flex:none;white-space:nowrap">추가</button></div>
+        ${aiOn() && p.active ? `<button class="btn block" data-c="aiGoals" style="margin-top:10px" ${goalsBusy ? "disabled" : ""}>${goalsBusy ? '<span class="spin"></span>기록을 보고 목표를 만드는 중…' : `${icon("spark", 16)}AI 목표 제안`}</button>` : ""}
+        ${p.goalIdeas?.items?.length ? `<div style="margin-top:10px">${p.goalIdeas.items.map((g, i) => { const added = p.goals?.some((x) => x.text === g.text);
+          return `<div class="goal" style="align-items:flex-start"><span class="pill ${g.kind === "장기" ? "info" : g.kind === "단기" ? "teal" : "warn"}" style="margin-top:2px">${esc(g.kind)}</span>
+            <span class="spacer small">${esc(g.text)}<br><span class="muted">지표: ${esc(g.measure)} · 근거: ${esc(g.why)}</span></span>
+            <button class="btn" data-gadd="${i}" style="height:32px;padding:0 10px;font-size:13px;flex:none" ${added ? "disabled" : ""}>${added ? "✓" : "추가"}</button></div>`; }).join("")}
+          ${p.goalIdeas.note ? `<p class="muted small" style="margin:6px 0 0">보호자·대상자와 확인할 점: ${esc(p.goalIdeas.note)}</p>` : ""}
+          <p class="muted small" style="margin:6px 0 0">(제안) 기록을 근거로 만든 초안이에요. 최종 목표는 치료사가 정하세요.</p></div>` : ""}
       </div>
 
       <div class="card"><b>재평가</b>
@@ -4104,6 +4145,23 @@ $("#dlgPatient").addEventListener("click", async (e) => {
   if (b.dataset.cm) { consentForm.method = b.dataset.cm; renderCard(); return; }
   if (b.dataset.cg) { consentForm.guardian = !consentForm.guardian; renderCard(); return; }
   if (b.dataset.c?.startsWith("consent")) { await consentClick(p, b); return; }
+  if (b.dataset.c === "aiGoals") { // AI 목표 제안 (서버 ideas mode goals)
+    goalsBusy = true; renderCard();
+    try { const r = await relay("ideas", { role: role(), mode: "goals", text: goalsInput(p) }, false, p.id); p.goalIdeas = { items: r.goals || [], note: r.note || "", day: today() }; save(); }
+    catch (err) { toast(err.message); }
+    goalsBusy = false; if (cardFor === p.id) renderCard(); return;
+  }
+  if (b.dataset.gadd !== undefined) { // 제안 목표를 실제 목표로
+    const g = p.goalIdeas?.items?.[+b.dataset.gadd];
+    if (g) { (p.goals ||= []).push({ type: goalTypes().includes(g.kind) ? g.kind : "단기", text: g.text, done: false }); save(); renderCard(); toast("목표에 추가했어요"); }
+    return;
+  }
+  if (b.dataset.c === "aiPapers") { // 해외 논문 찾기 (웹 검색 포함, 오래 걸림)
+    papersBusy = true; renderCard();
+    try { const r = await relay("papers", { role: role(), text: papersInput(p) }, false, p.id); p.papers = { papers: r.papers || [], summary: r.summary || "", day: today() }; save(); }
+    catch (err) { toast(err.message); }
+    papersBusy = false; if (cardFor === p.id) renderCard(); return;
+  }
   if (b.dataset.c === "aiSupervise") {
     svBusy = true; renderCard();
     try { const r = await relay("ideas", { role: role(), mode: "supervise", text: superviseInput(p) }, false, p.id); p.supervision = { ...r, day: today() }; save(); }

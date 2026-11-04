@@ -789,7 +789,7 @@ async function papers(req: Request) {
   if (text.length > 8000) return json(413, { error: "too_long" });
   const client = new Anthropic({ apiKey: key });
   const res = await client.messages.create({
-    model: planOf() === "pro" ? "claude-opus-5-5" : "claude-sonnet-5-5",
+    model: "claude-sonnet-5-5", // 수지타산(2026-11-04): papers도 Opus 제거 — MODELS 표와 맞춤
     max_tokens: 6000,
     system: papersPrompt(role),
     tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 6 } as unknown as Anthropic.Tool],
