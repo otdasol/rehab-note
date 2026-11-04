@@ -292,6 +292,13 @@
   body .avatar.av5 { background: #E2F4E8; color: #3E9A60; } body .avatar.av6 { background: #FCEBDD; color: #C06A2E; }
   body.kid .card { border-radius: 24px; }
   body.kid .fab { box-shadow: 0 8px 22px rgba(233,92,80,.35), 0 0 0 5px #FFF1E6; }
+  /* 직무(치료 종류)마다 배경 톤이 살짝 달라진다 — OT는 기본 크림, 나머지는 은은한 틴트 */
+  body[data-role="PT"] { --bg: #F3F7FA; --surface-2: #ECF1F5; --line: #DFE6EC; }
+  body[data-role="SLPA"], body[data-role="SLP"] { --bg: #F8F6FB; --surface-2: #F1EEF6; --line: #E6E1EE; }
+  body[data-role="COG"] { --bg: #F5F8F4; --surface-2: #EEF2EC; --line: #E2E8DF; }
+  body[data-role="PLAY"] { --bg: #FBF6F3; --surface-2: #F5EEE9; --line: #ECE2DA; }
+  body[data-role="ART"] { --bg: #FBF5F7; --surface-2: #F5EDF0; --line: #ECDFE4; }
+  body[data-role="SI"], body[data-role="POT"] { --bg: #FBF7F1; --surface-2: #F5F0E7; --line: #ECE5D8; }
   .empty-state { text-align: center; padding: 36px 16px 48px; color: var(--muted); }
   .empty-state .big { font-size: 40px; }
   .empty-state .big img { display: block; width: 104px; height: 104px; margin: 0 auto 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 8px var(--primary-soft); }
@@ -744,10 +751,10 @@ const CATALOGS = {
   // 병원 언어치료(성인): 치료실에서 실제로 하는 평가만. 문항·채점 기준은 넣지 않는다.
   SLPA: [
     { group: "실어증", items: [
-      { name: "K-WAB AQ", max: 100 }, { name: "K-BNT", max: 60 }, { name: "K-FAST", max: 30 } ] }, // 저작권: 하위 검사(스스로말하기·알아듣기·따라말하기·이름대기)는 분리하지 않고 AQ 총점만. 세부는 치료사 해석 칸에.
+      { name: "K-WAB AQ", max: 100 }, { name: "K-BNT", max: 60 }, { name: "K-FAST", max: 30 }, { name: "STAND", unit: "점" } ] }, // 저작권: 하위 검사(스스로말하기·알아듣기·따라말하기·이름대기)는 분리하지 않고 AQ 총점만. 세부는 치료사 해석 칸에.
     { group: "마비말장애·말실행증", items: [
       { name: "조음 명료도", unit: "%" }, { name: "MPT 최대발성시간", unit: "초" }, { name: "DDK /pa/", unit: "회/초" }, { name: "DDK /ta/", unit: "회/초" }, { name: "DDK /ka/", unit: "회/초" },
-      { name: "말속도", unit: "음절/초" }, { name: "U-TAP 자음정확도", unit: "%" } ] },
+      { name: "말속도", unit: "음절/초" }, { name: "U-TAP 자음정확도", unit: "%" }, { name: "SMST", unit: "점" } ] },
     { group: "연하", items: [
       { name: "GUSS", max: 20 }, { name: "FOIS", max: 7 }, { name: "MASA", max: 200 }, { name: "임상삼킴평가 소견", text: true } ] },
     { group: "인지·의사소통", items: [
@@ -910,12 +917,12 @@ Object.assign(CATALOGS, {
     KID_GOAL_TOOLS, KID_COMMON,
   ],
   SLP: [
-    { group: "선별", items: [{ name: "SELSI", unit: "발달연령(개월)" }, { name: "K M-B CDI", unit: "개" }] },
+    { group: "선별", items: [{ name: "SELSI", unit: "발달연령(개월)" }, { name: "K M-B CDI", unit: "개" }, { name: "SMST", unit: "점" }] },
     { group: "수용·표현", items: [{ name: "PRES", unit: "발달연령(개월)" }, { name: "LSSC", unit: "지수" }] },
     { group: "어휘", items: [{ name: "REVT", unit: "등가연령(개월)" }, { name: "K-BNT-C", max: 60 }] },
     { group: "구문·의미", items: [{ name: "KOSECT", max: 57 }, { name: "언어문제해결력", unit: "원점수" }] },
     { group: "조음·유창성", items: [{ name: "U-TAP2", unit: "%" }, { name: "APAC", unit: "%" }, { name: "P-FA-II", unit: "백분위" }] },
-    { group: "자발화", items: [{ name: "MLU-m", unit: "형태소" }, { name: "NDW", unit: "개" }] },
+    { group: "자발화·화용", items: [{ name: "MLU-m", unit: "형태소" }, { name: "NDW", unit: "개" }, { name: "KONA 이야기평가", text: true }, { name: "KOPLAC", unit: "점" }] },
     KID_GOAL_TOOLS, KID_COMMON,
   ],
   PLAY: [
@@ -1978,6 +1985,7 @@ function renderSummary() {
   const d = new Date(currentDay + "T00:00");
   $("#dateLabel").textContent = d.toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" });
   document.body.classList.toggle("kid", isKid()); // 아동발달센터는 조금 더 귀여운 화면
+  document.body.dataset.role = role(); // 직무별 배경 틴트
   document.documentElement.classList.toggle("big", !!db.settings.bigText);
   $("#notesHint").textContent = isCenter() ? "복사해서 회기 기록지에 바로 붙여 넣으세요. 아래에서 아동별로 복사할 수도 있어요. 개인정보 보호를 위해 메신저로 보내기는 하지 않아요."
     : "복사해서 EMR에 바로 붙여 넣으세요. 아래에서 환자별로 복사할 수도 있어요. 개인정보 보호를 위해 메신저로 보내기는 하지 않아요.";
