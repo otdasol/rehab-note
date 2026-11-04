@@ -4554,6 +4554,9 @@ function paintInst() {
     ${o ? `<p><b>${esc(o.name)}</b> · 로그인이 끝났어요. 다시 로그인하면 AI를 쓸 수 있어요.</p>`
       : i?.pendingEmail ? `<p>✉ <b>${esc(i.pendingEmail)}</b>로 확인 메일을 보냈어요. 메일(스팸함도)의 링크를 누른 뒤 아래에서 <b>로그인</b>하세요.</p>`
       : `<p class="hint">기관 계약이 있는 치료사만 써요. 진료 기록은 서버로 가지 않고 이 폰에만 있고, 서버에는 소속과 ${who()}별 동의 기록만 남아요.</p>`}
+    ${o ? "" : `<input id="instCode0" placeholder="초대 코드 (관리자에게 받은 10자리)" maxlength="12" autocomplete="off" value="${esc(i?.pendingCode || "")}" style="text-transform:uppercase">
+    <input id="instName0" placeholder="표시 이름 (예: 김OT) · 관리자에게만 보여요" maxlength="20" value="${esc(i?.pendingName || "")}" style="margin-top:8px">
+    <p class="hint" style="margin:8px 0 10px">코드를 미리 넣어 두면 가입·로그인이 끝나자마자 <b>자동으로 기관에 들어가요.</b></p>`}
     <input type="email" id="instEmail" placeholder="이메일" autocomplete="username" value="${esc(i?.email || "")}">
     <input type="password" id="instPw" placeholder="비밀번호 (10자 이상, 영문+숫자)" autocomplete="current-password" style="margin-top:8px">
     <div class="row" style="gap:8px;margin-top:10px">${o ? "" : `<button class="btn" data-inst="signup" style="flex:1;height:48px">처음이면 가입</button>`}<button class="btn primary" data-inst="login" style="flex:1.4">로그인</button></div>
@@ -4562,8 +4565,8 @@ function paintInst() {
   else if (!o) h = `${head("기관 없음", "wait")}${step(2)}
     <p><b>${esc(s.email)}</b>로 로그인했어요. 이제 기관에 들어가세요.</p>
     <p class="hint">관리자(병원 담당자)에게 받은 <b>초대 코드</b>를 넣으면 돼요.</p>
-    <input id="instName" placeholder="표시 이름 (예: 김OT) · 관리자에게만 보여요" maxlength="20">
-    <input id="instCode" placeholder="초대 코드 10자리" maxlength="12" autocomplete="off" style="margin-top:8px;text-transform:uppercase">
+    <input id="instName" placeholder="표시 이름 (예: 김OT) · 관리자에게만 보여요" maxlength="20" value="${esc(i?.pendingName || "")}">
+    <input id="instCode" placeholder="초대 코드 10자리" maxlength="12" autocomplete="off" value="${esc(i?.pendingCode || "")}" style="margin-top:8px;text-transform:uppercase">
     <button class="btn primary block" data-inst="join" style="margin-top:10px">초대 코드로 들어가기</button>
     <p class="hint" style="margin:12px 0 0">관리자라면 첫 화면 오른쪽 위 <b>🔑 관리자 모드</b>에서 기관을 만들고 초대 코드를 만드세요.</p>
     <button class="btn ghost" data-inst="signout" style="height:36px;padding:0;margin-top:8px;font-size:14px">로그아웃</button>`;
@@ -4596,6 +4599,9 @@ async function instAction(a) {
     if (pw.length < 8) throw new Error("비밀번호는 8자 이상으로 해 주세요");
     if (a === "signup" && !(pw.length >= 10 && /\d/.test(pw) && /[A-Za-z]/.test(pw))) throw new Error("새 비밀번호는 10자 이상, 영문과 숫자를 섞어 주세요 (환자 기록을 다루는 계정이에요)");
     i.email = email;
+    // 미리 적어 둔 초대 코드·이름: 메일 확인을 다녀와도 남아 있게 저장해 두고, 로그인되면 자동으로 기관에 들어간다
+    const c0 = $("#instCode0")?.value.replace(/\s/g, "").toUpperCase(); if (c0) i.pendingCode = c0;
+    const n0 = $("#instName0")?.value.trim(); if (n0) i.pendingName = n0;
     if (a === "signup") {
       const r = await sbFetch(`/auth/v1/signup?redirect_to=${encodeURIComponent(CONFIRM_PAGE)}`, { method: "POST", body: { email, password: pw } });
       if (r?.identities && !r.identities.length) throw new Error("이미 가입된 이메일이에요. 같은 비밀번호로 '로그인'을 눌러 주세요"); // 서버는 보안상 기존 계정을 가입 성공처럼 답한다
@@ -4604,6 +4610,13 @@ async function instAction(a) {
     } else keepSession(await sbFetch("/auth/v1/token?grant_type=password", { method: "POST", body: { email, password: pw } }));
     delete i.pendingEmail;
     if (i.org) await instCheck(true); // 다시 로그인: 같은 기관의 구성원인지 확인(아니면 기관 기록을 지운다)
+    if (!i.org && i.pendingCode) { // 미리 적어 둔 코드로 자동 합류 (틀리면 코드 화면에 채워진 채로 넘어간다)
+      try {
+        const org = await rpc("accept_invite", { p_code: i.pendingCode, p_display_name: i.pendingName || null, p_job: JOBS.includes(role()) ? role() : null });
+        delete i.pendingCode; delete i.pendingName;
+        await enterOrg(org); toast("로그인하고 기관에 들어왔어요!"); return;
+      } catch (e) { toast(e.message); }
+    }
     if (inst()) { paintInst(); toast("로그인했어요"); }
     return;
   }
@@ -4616,7 +4629,8 @@ async function instAction(a) {
   if (a === "join") {
     const code = $("#instCode").value.replace(/\s/g, "").toUpperCase();
     if (code.length < 8) throw new Error("초대 코드를 확인해 주세요");
-    const org = await rpc("accept_invite", { p_code: code, p_display_name: $("#instName").value.trim() || null, p_job: JOBS.includes(role()) ? role() : null });
+    const org = await rpc("accept_invite", { p_code: code, p_display_name: $("#instName").value.trim() || i.pendingName || null, p_job: JOBS.includes(role()) ? role() : null });
+    delete i.pendingCode; delete i.pendingName;
     await enterOrg(org); return;
   }
   if (a === "create") {
