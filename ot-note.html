@@ -713,8 +713,7 @@ const CATALOGS = {
   // 병원 언어치료(성인): 치료실에서 실제로 하는 평가만. 문항·채점 기준은 넣지 않는다.
   SLPA: [
     { group: "실어증", items: [
-      { name: "K-WAB AQ", max: 100 }, { name: "K-WAB 스스로 말하기", max: 20 }, { name: "K-WAB 알아듣기", max: 10 }, { name: "K-WAB 따라말하기", max: 10 }, { name: "K-WAB 이름대기", max: 10 },
-      { name: "K-BNT", max: 60 }, { name: "K-FAST", max: 30 } ] },
+      { name: "K-WAB AQ", max: 100 }, { name: "K-BNT", max: 60 }, { name: "K-FAST", max: 30 } ] }, // 저작권: 하위 검사(스스로말하기·알아듣기·따라말하기·이름대기)는 분리하지 않고 AQ 총점만. 세부는 치료사 해석 칸에.
     { group: "마비말장애·말실행증", items: [
       { name: "조음 명료도", unit: "%" }, { name: "MPT 최대발성시간", unit: "초" }, { name: "DDK /pa/", unit: "회/초" }, { name: "DDK /ta/", unit: "회/초" }, { name: "DDK /ka/", unit: "회/초" },
       { name: "말속도", unit: "음절/초" }, { name: "U-TAP 자음정확도", unit: "%" } ] },
@@ -2649,6 +2648,7 @@ function renderSheetInner() {
         <div class="row tool-note"><input data-tn="${i}" value="${esc(t.note || "")}" placeholder="치료사 해석 · 하위 결과 (예: 촉각 회피 높음 → 촉각 놀이 단계적 노출)"></div></div>`;
       }).join("")}
       ${s.tools.some(isMeasure) ? `<p class="muted small" style="margin:8px 0 0">정상 기준값은 병원에서 쓰는 기준표(나이·성별) 값을 넣어 주세요. 같은 ${who()}는 다음 평가 때 자동으로 채워져요. 초 단위는 지연배수(측정값÷기준값), 나머지는 정상 대비 %로 계산해요.</p>` : ""}
+      ${s.tools.some((t) => t.calc) ? `<p class="muted small" style="margin:8px 0 0">해석 한 줄은 널리 쓰이는 <b>일반 참고 기준</b>이에요. 공식 판정이 아니고 기관 지침을 우선해요.</p>` : ""}
       <div class="cat-tabs" style="margin-top:14px">${cat.map((g) => `<button class="chip ${g.group === group.group ? "on" : ""}" data-cat="${esc(g.group)}">${esc(g.group)}</button>`).join("")}</div>
       <div class="chips">${group.items.map((it) => {
         if (it.table) return `<button class="chip ${jointPick?.tool === it.name ? "on" : ""}" data-table="${esc(it.name)}">+ ${esc(it.name)}${it.name === "ROM" ? " (AROM·PROM)" : ""} 부위·세트</button>`;
