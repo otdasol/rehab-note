@@ -105,7 +105,7 @@ Cowork(Claude 웹) 세션에서 해 온 개발을 Claude Code에서 그대로 �
 ## 6. 저장·서버·API·인증·개인정보
 
 - 로컬: IndexedDB(`rehabnote`/`kv`/`otnote.v1`), 안드로이드 Vault 암호화. 환자 사진(차트)은 저장 안 함, 작품 사진은 IndexedDB `photo:<id>`만.
-- Supabase 프로젝트 `orlabcbhnarulribebvy`(서울). 표·함수는 `server/migrations/README.md`(원문 SQL은 Supabase `supabase_migrations.schema_migrations`). 핵심: `organizations(ai_enabled, ai_basis, show_names, ai_tier*)`, `org_members`, `invites`(해시, max_uses), `devices`, `audit_log`, 환자 토큰·동의·리포트·추적·월 집계 표, `ai_usage`(기기·일·kind 카운터, 30일 보관), `pc_relay`(10분 뒤 삭제), 매일 3시 자동 파기(pg_cron). `*ai_tier`는 **미적용**.
+- Supabase 프로젝트 `orlabcbhnarulribebvy`(서울). 표·함수는 `server/migrations/README.md`(원문 SQL은 Supabase `supabase_migrations.schema_migrations`). 핵심: `organizations(ai_enabled, ai_basis, show_names, ai_tier*)`, `org_members`, `invites`(해시, max_uses), `devices`, `audit_log`, 환자 토큰·동의·리포트·추적·월 집계 표, `ai_usage`(기기·일·kind 카운터, 30일 보관), `pc_relay`(10분 뒤 삭제), 매일 3시 자동 파기(pg_cron). `ai_tier`는 **2026-11-04 적용됨**(papers kind 포함).
 - 인증: Supabase Auth 이메일(가입 비밀번호 10자+영문+숫자, 확인 링크→`web/confirmed.html`). 앱이 `inst.session`(access/refresh) 보관. 서버 호출 헤더 `x-device-id`, `x-inst-token`, `x-org-id`, `x-patient-ref`.
 - edge function `ai`(`server/functions/ai/index.ts`): Anthropic API(기본) 또는 Bedrock(`AI_PROVIDER=bedrock`, 서울, 도구 호출 강제로 같은 스키마) — **Bedrock 미확인**(키 없음). STT는 OpenAI `gpt-4o-mini-transcribe`(+임상 약어 힌트)→실패 시 `whisper-1`(미국; 국내 전환 대기).
 - 모델 표 `MODELS`: basic — cheap Haiku 5.5 / write Sonnet 5.5 low / think Sonnet 5.5 low; pro — cheap Sonnet 5.5 low / write Sonnet 5.5 medium / think **Sonnet 5.5 medium**(2026-11-04 Opus 제거 — 수지타산, 운영 미배포). `planCtx`(AsyncLocalStorage)로 `instGate`가 읽은 등급을 `askJson`까지 전달.
