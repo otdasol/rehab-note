@@ -2982,7 +2982,6 @@ $("#sheet").addEventListener("click", (e) => {
   if (b.dataset.adl) { const a = adlOf(s); a[b.dataset.adl] = a[b.dataset.adl] === b.dataset.v ? "" : b.dataset.v; if (!s.finalized && s.status !== "busy") settle(s); save(); renderSheet(); renderSummary(); return; }
   if (b.dataset.log) { // 시간·보조 수준은 하나만, 수가·중재·반응은 여러 개
     const l = s.log; const k = b.dataset.log; const v = b.dataset.v;
-    if (k === "fees" && !l.fees.includes(v)) secOpen.time = true; // 수가를 고르면 치료 시간이 바로 열린다
     if (k === "items") { pickFor = pickFor === v ? null : v; renderSheet(); return; } // 새로 한 치료: 누르면 보조 수준 팝업
     if (k === "minutes" && l.fees.length && !isCenter()) { // 활성 수가(마지막에 누른 수가)에 시간을 붙인다
       const fid = l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1); const fm = feeMinOf(l);
@@ -2990,7 +2989,11 @@ $("#sheet").addEventListener("click", (e) => {
     } else if (k === "minutes" || k === "assist") l[k] = String(l[k]) === v ? "" : v;
     else if (k === "fees") {
       if (l.fees.includes(v)) { l.fees = l.fees.filter((x) => x !== v); delete feeMinOf(l)[v]; s.feeActive = l.fees.at(-1) || ""; sumFeeMin(l); }
-      else { l.fees = [...l.fees, v]; s.feeActive = v; }
+      else { // 수가마다 기준 시간이 정해져 있어 자동으로 채운다. 다르면 치료 시간을 펼쳐 바꾼다
+        l.fees = [...l.fees, v]; s.feeActive = v;
+        const f = (FEES[role()] || []).find((x) => x.id === v); const fm = feeMinOf(l);
+        if (f?.min && !fm[v]) { fm[v] = String(f.min); sumFeeMin(l); }
+      }
     } else l[k] = l[k].includes(v) ? l[k].filter((x) => x !== v) : [...l[k], v];
     if (!s.finalized && s.status !== "busy") settle(s);
     save(); renderSheet(); renderSummary(); return;
@@ -5052,9 +5055,9 @@ function onActClick(s, b) {
   if (b.dataset.kind) s.kind = b.dataset.kind;
   if (b.dataset.act) {
     const i = l.acts.findIndex((a) => a.name === b.dataset.act);
-    if (i >= 0) l.acts.splice(i, 1); else l.acts.push({ name: b.dataset.act, min: 10, note: "" });
+    if (i >= 0) l.acts.splice(i, 1); else { l.acts.push({ name: b.dataset.act, min: 10, note: "" }); if (!l.minutes) l.minutes = "50"; } // 센터 치료는 50분이 기본
   }
-  if (b.dataset.x === "addAct") { const v = $("#customAct").value.trim(); if (!v) return; if (!l.acts.some((a) => a.name === v)) l.acts.push({ name: v, min: 10, note: "" }); }
+  if (b.dataset.x === "addAct") { const v = $("#customAct").value.trim(); if (!v) return; if (!l.acts.some((a) => a.name === v)) { l.acts.push({ name: v, min: 10, note: "" }); if (!l.minutes) l.minutes = "50"; } }
   if (b.dataset.actmin) { const a = l.acts[+b.dataset.actmin]; a.min = String(a.min) === b.dataset.v ? "" : +b.dataset.v; }
   if (b.dataset.actcnt) { const a = l.acts[+b.dataset.actcnt]; const k = b.dataset.k; a[k] = Math.max(0, (a[k] || 0) + +b.dataset.d); if (k === "ok" && +b.dataset.d > 0) a.try = Math.max(a.try || 0, a.ok); } // 정반응을 누르면 시도도 함께 센다
   if (b.dataset.actp) { const a = l.acts[+b.dataset.actp]; a.prompt = a.prompt === b.dataset.v ? "" : b.dataset.v; }
