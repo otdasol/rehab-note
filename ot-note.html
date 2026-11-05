@@ -262,7 +262,8 @@
   .pb-chip { height: 34px; padding: 0 11px; font-size: 13px; background: var(--surface); }
   .pb-chip:disabled { opacity: .35; }
   .rp-auto { white-space: pre-wrap; font: inherit; font-size: 13.5px; line-height: 1.6; background: var(--surface-2); border-radius: 12px; padding: 12px; margin: 6px 0 0; max-height: 380px; overflow: auto; }
-  html.personal #fab, html.personal #recbar, html.personal .mic-only { display: none !important; } /* 개인판: 마이크 없음 */
+  html.personal #recbar, html.personal .mic-only { display: none !important; } /* 개인판: 녹음 기능 없음 */
+  html.personal #fab { opacity: .55; } /* 마이크는 보이되 비활성 — 누르면 기관판 안내 */
   html.personal .tabbar .inner { grid-template-columns: repeat(3, 1fr); }
   html.personal .ai-only-stat { display: none; } html.personal .hero-stats { grid-template-columns: repeat(2, 1fr); } /* AI 질문 수는 병원판에만 */
   .hero { display: none; } /* 큰 진행률 카드 대신 '오늘 일정' 옆에 기록 수만 작게 */
@@ -3067,6 +3068,7 @@ $("#sheet").addEventListener("click", (e) => {
   if (x === "addItem") {
     const name = $("#customItem").value.trim(); if (!name) return;
     if (!s.log.items.includes(name)) s.log.items.push(name);
+    pickFor = name; // 직접 추가한 치료도 바로 보조 수준 팝업으로 잇는다
     if (!s.finalized && s.status !== "busy") settle(s);
     save(); renderSheet();
   }
@@ -3081,11 +3083,7 @@ $("#sheet").addEventListener("click", (e) => {
   if (x === "moreItems") { itemsMore.add(s.id); renderSheet(); return; }
   if (x === "chartPhoto") { pickChartPhoto(s); return; }
   if (x === "copyRecord") { copy(recordText(s), "치료기록을 복사했어요"); return; }
-  if (x === "copySession") {
-    copy(sessionText(s));
-    if (!db.settings.copyTold) { db.settings.copyTold = 1; save(); setTimeout(() => toast("원하는 곳에 붙여 넣을 수 있어요. 개인정보 보호에 주의하세요."), 1400); } // 최초 1회 안내
-    return;
-  }
+  if (x === "copySession") { copy(sessionText(s)); return; }
   if (x === "copySoap") { if (s.draft) copy(["S", "O", "A", "P"].map((k) => `${k}: ${sectionText(s, k)}`).join("\n"), "SOAP를 복사했어요"); return; }
   if (x === "resetRecord") { s.rec = null; if (!s.finalized) settle(s); save(); renderSheet(); return; }
   if (x === "aiRecord") busy(s, "AI가 치료기록을 정리하는 중…", () => draftRecord(s));
@@ -3223,6 +3221,7 @@ async function copy(text, msg = "복사했어요", toPc = true) {
   try {
     if (native?.copy) native.copy(text); else await navigator.clipboard.writeText(text);
   } catch { toast("복사하지 못했습니다"); return; }
+  if (!db.settings.copyTold) { db.settings.copyTold = 1; save(); setTimeout(() => toast("원하는 곳에 붙여 넣을 수 있어요. 개인정보 보호에 주의하세요."), 1400); } // 어디서 복사하든 최초 1회 안내
   // 병원판에서 PC 받기함이 연결돼 있으면 같은 글을 PC로도 보낸다 (종단간 암호화, 서버는 못 읽음)
   if (toPc && pcPaired()) {
     toast(`${msg} · PC로 보내는 중…`);
@@ -3266,6 +3265,7 @@ function switchTab(t) {
 document.querySelectorAll(".tab[data-tab]").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
 $("#tabSettings").onclick = () => openSettings();
 $("#fab").onclick = () => {
+  if (PERSONAL) { toast("말로 남기기는 AI Rehab노트(기관판)에서 쓸 수 있어요"); return; }
   if (recording) { stopRecording(); return; }
   if (currentDay !== today()) { toast("녹음은 오늘 일정에서만 할 수 있어요"); return; }
   openPicker();
@@ -3660,6 +3660,8 @@ function papersCard(p) {
 }
 function superviseCard(p) {
   const pl = plateauOf(p); const sv = p.supervision;
+  if (PERSONAL) return `<div class="card sv-card ${pl && p.active ? "warn" : ""}"><div class="row"><b>${pl && p.active ? "📉 정체 구간이에요" : "🎓 케이스 상담"}</b><span class="spacer"></span><span class="muted small">정체·고민될 때</span></div>
+    ${pl && p.active ? `<ul class="small sv-reasons">${pl.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${aiLockBtn("케이스 상담 받기")}</div>`;
   if (!aiOn()) return pl && p.active ? `<div class="card sv-card warn"><b>📉 정체 구간이에요</b><ul class="small sv-reasons">${pl.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
     <p class="muted small" style="margin:6px 0 0">중재 강도·난이도·과제를 다시 살펴보고, 재평가 시기를 앞당겨 보세요.</p></div>` : "";
   if (!p.active && !sv) return "";
@@ -4012,7 +4014,7 @@ ${v}` : v; filled++; } }
   rpDraftBusy = false; if (cardFor === p.id) renderCard();
 }
 function rpVoiceBox(p, t, on) {
-  if (PERSONAL) return "";
+  if (PERSONAL) return `<div style="margin:12px 0 0">${aiLockBtn("🎤 말로 한꺼번에 받아쓰기")}${aiLockBtn("AI 전문가 초안")}</div>`;
   if (!aiOn()) return `<p class="muted small" style="margin:12px 0 0">🎤 기관판에 로그인하면 평가 내용을 말로 한꺼번에 남기고, AI가 보고서 칸별로 나눠 줘요.</p>`;
   const said = rpNotes(p, t).__dict || "";
   return `<div class="rp-voice"><button class="btn primary block" data-c="rpDraft" ${rpDraftBusy ? "disabled" : ""}>${rpDraftBusy ? `<span class="spin"></span>AI가 ${REPORT_WORD()[t]} 보고서 초안을 쓰는 중…` : `${icon("spark", 18)}AI로 빈 칸 채우기 · 전문가 초안`}</button>
@@ -4200,7 +4202,7 @@ function renderCard() {
       </div>
 
       ${isCenter() && aiOn() ? reportCard(p) : ""}
-      ${aiOn() ? handoutCard(p) : ""}
+      ${PERSONAL ? `<div class="card"><div class="row"><b>👨‍👩‍👧 보호자 안내문</b><span class="spacer"></span><span class="muted small">쉬운 말로 설명</span></div>${aiLockBtn("보호자 안내문 만들기")}</div>` : aiOn() ? handoutCard(p) : ""}
       ${pastCard(p)}
 
       <div class="row" style="gap:8px;margin:6px 0 28px">
