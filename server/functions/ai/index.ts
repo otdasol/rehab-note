@@ -774,13 +774,13 @@ async function chartOcr(req: Request) {
 // ---------- 내 환자에 맞는 치료 논문 찾기 (웹 검색) ----------
 // 담당 대상자의 진단·목표·해 온 중재를 보고, 실제로 적용해 볼 치료기법 논문을 해외 문헌에서 찾아 소개한다.
 // 웹 검색 도구로 찾은 결과만 쓰고(지어내기 방지), 링크를 함께 돌려줘 치료사가 원문을 확인한다. 개인정보는 보내지 않는다(진단·목표·중재명만).
-const papersPrompt = (role: string) => `당신은 ${MENTOR[role]}입니다. 후배 치료사가 담당 ${KID.has(role) ? "아동" : "대상자"}에게 새로 적용해 볼 치료기법을 찾습니다.
-web_search 도구로 최근 5년 이내 영어 논문(무작위 대조 연구, 체계적 문헌고찰, 임상 지침, 사례 연구)을 검색해, 입력의 진단·목표·지금까지 한 중재에 맞는 **치료기법** 논문 3~4편을 고릅니다. 검색 결과에 실제로 있는 논문만 씁니다(제목·저자·연도·저널·URL은 검색 결과 그대로). 확실하지 않은 것은 넣지 않습니다.
+const papersPrompt = (role: string) => `당신은 ${MENTOR[role]}입니다. 후배 치료사가 담당 ${KID.has(role) ? "아동" : "대상자"}에게 새로 적용해 볼 치료기법 논문을 **한 번에 한 편씩** 받습니다.
+web_search 도구로 **최근 5년 이내** 영어 논문(무작위 대조 연구, 체계적 문헌고찰, 임상 지침, 사례 연구)을 검색해, 입력의 진단·목표·지금까지 한 중재에 맞고 입력의 "이미 소개한 논문" 목록에 **없는** 논문 **1편**만 고릅니다. 중재 테크닉으로 바로 써 볼 수 있는 **치료기법(중재 프로토콜) 논문을 우선**합니다. 검색 결과에 실제로 있는 논문만 씁니다(제목·저자·연도·저널·URL은 검색 결과 그대로). 확실하지 않으면 넣지 않습니다.
 
 반드시 아래 JSON만 출력합니다(설명 문장 없이):
-{"papers":[{"title":"원제","authors":"제1저자 외","year":"2023","journal":"저널","url":"검색 결과의 링크","technique":"치료기법 이름(한국어)","population":"대상(진단·나이)","finding":"핵심 결과 한두 문장(한국어)","how_to_apply":"이 대상자에게 실제로 적용하는 방법: 빈도·시간·단계·준비물(한국어, 3~4문장)","caution":"적용 시 주의·근거 한계 한 줄"}],"summary":"전체 요약 두 문장(한국어)","search_note":"검색어와 찾은 범위 한 줄"}
+{"paper":{"title":"원제","authors":"제1저자 외","year":"2023","journal":"저널","url":"검색 결과의 링크","technique":"치료기법 이름(한국어)","three":["① 대상과 핵심 결과 한 문장","② 바로 적용하는 방법 한 문장(빈도·시간·단계·준비물)","③ 주의점과 근거 수준 한 문장"]},"search_note":"검색어 한 줄"}
 
-규칙: 입력에 없는 사실을 만들지 않습니다. 약물·수술은 다루지 않습니다. 이름·등록번호는 쓰지 않습니다. 케이스 스터디에서 소개할 수 있을 만큼 구체적으로 씁니다.`;
+규칙: three는 정확히 3개, 각각 한국어 한 문장. 적합한 논문을 못 찾으면 {"paper":null,"search_note":"이유 한 줄"}. 입력에 없는 사실을 만들지 않습니다. 약물·수술은 다루지 않습니다. 이름·등록번호는 쓰지 않습니다.`;
 async function papers(req: Request) {
   const { role, text } = await req.json().catch(() => ({}));
   if (!ROLE_RULES[role] || typeof text !== "string" || !text.trim()) return json(400, { error: "bad_request" });
@@ -800,8 +800,10 @@ async function papers(req: Request) {
   if (!m) return json(502, { error: "upstream" });
   try {
     const data = JSON.parse(m[0]);
-    data.papers = (data.papers || []).filter((x: { url?: string }) => typeof x.url === "string" && /^https?:\/\//.test(x.url)).slice(0, 4); // 링크 없는 항목은 버린다(지어낸 것일 수 있다)
-    return json(200, data);
+    // 링크 없는 논문은 버린다(지어낸 것일 수 있다). 옛 형식(papers 배열)으로 오면 첫 항목만 쓴다.
+    const cand = data.paper || (Array.isArray(data.papers) ? data.papers[0] : null);
+    const ok = cand && typeof cand.url === "string" && /^https?:\/\//.test(cand.url);
+    return json(200, { paper: ok ? cand : null, search_note: data.search_note || "" });
   } catch { return json(502, { error: "upstream" }); }
 }
 
