@@ -71,6 +71,7 @@ Cowork(Claude 웹) 세션에서 해 온 개발을 Claude Code에서 그대로 �
 
 병원판만
 - 기관 연결·로그인·초대·동의 화면·관리자 모드(첫 화면 🔑→`#onboardAdmin`→`#dlgAdmin`: 초대 코드·AI 사용·AI 등급·이름 표시·구성원·기록·이번 달 AI 사용). 로그아웃(`signout`) vs 이 폰에서 끄기(`leave`, 기관 기록 삭제). 기관판은 **앱 잠금 필수**(`data-inst="lock"`), `FLAG_SECURE`.
+- 관리자 진입(0.39): 설정·온보딩의 기관 카드 모든 상태에 🔑 버튼(`data-inst="adminMode"`→`#onboardAdmin`; 사용 중+관리자는 `data-inst="admin"`→`openAdmin`). 로그인하면 `autoEnterOrg()`가 **초대 코드 없이** 소속 기관으로 자동 입장(owner/admin 기관 우선) — 대표자 이메일을 서버에 owner로 등록해 두면 로그인만으로 관리자 진입. 다른 기관 관리자면 전환 버튼(`fillAdminOrgs`, `data-adm="enter"`). 운영 DB: `동아대학교 작업치료학과`(220f2484…) owner = otdasol@gmail.com·otdasol26@dau.ac.kr(2026-11-05).
 - 이름 표시 `organizations.show_names`: 기관 허용+잠금 켜짐일 때만 환자 카드에 `p.name`(`namesOn()`); 기록 글·AI·PC·복사본에는 절대 안 들어감.
 - 완성품 흐름 `finishWithAi`: 기록 완료 한 번 → AI 문장 정리(`record`) → 확인 질문 없으면 완료 → 평가 점수 있는 날은 SOAP(`needSoap`, `finishExtras`) → `doneCard`(치료기록·SOAP·전체 복사·다음 환자). 실패 시 `s.aiFailed`.
 - 코치 노트(`ideasCard`, 치료 아이디어 + theory) · 환자 카드 "코치 노트 · 케이스 상담"(supervise 모드).

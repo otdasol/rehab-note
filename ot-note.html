@@ -4507,6 +4507,14 @@ async function enterOrg(orgId) {
   toast(`${org.name}에 들어왔어요${lockOn() ? "" : ". 설정에서 앱 잠금을 꼭 켜 주세요"}`);
 }
 
+/** 초대 코드 없이: 이미 소속된 기관이 있으면 바로 들어간다(관리자인 기관 우선). 들어갔으면 true */
+async function autoEnterOrg() {
+  const ms = await sbUser(`/rest/v1/org_members?user_id=eq.${inst().session.uid}&active=is.true&select=org_id,role&order=joined_at.desc`);
+  const m = ms.find((x) => ["owner", "admin"].includes(x.role)) || ms[0];
+  if (m) await enterOrg(m.org_id);
+  return !!m;
+}
+
 /** 이 폰의 기관 기록을 지운다: 기관 소속 환자와 그 회기 기록, 로그인 정보 */
 function wipeInst(msg) {
   const org = instOrg()?.id;
@@ -4693,6 +4701,7 @@ function paintInst() {
     <input type="password" id="instPw" placeholder="비밀번호 (10자 이상, 영문+숫자)" autocomplete="current-password" style="margin-top:8px">
     <div class="row" style="gap:8px;margin-top:10px">${o ? "" : `<button class="btn" data-inst="signup" style="flex:1;height:48px">처음이면 가입</button>`}<button class="btn primary" data-inst="login" style="flex:1.4">로그인</button></div>
     ${o ? "" : `<p class="hint" style="margin:10px 0 0">가입하면 메일함에 확인 링크가 와요. 누른 뒤 여기서 로그인하세요.</p>`}
+    <button class="btn ghost block" data-inst="adminMode" style="height:36px;margin-top:10px;font-size:14px">🔑 관리자는 여기로 (기관 만들기 · 초대 코드)</button>
     ${o ? `<button class="btn ghost" data-inst="leave" style="height:36px;padding:0;margin-top:8px;font-size:14px">이 폰에서 기관판 끄기</button>` : ""}`;
   else if (!o) h = `${head("기관 없음", "wait")}${step(2)}
     <p><b>${esc(s.email)}</b>로 로그인했어요. 이제 기관에 들어가세요.</p>
@@ -4700,15 +4709,16 @@ function paintInst() {
     <input id="instName" placeholder="표시 이름 (예: 김OT) · 관리자에게만 보여요" maxlength="20" value="${esc(i?.pendingName || "")}">
     <input id="instCode" placeholder="초대 코드 10자리" maxlength="12" autocomplete="off" value="${esc(i?.pendingCode || "")}" style="margin-top:8px;text-transform:uppercase">
     <button class="btn primary block" data-inst="join" style="margin-top:10px">초대 코드로 들어가기</button>
-    <p class="hint" style="margin:12px 0 0">관리자라면 첫 화면 오른쪽 위 <b>🔑 관리자 모드</b>에서 기관을 만들고 초대 코드를 만드세요.</p>
+    <button class="btn block" data-inst="adminMode" style="margin-top:12px">🔑 관리자 모드 (기관 만들기 · 초대 코드)</button>
     <button class="btn ghost" data-inst="signout" style="height:36px;padding:0;margin-top:8px;font-size:14px">로그아웃</button>`;
   else h = `${head("사용 중", "on")}${step(3)}
     <p><b>${esc(o.name)}</b> · ${ROLE_KO[o.role] || ""}<br><span class="hint">${esc(s.email)}</span></p>
     <p class="hint">AI ${o.ai_enabled ? (o.ai_basis === "per_patient_consent" ? `<b style="color:var(--ok)">켜짐</b> · 동의 기록이 있는 ${who()}만` : `<b style="color:var(--ok)">켜짐</b> · 기관 고지 기준`) : `<b style="color:var(--warn)">꺼짐</b> · 관리자가 기관 관리에서 켜야 해요`}</p>
     ${lockOn() ? `<p class="hint">🔒 앱 잠금 켜짐 · 기관판은 잠금이 필수예요 (폰을 두고 자리를 비워도 기록이 안 보여요)</p>` : `<p style="color:var(--warn)"><b>🔒 앱 잠금을 켜야 시작할 수 있어요.</b> 기관판은 ${who()} 기록이 폰에 있어 잠금이 필수예요.</p>
     <button class="btn primary block" data-inst="lock" style="margin-bottom:10px">앱 잠금 켜기 (PIN 4자리)</button>`}
+    ${isInstAdmin() ? `<button class="btn block" data-inst="admin" style="margin-bottom:8px">🔑 기관 관리 (초대 코드 · AI · 이름 표시 · 구성원)</button>` : ""}
     <div class="row" style="gap:8px"><button class="btn" data-inst="signout" style="flex:1;height:48px">로그아웃</button><button class="btn" data-inst="leave" style="flex:1;height:48px">이 폰에서 끄기</button></div>
-    <p class="hint" style="margin:8px 0 0">로그아웃하면 기록은 폰에 남고 첫 화면으로 가요. ${isInstAdmin() ? "관리자 설정은 첫 화면 오른쪽 위 <b>🔑 관리자 모드</b>에서." : ""} "이 폰에서 끄기"는 기관 기록까지 지워요.</p>`;
+    <p class="hint" style="margin:8px 0 0">로그아웃하면 기록은 폰에 남고 첫 화면으로 가요. "이 폰에서 끄기"는 기관 기록까지 지워요.</p>`;
   // 같은 id(instEmail 등)를 두 곳에 두면 $()가 엉키므로, 온보딩 화면이 보일 땐 거기에만, 아니면 설정에만 그린다
   const onboarding = !$("#onboardInst").hidden && $("#onboard").open;
   $("#instBox").innerHTML = onboarding ? "" : h;
@@ -4749,6 +4759,7 @@ async function instAction(a) {
         await enterOrg(org); toast("로그인하고 기관에 들어왔어요!"); return;
       } catch (e) { toast(e.message); }
     }
+    if (!i.org) { try { if (await autoEnterOrg()) return; } catch { /* 오프라인: 코드 화면으로 */ } }
     if (inst()) { paintInst(); toast("로그인했어요"); }
     return;
   }
@@ -4771,6 +4782,7 @@ async function instAction(a) {
     await enterOrg(org); return;
   }
   if (a === "admin") { openAdmin(); return; }
+  if (a === "adminMode") { if ($("#dlgSettings").open) $("#dlgSettings").close(); showOb("#onboardAdmin"); return; }
   if (a === "pcOn") {
     const code = pcNormCode($("#pcCode").value);
     if (code.length !== 12 || [...code].some((c) => !PC_ALPHABET.includes(c))) throw new Error("코드 12자를 확인해 주세요 (PC 화면에 보이는 그대로)");
@@ -5743,7 +5755,8 @@ function paintAdmin() {
     <button class="btn ghost block" data-adm="logout" style="height:36px;margin-top:8px;font-size:14px">로그아웃</button>`;
   else if (!isInstAdmin()) h = `${head("권한 없음", "off")}
     <p><b>${esc(o.name)}</b> · ${ROLE_KO[o.role] || ""} · ${esc(s.email)}</p>
-    <p class="hint">이 계정은 치료사예요. 관리자 기능은 대표 관리자가 <b>관리자용 초대 코드</b>로 권한을 줘야 쓸 수 있어요.</p>
+    <p class="hint">이 계정은 이 기관에서 치료사예요. 관리자 기능은 대표 관리자가 <b>관리자용 초대 코드</b>로 권한을 줘야 쓸 수 있어요.</p>
+    <div id="admOrgs"></div>
     <button class="btn ghost block" data-adm="logout" style="height:36px;margin-top:8px;font-size:14px">로그아웃</button>`;
   else h = `${head(ROLE_KO[o.role] || "관리자", "on")}
     <p><b>${esc(o.name)}</b><br><span class="hint">${esc(s.email)}</span></p>
@@ -5751,8 +5764,19 @@ function paintAdmin() {
     <button class="btn primary block" data-adm="open">기관 관리 열기 (초대 코드 · AI · 이름 표시 · 구성원)</button>
     <button class="btn ghost block" data-adm="logout" style="height:36px;margin-top:8px;font-size:14px">로그아웃</button>`;
   $("#adminBox").innerHTML = h;
+  if (s && o && !isInstAdmin()) fillAdminOrgs();
 }
-async function adminAction(a) {
+/** 지금 기관에선 치료사여도, 다른 기관의 관리자이면 그 기관으로 전환하는 버튼을 보여 준다 */
+async function fillAdminOrgs() {
+  try {
+    const ms = await sbUser(`/rest/v1/org_members?user_id=eq.${inst().session.uid}&active=is.true&role=in.(owner,admin)&select=org_id`);
+    const mine = ms.filter((m) => m.org_id !== instOrg()?.id);
+    if (!mine.length || !$("#admOrgs")) return;
+    const os = await sbUser(`/rest/v1/organizations?id=in.(${mine.map((m) => m.org_id).join(",")})&select=id,name`);
+    if ($("#admOrgs")) $("#admOrgs").innerHTML = os.map((x) => `<button class="btn primary block" data-adm="enter" data-org="${x.id}" style="margin:8px 0">🔑 ${esc(x.name)} 관리자로 전환</button>`).join("");
+  } catch { /* 오프라인이면 안내만 둔다 */ }
+}
+async function adminAction(a, btn) {
   const i = (db.settings.inst ||= {});
   if (a === "login" || a === "signup") {
     const email = $("#admEmail").value.trim(), pw = $("#admPw").value;
@@ -5768,8 +5792,10 @@ async function adminAction(a) {
     } else keepSession(await sbFetch("/auth/v1/token?grant_type=password", { method: "POST", body: { email, password: pw } }));
     delete i.pendingEmail;
     if (i.org) await instCheck(true);
+    if (!i.org) { try { await autoEnterOrg(); } catch { /* 오프라인: 기관 만들기 화면으로 */ } }
     save(); paintAdmin(); toast("로그인했어요"); return;
   }
+  if (a === "enter") { await enterOrg(btn.dataset.org); paintAdmin(); return; }
   if (a === "create") {
     const name = $("#admOrgName").value.trim(); if (!name) throw new Error("기관 이름을 넣어 주세요");
     const org = await rpc("create_organization", { p_name: name, p_kind: $("#admKind .on").dataset.kind });
@@ -5784,7 +5810,7 @@ $("#adminBox").addEventListener("click", async (e) => {
   if (b.dataset.kind) { $("#admKind").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); return; }
   const a = b.dataset.adm; if (!a) return;
   admBusy = true; b.disabled = true;
-  try { await adminAction(a); } catch (err) { toast(err.message); }
+  try { await adminAction(a, b); } catch (err) { toast(err.message); }
   admBusy = false; if (document.contains(b)) b.disabled = false;
 });
 
