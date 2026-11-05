@@ -2668,6 +2668,7 @@ function openSheet(id, tabName) {
   infoOpen = !s0?.label;
   sheetFor = id; sheetTab = tabName || "record"; jointPick = null; qOpen = null; pickFor = null; secOpen = {}; renderedAcc = {};
   renderSheet(); if (!$("#sheet").open) $("#sheet").showModal();
+  if (!s0?.label && !db.settings.infoTold) { db.settings.infoTold = 1; save(); toast(`먼저 ${who()} 정보(표시·진단명)를 입력하세요`); } // 최초 1회
   if (sheetTab === "record" && !s0?.finalized) tipShow("record");
 }
 function chipRow(list, key, on, label = (v) => v) {
@@ -4201,7 +4202,7 @@ function renderCard() {
         <p class="muted small" style="margin:8px 0 0">평가 점수를 입력한 날부터 셉니다. 시기가 되면 오늘 일정에 '재평가' 표시가 떠요.</p>
       </div>
 
-      ${isCenter() && aiOn() ? reportCard(p) : ""}
+      ${isCenter() ? (PERSONAL ? `<div class="card"><div class="row"><b>월간 경과 보고서</b><span class="spacer"></span><span class="muted small">보호자·센터 제출용</span></div>${aiLockBtn("월간 보고서 초안 만들기")}</div>` : aiOn() ? reportCard(p) : "") : ""}
       ${PERSONAL ? `<div class="card"><div class="row"><b>👨‍👩‍👧 보호자 안내문</b><span class="spacer"></span><span class="muted small">쉬운 말로 설명</span></div>${aiLockBtn("보호자 안내문 만들기")}</div>` : aiOn() ? handoutCard(p) : ""}
       ${pastCard(p)}
 
@@ -5819,7 +5820,7 @@ $("#splash").onclick = () => { if (db.settings.role) leaveSplash(); };
 let guideAt = 0;
 function guideSteps() {
   return [
-    { sel: "#slots", t: "오늘 일정", d: `${who()} 칸을 누르면 기록이 시작돼요. 수가·치료를 탭으로 고르면 글이 돼요.` },
+    { sel: "#slots", t: "오늘 일정", d: `${who()} 칸을 누르면 기록이 시작돼요. ${isCenter() ? "활동" : "수가와 치료"}를 탭으로 고르면 글이 돼요.` },
     PERSONAL ? null : { sel: "#fab", t: "말로 남기기", d: "치료가 끝난 뒤 혼자 정리하며 말하면 AI가 치료기록으로 만들어 줘요." },
     { sel: '.tab[data-tab="notes"]', t: "하루 마감", d: "퇴근 전 여기서 오늘 기록을 한 번에 확인하고 복사해요." },
   ].filter(Boolean);

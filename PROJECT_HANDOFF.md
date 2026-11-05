@@ -151,14 +151,13 @@ Cowork(Claude 웹) 세션에서 해 온 개발을 Claude Code에서 그대로 �
 
 ## 8. 진행 중 작업과 우선순위
 
-현재 상태(2026-11-04): 로컬 `main`이 `origin/main`보다 **1커밋 앞섬**(`9e62dc5`, 미푸시). 문법 검사·회귀 테스트(done/kid/pt/lock/adl/slpa/vault/pot) 통과. `versionCode 30 / 0.30` 그대로(0.31로 올리기 전).
+현재 상태(2026-11-04 밤): 원격 최신 릴리즈 **v0.36**(병원판+개인판 APK, 웹판 동일 커밋), 운영 서버 `ai` **v20**(smoke 200), `ai_tier`+papers 마이그레이션 적용됨. 로컬 `main`은 origin보다 **여러 커밋 앞섬(미푸시)** — 대개편 후반부(배경 틴트·워터마크·치료시간 자동·언어도구·영역 틀 보존·개인판 잠금 전면·방침 NOTICE v3·회귀 하네스 `scripts/`·문서 정합). 사용자가 **"올려"** 하면 0.37로 버전 올려 푸시+양쪽 APK 릴리즈(방침 v3가 같이 나감).
 
-우선순위(제안, 사용자 확인 필요)
-1. **사용자 승인 뒤 푸시** → 서버 shim을 `ai-next`에 배포 → `ai-smoke`(chart·record) → "배포 허용" 받고 `ai` 운영 배포(v21) + 마이그레이션 `20261030_org_ai_tier.sql`(ai_tier + papers kind) 적용 → README 표 갱신.
-2. 앱 UI: 환자 카드에 **AI 목표 제안**(ideas goals)과 **논문 찾기**(papers; 보내는 내용 최소화·결과에 URL 표시·"출처 확인" 문구) 추가 → 0.31 빌드(`release-apk` dispatch) → Artifacts로 테스터 전달.
-3. 개인판 방향 결정(AI 1일 1회 vs 원칙 유지). 결정 뒤 개인판 APK도 빌드(`inputs[personal]=true`)하고 방침 갱신.
-4. AWS Bedrock 키 들어오면 workflow 없이 한 번 직접 호출해 모델 ID·도구 호출 확인 → `AI_PROVIDER=bedrock`. STT 국내 전환 결정.
-5. 기관 종류×대상 분리, 기록 시간 집계, PC 받기함 QR, 3·4단계 기관 기능.
+우선순위(사용자 확인 필요)
+1. "올려" → 0.37 릴리즈 → 폰 실사용 테스트: AI 질문 말풍선·목표 제안·논문 찾기 응답 품질, 새 평가도구 단위(KOPLAC·DAS 등) 실물 대조, 배경 틴트·워터마크 체감.
+2. 플레이 스토어: 계정 유형 결정(개인=테스터 12명×14일 vs 사업자 — 교원창업은 유료 계약 2곳 생긴 뒤) + 방침 운영자 연락처 확정 → `store/PLAY_STORE.md` 체크리스트, AAB는 `play-aab` 워크플로.
+3. 테스터 피드백 루프. 보류분: 죽은 코드 청소(사용자 승인된 보류), 평가 영역 틀 편집 UI(오타 영구삭제용, 필요 시).
+4. Bedrock 키 오면 직접 호출 확인 → `AI_PROVIDER=bedrock`. STT 국내 전환 결정. 기관 종류×대상 분리, 기록 시간 집계, PC 받기함 QR, 3·4단계 기관 기능.
 
 ## 9. 저장소 구조·빌드·APK·배포
 
@@ -171,7 +170,9 @@ android/                Gradle 프로젝트. app/build.gradle.kts(flavor·webUi�
                         src/hospital(Ocr.kt ML Kit·FileProvider 매니페스트), src/personal(Ocr stub·권한 제거 매니페스트)
 server/functions/ai/index.ts   Supabase edge function
 server/migrations/      README.md(적용 목록) + 미적용 SQL 파일
-.github/workflows/      pages.yml(병원판 웹 배포) · release-apk.yml(서명 APK) · ai-smoke.yml(서버 점검)
+.github/workflows/      pages.yml(병원판 웹 배포) · release-apk.yml(서명 APK) · ai-smoke.yml(서버 점검) · play-aab.yml(Play용 AAB)
+scripts/                preview-harness.js — 브라우저 회귀 하네스 (CLAUDE.md 5절, 세션마다 새로 만들지 말 것)
+store/                  PLAY_STORE.md — 플레이 등록 문구·데이터 안전 양식·체크리스트
 serve.ps1               로컬 미리보기(8791)
 manual-screens/, report/   화면 캡처·기획 문서
 CLAUDE.md, PROJECT_HANDOFF.md
