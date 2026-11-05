@@ -45,6 +45,15 @@ Cowork(Claude 웹) 세션에서 해 온 개발을 Claude Code에서 그대로 �
 
 ### 3-1. 구현됨 [코드]
 
+**2026-11-04 대개편(0.32~0.36, 사용자 지시)** — 자세한 흐름은 4절:
+- 시트 4탭(평가·SOAP·치료기록·보고서)·환자 정보/보고서 분리, 환자 기본정보(진단·발병일 `onset`·주호소 `cc`·과거력 `pmh`) + 차트 사진 자동 입력, 보고서 자동에 머리정보·[경과 요약] 추가.
+- 기록 흐름: 수가 고르면 기준 시간(`FEES[].min`) 자동, 센터 첫 활동 50분 기본. '새로 한 치료' = 항목 누르면 한글 보조 수준 팝업 → 즉시 기록 고정(`log.done`). ADL/보조·반응/메모 카드 삭제 → '특이사항'. 보조 수준 한글 우선(`koA`).
+- 평가: 모든 도구 '영역별 점수'(치료사가 영역명 직접 입력, `settings.toolAreas` **더하기 전용** 틀로 자동 재생성). 센터(SI·PLAY·ART·COG)·언어 도구 확충(COMPS·KPRC·CAT·MIM·DAP·LMT·DAS·K-CTONI-2·스트룹·RCFT모사·STAND·SMST·KONA·KOPLAC).
+- SOAP·보고서 단어고르기 '내 문장' 추가/편집(`settings.myPhrases`). 하루 마감 탭(접힌 전체/환자별 복사). 어디서든 첫 복사 때 개인정보 주의 1회 안내(`copyTold`).
+- 디자인: 직무 9종 배경 틴트 전부 상이 + 오늘 화면 직무 워터마크(`ROLE_ART`, 인라인 SVG, 1/3 크기·우측 치우침), 파스텔 아바타, 섹션 색 타일, 최초 1회 가이드.
+- 개인판: AI '보이되 비활성'(`aiLockBtn`) 전면 적용(차트·AI정리·SOAP·코치·케이스상담·목표·논문·보호자안내·보고서 받아쓰기/초안·마이크 FAB).
+- AI UI: 환자 정보에 목표 제안·논문 찾기(서버 v20), 논문 링크는 `OTNative.openUrl`(0.35+)/링크 복사 폴백.
+
 공통(두 판)
 - 직무: OT·PT·POT(소아작업치료 병원)·SLPA(언어치료 병원·성인)·센터 직무 `CENTER_ROLES = ["SI","SLP","PLAY","ART","COG"]`. `ROLE_ORDER`, 온보딩 직무 카드, 설정에서 직무 전환(`#roleChip`→`#dlgRole`, 회기에 `s.role` 저장).
 - 환자: 라벨만(이름·등록번호 받지 않음), 진단 `dx`, 주의사항 `precaution`, 고정 일정(`syncFixed`), 보강 회기(`kind:"보강"`), **오늘만 빼기**(`dropToday`, `s.dropped=pid`, 0.31 작업분).
@@ -84,7 +93,7 @@ Cowork(Claude 웹) 세션에서 해 온 개발을 Claude Code에서 그대로 �
 ## 4. UI·디자인·메뉴·색
 
 - [코드] 하나의 `ot-note.html`: `<style>`(1~688행 부근) + HTML(`#view-*` 섹션, `#sheet` 회기 시트, `dialog`들) + `<script type="module">`(689행~). 모바일 세로(412px 기준으로 테스트).
-- 화면 흐름: 스플래시(`#splashStart`) → 온보딩(직무 선택, 🔑 관리자) → 병원판은 기관 연결(`#onboardInst`) → 홈(오늘 슬롯 카드) → 슬롯 누르면 `#sheet`(탭: 기록·평가·SOAP·보고서·코치/확인). 아래 탭바: 홈·환자·보고서·받기함·정리·설정.
+- 화면 흐름(0.32~): 스플래시(`#splashStart`) → 온보딩(병원판은 기관 연결 — 초대 코드를 먼저 적으면 로그인 직후 자동 합류) → 최초 1회 가이드(`guideSeen`) → 홈(오늘). 슬롯 누르면 `#sheet` 탭 4개 **평가·SOAP·치료기록·보고서**(기본=치료기록, 보고서 탭은 `openCard(pid, chart, "report")` 전용 화면 — 환자 정보와 분리). 아래 탭: **오늘·보고서·마감** + 우하단 마이크 FAB(개인판은 보이되 비활성). 기록 완료 → 그 환자의 '환자 정보'로 이동.
 - 색 토큰(`:root`): 기본 `--primary` 청록. 영역: 기록 `--rec-area` 청록 · 평가 `--eval` 남색 · SOAP `--soap` 바다색 · 보고서 `--report` 보라 · 코치/확인 `--coach` 호박색 · 완료 초록. 코치 카드 호박 그라데이션, 완성 카드 초록, 보고서 카드 보라 그라데이션(`.report-card`, 단계 `.step`).
 - 규칙: 환자 정보 카드·기록 완료 버튼은 영역과 무관하게 청록. 설정의 기관판·PC 받기함 카드(`.inst-card`)는 **맨 위**. 실습생 모드·백업 메뉴·큰 진행률 카드는 뺐고 다시 넣지 않는다. AI 버튼은 최소(기록 완료 한 번·보고서 초안·코치 노트·케이스 상담·차트 사진·SOAP 탭 보조 하나).
 - 문구: 복사 알림은 "복사했어요". "EMR에 붙여 넣으세요" 류 금지. 말로 남기기 안내 "천천히, 또박또박".
@@ -94,7 +103,7 @@ Cowork(Claude 웹) 세션에서 해 온 개발을 Claude Code에서 그대로 �
 ## 5. 환자·평가·일지·SOAP·보고서·AI 코치 설계
 
 - 환자 `db.patients[]`: `{id, label, name?(namesOn일 때만), dx, precaution, fixed(요일·시간), role?, notes, evals, rp(보고서 칸), consent…}`. 이름은 폰 안 표시 전용.
-- 회기 `db.days[YYYY-MM-DD].sessions[]`: `{id, pid, time, kind('보강'?), status(empty/…/absent), role, log{fees, feeMin, minutes, items, assist, memo, adl, pt(PTD), swal, acts[]…}, soap{S,O,A,P}, transcript, record(정리된 글), finalized, aiFailed, dropped}`.
+- 회기 `db.days[YYYY-MM-DD].sessions[]`: `{id, pid, time, kind('보강'?), status(empty/…/absent), role, log{fees, feeMin, minutes, items, done{항목:보조}, assist(레거시), memo, adl(레거시), pt(PTD), swal, acts[]…}, tools[].areas[{n,v}], soap{S,O,A,P}, transcript, record(정리된 글), finalized, aiFailed, dropped}`.
 - 평가 `p.evals[]`: `{date, tool, score, note(치료사 해석), rows(MMT/ROM 표)}`; `interpret()`가 `calc` 한 줄. 출처는 문구에 둔 것만, 불확실한 MCID 넣지 않음.
 - 기록 글 생성: `sessionText(s)` → 직무별 줄(`actLine`, `adlLine`, `swalLines`, PT 상세, ⚠vitalFlags). 라벨만, 이름 없음.
 - SOAP: 병원판은 완료 때 자동(평가 있는 날), 수동 "지금 SOAP 만들기". S는 주치의·보호자 말 우선(소아 OT 피드백 반영 문구).

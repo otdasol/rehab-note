@@ -29,12 +29,13 @@
 - "개인판에서는 개인정보보호위반이나 동의없이는 법에 위반될만한 사항이 절대 있어서는 안돼." 개인판에 네트워크·AI·마이크를 넣지 않는다. 새 AI 기능은 병원판에만. (개인판 '하루 1회 AI' 안은 검토 중 — 사용자가 결정하기 전에는 구현하지 않는다. `PROJECT_HANDOFF.md` 2절.)
 - 판 구분은 `ot-note.html`의 `const EDITION` 한 줄. 빌드(`android/app/build.gradle.kts`의 `webUi`)가 이 줄을 바꾸고, 개인판은 `RELAY_URL`·`RELAY_KEY`·`SB_URL`을 비우고 `cdn.jsdelivr.net` 줄을 지운다. JS에서 `PERSONAL`이면 `inst()`·`instOrg()`는 null, `aiOn()`은 false. **새 외부 자원(CDN·서버)을 쓰면 이 필터를 같이 손본다.**
 - `android/app/src/personal/AndroidManifest.xml`이 INTERNET·RECORD_AUDIO·알림·녹음 서비스 권한을 제거한다(남는 건 생체인증). 개인판 `Ocr.kt`는 stub.
+- **개인판에서 AI 기능은 숨기지 않고 '보이되 비활성'으로 표시한다**(2026-11-04 사용자 지시): `aiLockBtn()`/`data-ailock` — 누르면 "AI Rehab노트(기관판)에서 쓸 수 있어요" 토스트만, 호출·네트워크는 전혀 없음. 마이크 FAB도 보이되 같은 안내(CSS 숨김은 recbar·mic-only만). 새 AI 버튼을 만들면 개인판 분기도 이 패턴으로.
 - 개인정보처리방침: 병원판 `privacy.html`, 개인판 `privacy-personal.html`. 데이터 흐름이 바뀌면 방침도 같은 커밋에서 고친다.
 
 ## 3. 기술 구조
 
 - `ot-note.html` 한 파일: `<style>` → HTML(`#view-*`, 회기 시트 `#sheet`, `dialog`들) → `<script type="module">`. 안드로이드 WebView에 넣고 Kotlin 브리지 `OTNative`(음성·녹음·생체·OCR·Vault `seal/open`·파일 선택)로 연결. 웹판은 같은 파일 그대로(`?edition=hospital`).
-- 데이터: 기기 IndexedDB `rehabnote` / 스토어 `kv` / 키 `otnote.v1`(실패 시 localStorage). 안드로이드는 저장 글 전체를 Vault(키스토어 AES-GCM, `enc1:`)로 감싼다. 사진은 `photo:<id>` 키.
+- 데이터: 기기 IndexedDB `rehabnote` / 스토어 `kv` / 키 `otnote.v1`(실패 시 localStorage). 안드로이드는 저장 글 전체를 Vault(키스토어 AES-GCM, `enc1:`)로 감싼다. 사진은 `photo:<id>` 키. 주요 저장 필드(0.32~): `settings.toolAreas`(평가 영역 틀, **더하기 전용 — 지우지 않는다**)·`myPhrases`(내 문장)·`guideSeen`·`copyTold`, 회기 `log.done`(치료 항목→보조 수준), `tools[].areas[{n,v}]`(영역별 점수), 환자 `cc`(주호소)·`onset`(발병일)·`pmh`(과거력).
 - 주요 표(상수): 직무 `ROLE`·`ROLE_ORDER`·`CENTER_ROLES`, 수가 `FEES`, 치료 항목 `LOG_ITEMS`, 평가 `CATALOGS`, 관절 `JOINTS`·`JOINT_SETS`, PT 상세 `PTD`, 문장 `PHRASES`, 보고서 단어 `PB_DOMAINS`·`FOCUS`, 아동 꼬리표 `ACT_TAGS`, ADL `ADL_LEVELS_ITEMS`, 말풍선 `TIPS`. 직무를 추가하면 이 표 전부 + 온보딩 카드 + 설정 `data-r` + 서버 `ROLE_RULES/ROLE_NAME/MENTOR/OBS`에 같이 넣는다.
 - 주요 함수: 회기 글 `sessionText`, 완료 `finishWithAi`→`finishExtras`→`doneCard`, 서버 호출 `relay(path, body)`, 평가 해석 `interpret`, PT `vitalFlags`·`ptChange`, 보고서 `renderReports`→`docCard`·`reportAuto`·`draftReport`·`sortReport`·`courseDigest`·`recordDigest`, 차트 사진 `pickChartPhoto`→`maskChart`→`chartApply`, 기관 `paintInst`·`instGate`(서버), 잠금 `lockOn`, 이름 `namesOn`·`pname`.
 - 영역 디자인: `data-area="record|eval|soap|report|coach"`가 `--accent`를 바꾼다. 새 화면은 알맞은 영역에 두고 `.area-head`(아이콘·eyebrow·제목·한 줄 설명)를 붙인다. 환자 정보 카드·기록 완료 버튼은 늘 청록.
@@ -75,7 +76,7 @@
    awk '/<script type="module">/{f=1;next} /^<\/script>/{f=0} f' ot-note.html > /tmp/app.mjs && node --check /tmp/app.mjs
    ```
 2. 서버: `deno check server/functions/ai/index.ts`(deno가 있으면). 새 kind를 추가하면 `ai_usage.kind` CHECK 마이그레이션도.
-3. 브라우저 회귀(Playwright, Chromium): `python3 -m http.server 8791` 띄우고 `http://127.0.0.1:8791/ot-note.html?edition=hospital`. 시드는 `addInitScript`로 `localStorage.setItem('otnote.v1', JSON.stringify(seed))`(settings.role·joinedAt·instSkipDay·aiConsent·inst.org·inst.session, days:{}, patients:[]). 서버는 `page.route('**supabase.co/**', …)`로 가로채고 `org_members`는 `[{role:'member',active:true}]`, `/functions/v1/ai/<kind>`는 가짜 JSON. `pageerror`·console error가 0이어야 한다. 흐름: 스플래시→온보딩→슬롯 추가→수가·시간·항목·보조→기록 완료→완성 카드→코치 노트→SOAP·평가·보고서 탭. 직무별(OT/PT/POT/SLPA/센터)로 한 번씩.
+3. 브라우저 회귀: **저장된 하네스 `scripts/preview-harness.js`를 먼저 쓴다**(IndexedDB `kv`에 시드 직접 쓰기 + 숨은 iframe 부팅 + probe). 기관 세션 시드는 `{access, refresh, exp(ms), uid, email}` 모양이어야 하고(아니면 부팅 때 지워져 `aiOn()`이 꺼진다), `deleteDatabase`는 다른 탭이 잡고 있으면 교착하니 쓰지 않는다. Playwright가 필요하면: `python3 -m http.server 8791` 띄우고 `http://127.0.0.1:8791/ot-note.html?edition=hospital`. 시드는 `addInitScript`로 `localStorage.setItem('otnote.v1', JSON.stringify(seed))`(settings.role·joinedAt·instSkipDay·aiConsent·inst.org·inst.session, days:{}, patients:[]). 서버는 `page.route('**supabase.co/**', …)`로 가로채고 `org_members`는 `[{role:'member',active:true}]`, `/functions/v1/ai/<kind>`는 가짜 JSON. `pageerror`·console error가 0이어야 한다. 흐름: 스플래시→온보딩→슬롯 추가→수가·시간·항목·보조→기록 완료→완성 카드→코치 노트→SOAP·평가·보고서 탭. 직무별(OT/PT/POT/SLPA/센터)로 한 번씩.
 4. 화면 캡처(412×915, `deviceScaleFactor: 2`)를 보고 영역 색·겹침·빈 상자를 눈으로 확인.
 5. 바꾼 뒤 `git diff --stat`으로 의도한 파일만 바뀌었는지 확인.
 
