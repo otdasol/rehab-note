@@ -3659,7 +3659,7 @@ function papersCard(p) {
     ${items.map((x, i) => `<div class="sv-item" style="margin-top:10px"><b>${esc(x.technique || x.title)}</b> <span class="muted small">${esc([x.year, x.journal].filter(Boolean).join(" · "))}</span><br>
       <span class="muted small">${esc([x.title, x.authors].filter(Boolean).join(" — "))}</span><br>
       ${(x.three || []).map((t) => `${esc(t)}<br>`).join("")}
-      <a href="${esc(x.url)}" target="_blank" rel="noopener" data-ext style="font-size:13px">원문 보기 ↗</a></div>`).join("")}
+      <a href="${esc(x.url)}" target="_blank" rel="noopener" data-ext style="font-size:13px">초록 보기 ↗</a></div>`).join("")}
     ${items.length ? `<p class="muted small" style="margin:8px 0 0">AI가 웹 검색으로 찾은 결과예요. <b>원문·출처를 꼭 확인</b>하고, 적용은 치료사가 판단하세요.</p>`
       : p.papers?.day ? `<p class="muted small" style="margin:10px 0 0">맞는 논문을 찾지 못했어요. 진단명·목표를 더 채우면 잘 찾아요.</p>` : ""}
   </details>`;
