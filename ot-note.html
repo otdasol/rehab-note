@@ -304,7 +304,9 @@
   body[data-role="POT"] { --bg: #F5F8F8; --surface-2: #EDF2F2; --line: #DFE8E8; }     /* 소아OT · 연한 아쿠아 */
   /* 직무 아이콘 워터마크: 오늘 화면 시간표 글 뒤, 화면의 1/3 크기, 중앙에서 우측 치우침 */
   #view-today { position: relative; }
-  #roleArt { position: absolute; top: 46%; left: 50%; width: 34vw; height: 34vw; max-width: 180px; max-height: 180px; transform: translate(10%, -30%); z-index: 0; opacity: .32; pointer-events: none; }
+  #roleArt { position: absolute; top: 44%; left: 50%; width: 62vw; height: 62vw; max-width: 340px; max-height: 340px; transform: translate(4%, -30%); z-index: 0; opacity: .3; pointer-events: none; }
+  .slot-ico { width: 32px; height: 32px; flex: none; } .slot-ico svg { width: 100%; height: 100%; }
+  .ai-ico { vertical-align: -5px; margin-right: 6px; }
   #roleArt svg { width: 100%; height: 100%; }
   #view-today .hero, #view-today .pay-line, #view-today .section-title, #slots { position: relative; z-index: 1; }
   .empty-state { text-align: center; padding: 36px 16px 48px; color: var(--muted); }
@@ -1162,7 +1164,7 @@ const WD = ["일", "월", "화", "수", "목", "금", "토"];
 const WEEK = [1, 2, 3, 4, 5, 6, 0]; // 월요일부터
 const weekday = (d) => new Date(d + "T00:00").getDay();
 db.patients = db.patients || [];
-const activePatients = () => db.patients.filter((p) => p.active);
+const activePatients = () => db.patients.filter((p) => p.active && (!p.role || p.role === role())); // 직무를 바꾸면 그 직무의 환자만 (role 없는 옛 환자는 모두에게 보임)
 // 환자 표시 순서: A~Z, 그다음 AA~AZ, BA~BZ … (하루 16명 이상 보는 경우도 넉넉하게)
 const ABC = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 const LABEL_SEQ = [...ABC, ...ABC.flatMap((a) => ABC.map((b) => a + b))];
@@ -1240,7 +1242,7 @@ function linkPatient(s) {
   if (same) { for (const k of ["dx", "alias", "precaution"]) same[k] = same[k] || s[k]; fillFrom(s, same); return; }
   if (cur && !hasHistory(cur)) { cur.label = label; propagate(cur); return; } // 기록이 아직 없으면 표시만 고친 것으로 본다
   const wd = weekday(currentDay);
-  const p = { id: uid(), label, dx: s.dx, alias: s.alias, precaution: s.precaution, active: true, since: today(),
+  const p = { id: uid(), label, role: role(), dx: s.dx, alias: s.alias, precaution: s.precaution, active: true, since: today(),
     // 센터 아동은 월수금·화목처럼 요일이 제각각이라 오늘 요일만 고정하고, 결제 유형은 발달재활 바우처로 시작한다
     slots: sortWd(isCenter() ? [wd] : [1, 2, 3, 4, 5, wd].filter((x, i, a) => a.indexOf(x) === i)).map((w) => ({ wd: w, time: s.time })),
     ...(isCenter() ? { pay: PAY_TYPES[0] } : {}), ...instTag() };
@@ -1309,8 +1311,8 @@ const slotName = (s) => `${s.time} ${s.label ? `${s.label}${who()}` : who()}`;
 const avClass = (label) => (label ? `av${([...label].reduce((a, c) => a + c.charCodeAt(0), 0) % 6) + 1}` : "");
 // 직무별 워터마크 아이콘 (오늘 화면 시간표 뒤). 외부 이미지 없이 인라인 SVG — 개인판에도 그대로 쓴다.
 const ROLE_ART = {
-  OT: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="14" y="30" width="38" height="38" rx="9" fill="#5BC8BE"/><circle cx="52" cy="49" r="9" fill="#5BC8BE"/><rect x="48" y="30" width="38" height="38" rx="9" fill="#F6C453"/><circle cx="67" cy="30" r="9" fill="#F6C453"/></svg>`,
-  PT: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="38" width="14" height="24" rx="5" fill="#5C9DD8"/><rect x="76" y="38" width="14" height="24" rx="5" fill="#5C9DD8"/><rect x="22" y="45" width="56" height="10" rx="5" fill="#9CC4E8"/><circle cx="50" cy="24" r="8" fill="#F08A8A"/></svg>`,
+  OT: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><g fill="#5BC8BE"><rect x="31" y="36" width="40" height="44" rx="15"/><rect x="31" y="14" width="9.5" height="30" rx="4.7"/><rect x="42" y="9" width="9.5" height="34" rx="4.7"/><rect x="53" y="11" width="9.5" height="32" rx="4.7"/><rect x="64" y="17" width="9.5" height="26" rx="4.7"/><rect x="12" y="44" width="26" height="10" rx="5" transform="rotate(28 12 44)"/></g><path d="M44 60 q7 7 14 0" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
+  PT: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="55" cy="15" r="9.5" fill="#5C9DD8"/><g stroke="#5C9DD8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M54 27 L49 52"/><path d="M49 52 L31 80"/><path d="M49 52 L66 70 L64 90"/><path d="M53 33 L72 44"/><path d="M53 35 L35 42"/></g></svg>`,
   POT: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="42" cy="46" r="24" fill="#7FCCC6"/><circle cx="34" cy="42" r="3.5" fill="#fff"/><circle cx="50" cy="42" r="3.5" fill="#fff"/><path d="M34 52 q8 7 16 0" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M74 24 l3.5 7.5 8 1-6 5.7 1.6 8-7.1-4.2-7.1 4.2 1.6-8-6-5.7 8-1z" fill="#F6C453"/></svg>`,
   SLPA: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M16 26 h52 a10 10 0 0 1 10 10 v16 a10 10 0 0 1-10 10 h-30 l-12 11 v-11 h-10 a10 10 0 0 1-10-10 v-16 a10 10 0 0 1 10-10z" fill="#A08CD8"/><circle cx="34" cy="44" r="4" fill="#fff"/><circle cx="48" cy="44" r="4" fill="#fff"/><circle cx="62" cy="44" r="4" fill="#fff"/><circle cx="78" cy="74" r="10" fill="#D7B9E8"/></svg>`,
   SLP: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M22 22 h44 a9 9 0 0 1 9 9 v13 a9 9 0 0 1-9 9 h-24 l-11 10 v-10 h-9 a9 9 0 0 1-9-9 v-13 a9 9 0 0 1 9-9z" fill="#C78FD2"/><path d="M38 38 q6 5 12 0" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/><rect x="52" y="62" width="24" height="24" rx="6" fill="#F6C453"/><circle cx="30" cy="74" r="9" fill="#8FD2B4"/></svg>`,
@@ -2050,6 +2052,9 @@ function renderToday() {
   let html = !db.patients.length && isToday ? `<div class="card row" style="gap:10px;margin-bottom:12px;background:var(--primary-soft);box-shadow:none;border-color:transparent">
     <img class="tip-face" src="./design/mascot.webp" alt=""><span class="spacer small"><b>처음이세요?</b><br>${whoObj()} 요일·시간별로 한 번 등록해 두면 매일 일정에 저절로 들어가요. 빈 칸을 눌러 ${who()} 표시를 넣어도 돼요.</span>
     <button class="btn" data-weekhint style="height:36px;padding:0 12px;font-size:13px;flex:none">주간 일정</button></div>` : "";
+  if (!PERSONAL && !inst()?.session && isToday) html += `<div class="card row" style="gap:10px;margin-bottom:12px;border-left:4px solid var(--coach)">
+    <span class="spacer small"><b>기관 로그인 전</b> — AI 기능이 잠겨 있어요.</span>
+    <button class="btn" data-instlogin style="height:34px;padding:0 12px;font-size:13px;flex:none">로그인</button></div>`;
   if (isCenter() && isToday) html += oweCard(); // 보강이 남은 아동
   if (isToday) html += pendingCard(); // 어제까지 완료하지 못한 기록
   if (isToday) html += chartTodoCard(); // 재평가 시기, 아직 안 쓴 초기·종결 차트
@@ -2065,6 +2070,7 @@ function renderToday() {
       <div class="slot-card st-${s.status} ${s.status === "empty" && !s.label ? "empty" : ""} ${s.status === "absent" ? "absent" : ""} ${isNow ? "now" : ""}" data-open="${s.id}">
         <div class="avatar ${avClass(s.label)}">${esc(s.label?.slice(0, 2) || "+")}</div>
         <div class="slot-main"><div class="slot-name">${esc(slotName(s))}${pname(s)}${s.alias ? ` <span class="alias">${esc(s.alias)}</span>` : ""}${s.kind && s.kind !== "정규" ? ` <span class="pill teal" style="padding:2px 7px">${s.kind}</span>` : ""}${s.role && s.role !== role() && ROLE[s.role] ? ` <span class="pill" style="padding:2px 7px">${esc(ROLE[s.role].short)}</span>` : ""}${s.status !== "absent" && sameTime(s) > 1 ? ` <span class="pill info" style="padding:2px 7px">같은 시간 ${sameTime(s)}명</span>` : ""}${!s.finalized && isDue(patientOf(s)) ? ' <span class="pill warn" style="padding:2px 7px">재평가</span>' : ""}${studentOn() && s.review ? ` <span class="pill ${REVIEW[s.review.status][1]}" style="padding:2px 7px">${REVIEW[s.review.status][0]}</span>` : ""}</div><div class="slot-sub">${esc(slotSub(s))}</div></div>
+        ${s.label && s.status !== "absent" ? `<span class="slot-ico" aria-hidden="true">${ROLE_ART[s.role || role()] || ""}</span>` : ""}
         ${label && !["empty", "final"].includes(s.status) ? `<span class="pill ${cls}">${s.status === "recording" ? '<span class="dot"></span>' : s.status === "busy" ? '<span class="spin" style="width:12px;height:12px;border-width:2px"></span>' : ""}${label}${q ? ` ${q}` : ""}</span>` : ""}
         ${s.status === "final" ? `<button class="start-btn" style="background:var(--primary);color:#fff" data-copyone="${s.id}" aria-label="기록 완료 · 복사">✓ 복사</button>` : ""}
         ${s.status === "empty" && s.label && currentDay >= today() ? `<button class="x-btn absent-btn" data-absent="${s.id}">결석</button>` : ""}
@@ -2581,8 +2587,7 @@ function ideaHtml(s, it, i) {
 }
 /** 코치 노트: 예전의 "치료 아이디어"와 "슈퍼비전"을 하나로. 다음 회기를 위한 이론 한 줄 + 아이디어. 정체 신호가 있으면 케이스 상담으로 이어 준다. */
 function ideasCard(s, isBusy, prev) {
-  if (PERSONAL) return `<div class="card coach-card"><div class="row"><b>🎓 코치 노트</b><span class="spacer"></span><span class="muted small">다음 회기 준비</span></div>${aiLockBtn("코치 노트 받기")}</div>`;
-  if (!aiOn()) return "";
+  if (!aiOn()) return `<div class="card coach-card"><div class="row"><b>🎓 코치 노트</b><span class="spacer"></span><span class="muted small">다음 회기 준비</span></div>${aiLockBtn("코치 노트 받기")}</div>`;
   const ready = !!(s.dx || hasLog(s) || s.transcript.trim() || prev || patientOf(s)?.goals?.length);
   const p = patientOf(s); const pl = p ? plateauOf(p) : null;
   const focus = s.ideasFocus || "자동";
@@ -2595,7 +2600,7 @@ function ideasCard(s, isBusy, prev) {
       ${s.ideas.caution ? `<p class="small" style="margin:10px 0 0;color:var(--warn)">⚠ ${esc(s.ideas.caution)}</p>` : ""}
       <p class="muted small" style="margin:10px 0 0">AI 코치의 일반적인 제안이에요. 대상자에게 맞는지는 치료사가 판단해 주세요.</p>` : ""}
     <div class="row" style="gap:8px;margin-top:10px">
-      <button class="btn ${s.ideas ? "" : "primary"}" style="flex:1" data-x="aiIdeas" ${isBusy || !ready ? "disabled" : ""}>${icon("spark", 16)}${s.ideas ? "코치 노트 새로 받기" : "코치 노트 받기"}</button>
+      <button class="btn ${s.ideas ? "" : "primary"}" style="flex:1" data-x="aiIdeas" ${isBusy || !ready ? "disabled" : ""}>${aiIco(16)}${s.ideas ? "코치 노트 새로 받기" : "코치 노트 받기"}</button>
       ${s.ideas ? `<button class="btn" style="flex:1" data-x="moreIdeas" ${isBusy ? "disabled" : ""}>다른 아이디어 더</button>` : ""}
     </div>
     ${ready ? "" : `<p class="muted small" style="margin:6px 0 0">진단명이나 오늘 한 치료를 넣으면 받을 수 있어요.</p>`}
@@ -2634,7 +2639,7 @@ function reviewCard(s, isBusy) {
       ${list("잘한 점", "var(--ok)", ai.good)}${list("고칠 점", "var(--warn)", ai.fix)}${list("생각해 볼 질문", "var(--primary)", ai.questions, "Q. ")}
       ${ai.improved ? `<p class="small" style="margin:0;padding:10px;border-radius:10px;background:var(--surface-2);white-space:pre-wrap"><b>고쳐 쓴 예시</b> <span class="muted">[ ]는 직접 채우기</span>\n${esc(ai.improved)}</p>
         <button class="btn" data-x="useImproved" style="height:32px;padding:0 12px;font-size:13px;margin-top:8px">예시로 바꿔서 고치기</button>` : ""}</div>` : ""}
-    ${aiOn() ? `<button class="btn block" data-x="aiReview" style="margin-top:10px" ${isBusy || !recordText(s).trim() ? "disabled" : ""}>${icon("spark", 16)}${ai ? "AI 점검 다시 받기" : "AI로 기록 점검받기"}</button>` : ""}
+    ${aiOn() ? `<button class="btn block" data-x="aiReview" style="margin-top:10px" ${isBusy || !recordText(s).trim() ? "disabled" : ""}>${aiIco(16)}${ai ? "AI 점검 다시 받기" : "AI로 기록 점검받기"}</button>` : ""}
     ${s.finalized ? `<textarea data-supfb rows="2" style="margin-top:12px" placeholder="지도 치료사 피드백 (수정 요청할 때는 꼭)">${esc(s.supDraft || "")}</textarea>
       <div class="row" style="gap:8px;margin-top:8px"><button class="btn" style="flex:1" data-x="supRevise">수정 요청</button><button class="btn primary" style="flex:1" data-x="supOk">확인 완료</button></div>
       <p class="muted small" style="margin:6px 0 0">지도 치료사가 PIN을 넣어야 처리돼요.</p>` : ""}
@@ -2730,11 +2735,11 @@ function renderSheetInner() {
           <button class="sec-copy" data-x="copyRecord" aria-label="치료기록 복사">${icon("copy", 16)}</button></div>
         ${s.status === "questions" ? qChipsHtml(s) : ""}
         <textarea data-rec="1" rows="6" style="margin-top:10px" placeholder="위에서 고르면 여기에 자동으로 채워져요">${esc(recordText(s))}</textarea>
-        ${PERSONAL && !s.finalized ? aiLockBtn("AI로 정리") : aiOn() && !s.finalized ? `<button class="btn block" data-x="aiRecord" style="margin-top:8px" ${isBusy || !(hasLog(s) || s.transcript.trim()) ? "disabled" : ""}>${icon("spark", 16)}AI로 정리 <span class="small" style="font-weight:600;opacity:.75">· 복사해서 바로 붙여 넣는 문장으로</span></button>` : ""}
+        ${!s.finalized ? (aiOn() ? `<button class="btn block" data-x="aiRecord" style="margin-top:8px" ${isBusy || !(hasLog(s) || s.transcript.trim()) ? "disabled" : ""}>${aiIco(16)}AI로 정리 <span class="small" style="font-weight:600;opacity:.75">· 복사해서 바로 붙여 넣는 문장으로</span></button>` : aiLockBtn("AI로 정리 · EMR용 문장으로")) : ""}
         ${cloudVoice(s) && !s.finalized ? `<p class="muted small" style="margin:8px 0 0">아래 <b>기록 완료</b>를 누르면 AI가 문장을 다듬고${needSoap(s) ? " SOAP까지 만든 뒤" : ""} 완성해요.</p>` : ""}
         ${s.rec ? `<div class="row" style="margin-top:8px;gap:8px"><button class="btn" style="flex:1" data-x="resetRecord">${icon("retry", 16)}고른 내용으로 다시</button></div>` : ""}
       </div>
-      ${s.status === "questions" ? `<button class="btn primary block" data-x="answerOne" style="margin-bottom:10px">${icon("spark", 18)}답 반영해서 기록 완료</button>` : ""}
+      ${s.status === "questions" ? `<button class="btn primary block" data-x="answerOne" style="margin-bottom:10px">${aiIco(18)}답 반영해서 기록 완료</button>` : ""}
       ${reviewCard(s, isBusy)}
       ${ideasCard(s, isBusy, prev)}`;
   } else if (sheetTab === "eval") {
@@ -2758,7 +2763,8 @@ function renderSheetInner() {
       }).join("")}
       ${s.tools.some(isMeasure) ? `<p class="muted small" style="margin:8px 0 0">정상 기준값은 병원에서 쓰는 기준표(나이·성별) 값을 넣어 주세요. 같은 ${who()}는 다음 평가 때 자동으로 채워져요. 초 단위는 지연배수(측정값÷기준값), 나머지는 정상 대비 %로 계산해요.</p>` : ""}
       ${s.tools.some((t) => t.calc) ? `<p class="muted small" style="margin:8px 0 0">해석 한 줄은 널리 쓰이는 <b>일반 참고 기준</b>이에요. 공식 판정이 아니고 기관 지침을 우선해요.</p>` : ""}
-      <div class="cat-tabs" style="margin-top:14px">${cat.map((g) => `<button class="chip ${g.group === group.group ? "on" : ""}" data-cat="${esc(g.group)}">${esc(g.group)}</button>`).join("")}</div>
+      <div class="cat-tabs" style="margin-top:14px">${cat.map((g, gi) => { const c = ["#5BC8BE", "#5C9DD8", "#C78FD2", "#E8A45C", "#8FD2B4", "#F08A8A", "#8FB0CC", "#C9A86B"][gi % 8]; const on = g.group === group.group;
+        return `<button class="chip ${on ? "on" : ""}" data-cat="${esc(g.group)}" style="border-color:${c};${on ? `background:${c};color:#fff` : `color:${c}`}">${esc(g.group)}</button>`; }).join("")}</div>
       <div class="chips">${group.items.map((it) => {
         if (it.table) return `<button class="chip ${jointPick?.tool === it.name ? "on" : ""}" data-table="${esc(it.name)}">+ ${esc(it.name)}${it.name === "ROM" ? " (AROM·PROM)" : ""} 부위·세트</button>`;
         const inCart = s.tools.some((t) => t.name === it.name || t.name.startsWith(`${it.name} `));
@@ -2774,7 +2780,7 @@ function renderSheetInner() {
     const ph = PHRASES[role()];
     body = `
       <p class="muted small" style="margin:0 0 10px">SOAP는 평가한 날이나 <b>케이스 스터디·발표 준비</b>처럼 필요할 때만 써요. 매 회기는 치료기록이면 충분해요.${aiOn() ? " 평가 점수가 있는 날은 <b>기록 완료</b> 때 저절로 만들어져요." : " 아래 자주 쓰는 문구를 눌러 채울 수 있어요."}</p>
-      ${PERSONAL ? aiLockBtn("지금 SOAP 만들기") : aiOn() && !(s.draft && Object.values(s.draft.soap).some((v) => v.trim())) ? `<button class="btn block" data-x="aiSoap" style="margin-bottom:10px" ${isBusy ? "disabled" : ""}>${icon("spark", 18)}지금 SOAP 만들기</button>` : ""}
+      ${!aiOn() ? aiLockBtn("지금 SOAP 만들기") : !(s.draft && Object.values(s.draft.soap).some((v) => v.trim())) ? `<button class="btn block" data-x="aiSoap" style="margin-bottom:10px" ${isBusy ? "disabled" : ""}>${aiIco(18)}지금 SOAP 만들기</button>` : ""}
       ${aiOn() && s.draft && Object.values(s.draft.soap).some((v) => v.trim()) ? `<button class="btn ghost block" data-x="aiSoap" style="margin-bottom:10px;height:36px;font-size:14px" ${isBusy ? "disabled" : ""}>${icon("retry", 15)}다시 만들기</button>` : ""}
       ${isBusy ? `<div class="note-tip info" style="margin:0 0 10px"><span class="spin"></span><span class="spacer">${esc(s.busyText)}</span><b id="busyEl"></b></div>` : ""}
       ${s.lastError ? `<div class="note-tip err" style="margin:0 0 10px"><span class="spacer">⚠ ${esc(s.lastError)}</span></div>` : ""}
@@ -2815,8 +2821,8 @@ function renderSheetInner() {
         <input data-f="label" value="${esc(s.label)}" placeholder="${who()} 표시 입력" style="margin-top:12px;font-weight:800">
         <div class="chips" style="margin-top:10px">${labels.map((x) => `<button class="chip ${s.label === x ? "on" : ""}" data-label="${x}">${x}</button>`).join("")}</div>
         <div class="row" style="margin-top:12px"><input data-f="time" value="${esc(s.time)}" type="time" style="width:140px;flex:none"><input data-f="dx" value="${esc(s.dx)}" placeholder="진단명 (선택)"></div>
-        ${PERSONAL ? aiLockBtn("📷 차트 사진으로 진단명·주호소 채우기") : aiOn() ? `<button class="btn block" data-x="chartPhoto" style="margin-top:8px" ${isBusy ? "disabled" : ""}>📷 차트 사진으로 진단명·주호소 채우기</button>
-        <p class="muted small" style="margin:6px 0 0">사진은 폰 안에서만 글로 바뀌고 밖으로 나가지 않아요. 이름·등록번호는 지운 뒤 AI가 칸별로 나눠요.</p>` : ""}
+        ${aiOn() ? `<button class="btn block" data-x="chartPhoto" style="margin-top:8px" ${isBusy ? "disabled" : ""}>📷 차트 사진으로 진단명·주호소 채우기</button>
+        <p class="muted small" style="margin:6px 0 0">사진은 폰 안에서만 글로 바뀌고 밖으로 나가지 않아요. 이름·등록번호는 지운 뒤 AI가 칸별로 나눠요.</p>` : aiLockBtn("📷 차트 사진으로 진단명·주호소 채우기")}
         <p class="muted small" style="margin:8px 0 0">${icon("lock", 13)} 이름·등록번호는 적지 마세요</p>
         <label class="field" style="margin:12px 0 10px">${who()} 메모 · 이 폰에서만 보여요 (복사${PERSONAL ? "" : "·AI"}에 들어가지 않아요)
           <input data-f="alias" value="${esc(s.alias)}" placeholder="${isKid() ? "예: 노란 가방, 엄마와 옴" : "예: 창가 자리, 초록 모자"}"></label>
@@ -3024,7 +3030,10 @@ $("#sheet").addEventListener("click", (e) => {
   if (b.dataset.adl) { const a = adlOf(s); a[b.dataset.adl] = a[b.dataset.adl] === b.dataset.v ? "" : b.dataset.v; if (!s.finalized && s.status !== "busy") settle(s); save(); renderSheet(); renderSummary(); return; }
   if (b.dataset.log) { // 시간·보조 수준은 하나만, 수가·중재·반응은 여러 개
     const l = s.log; const k = b.dataset.log; const v = b.dataset.v;
-    if (k === "items") { pickFor = pickFor === v ? null : v; renderSheet(); return; } // 새로 한 치료: 누르면 보조 수준 팝업
+    if (k === "items") { // 새로 한 치료: 누르는 즉시 기록에 들어가고, 팝업에서 보조 수준을 더한다
+      if (!l.items.includes(v)) { l.items.push(v); if (!s.finalized && s.status !== "busy") settle(s); save(); }
+      pickFor = pickFor === v ? null : v; refreshRecordBox(s); renderSheet(); return;
+    }
     if (k === "minutes" && l.fees.length && !isCenter()) { // 활성 수가(마지막에 누른 수가)에 시간을 붙인다
       const fid = l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1); const fm = feeMinOf(l);
       fm[fid] = String(fm[fid]) === v ? "" : v; if (!fm[fid]) delete fm[fid]; sumFeeMin(l);
@@ -3201,6 +3210,7 @@ $("#slots").addEventListener("click", (e) => {
     else { s.status = "absent"; if (isCenter() && s.pid) toast(`결석 처리했어요. ${s.label} 보강 ${makeupOwed(s.pid)}회 남았어요. 칸의 '보강'으로 잡을 수 있어요.`); }
     save(); renderAll(); return;
   }
+  if (b?.dataset.instlogin !== undefined) { openSettings(); setTimeout(() => $("#instBox")?.scrollIntoView({ block: "start" }), 80); return; }
   if (b?.dataset.slotconsent) { // 시간 아래 '동의서' 버튼: 환자 정보의 동의 칸을 바로 연다
     openCard(b.dataset.slotconsent);
     consentForm = { method: "", guardian: isKid(), relation: "" }; renderCard();
@@ -3641,12 +3651,11 @@ let goalsBusy = false, papersBusy = false;
 /** 내 환자에게 맞는 해외 치료기법 논문 (서버 papers op, 웹 검색) */
 function papersCard(p) {
   if (!p.active) return "";
-  if (PERSONAL) return `<div class="card"><div class="row"><b class="acc-title">📄 이 ${who()}에게 맞는 논문</b><span class="spacer"></span><span class="muted small">새 치료기법 찾기</span></div>${aiLockBtn("논문 찾기")}</div>`;
-  if (!aiOn()) return "";
+  if (!aiOn()) return `<div class="card"><div class="row"><b class="acc-title">📄 이 ${who()}에게 맞는 논문</b><span class="spacer"></span><span class="muted small">새 치료기법 찾기</span></div>${aiLockBtn("논문 찾기")}</div>`;
   const r = p.papers;
   return `<details class="card" id="papersCard" ${papersBusy || r ? "open" : ""}><summary class="acc-sum row"><b class="acc-title">📄 이 ${who()}에게 맞는 논문</b><span class="spacer acc-sumtext muted small">새 치료기법 찾기</span><span class="acc-arrow">▾</span></summary>
     <p class="muted small" style="margin:8px 0 0">진단명·목표·중재 이름만 보내요(기록 원문은 보내지 않아요). 하루 10번까지.</p>
-    <button class="btn block" data-c="aiPapers" style="margin-top:8px" ${papersBusy ? "disabled" : ""}>${papersBusy ? '<span class="spin"></span>해외 논문을 찾는 중… (20~40초)' : `${icon("spark", 16)}${r ? "다시 찾기" : "논문 찾기"}`}</button>
+    <button class="btn block" data-c="aiPapers" style="margin-top:8px" ${papersBusy ? "disabled" : ""}>${papersBusy ? '<span class="spin"></span>해외 논문을 찾는 중… (20~40초)' : `${aiIco(16)}${r ? "다시 찾기" : "논문 찾기"}`}</button>
     ${r?.papers?.length ? r.papers.map((x) => `<div class="sv-item" style="margin-top:10px"><b>${esc(x.technique || x.title)}</b> <span class="muted small">${esc([x.year, x.journal].filter(Boolean).join(" · "))}</span><br>
       <span class="muted small">${esc([x.title, x.authors].filter(Boolean).join(" — "))}</span><br>
       ${x.population ? `<span class="muted">대상:</span> ${esc(x.population)}<br>` : ""}
@@ -3661,16 +3670,14 @@ function papersCard(p) {
 }
 function superviseCard(p) {
   const pl = plateauOf(p); const sv = p.supervision;
-  if (PERSONAL) return `<div class="card sv-card ${pl && p.active ? "warn" : ""}"><div class="row"><b>${pl && p.active ? "📉 정체 구간이에요" : "🎓 케이스 상담"}</b><span class="spacer"></span><span class="muted small">정체·고민될 때</span></div>
+  if (!aiOn()) return `<div class="card sv-card ${pl && p.active ? "warn" : ""}"><div class="row"><b>${pl && p.active ? "📉 정체 구간이에요" : "🎓 케이스 상담"}</b><span class="spacer"></span><span class="muted small">정체·고민될 때</span></div>
     ${pl && p.active ? `<ul class="small sv-reasons">${pl.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${aiLockBtn("케이스 상담 받기")}</div>`;
-  if (!aiOn()) return pl && p.active ? `<div class="card sv-card warn"><b>📉 정체 구간이에요</b><ul class="small sv-reasons">${pl.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-    <p class="muted small" style="margin:6px 0 0">중재 강도·난이도·과제를 다시 살펴보고, 재평가 시기를 앞당겨 보세요.</p></div>` : "";
   if (!p.active && !sv) return "";
   return `<details class="card sv-card ${pl ? "warn" : ""}" id="svCard" ${pl || sv || svBusy ? "open" : ""}><summary><b>${pl ? "📉 정체 구간이에요" : "🎓 코치 노트 · 케이스 상담"}</b> <span class="muted small">› 정체되거나 고민될 때</span></summary>
     ${pl ? `<ul class="small sv-reasons">${pl.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted small" style="margin:8px 0 0">회기별 코치 노트가 "다음 회기 준비"라면, 여기는 기록 전체를 보고 <b>왜 안 되는지</b>와 <b>바꿀 것</b>을 짚어 줘요.</p>`}
     <label class="field" style="margin:10px 0 0">고민되는 점 (선택)
       <textarea data-c="svNote" rows="2" maxlength="1000" placeholder="${isKid() ? "예: 그네는 타는데 촉각 놀이는 계속 회피함" : "예: 식사 훈련에서 2주째 min A, 숟가락 들 때 어깨가 올라감"}">${esc(p.svNote || "")}</textarea></label>
-    <button class="btn ${sv ? "" : "primary"} block" data-c="aiSupervise" style="margin-top:10px" ${svBusy ? "disabled" : ""}>${svBusy ? '<span class="spin"></span>코치가 기록 전체를 살펴보는 중…' : `${icon("spark", 18)}${sv ? "다시 상담받기" : "케이스 상담 받기"}`}</button>
+    <button class="btn ${sv ? "" : "primary"} block" data-c="aiSupervise" style="margin-top:10px" ${svBusy ? "disabled" : ""}>${svBusy ? '<span class="spin"></span>코치가 기록 전체를 살펴보는 중…' : `${aiIco(18)}${sv ? "다시 상담받기" : "케이스 상담 받기"}`}</button>
     ${sv ? supervisionHtml(sv) : ""}
     <p class="muted small" style="margin:8px 0 0">AI 코치의 참고 의견이에요. 최종 판단은 담당 치료사가 해요.</p>
   </details>`;
@@ -3803,7 +3810,7 @@ function handoutCard(p) {
   const h = p.handout || {}; const ready = sessionsOf(p).some(({ s }) => s.finalized);
   const btn = (k) => (h[k] ? `<div class="row" style="gap:8px;margin-top:8px"><button class="btn primary" data-ho="${k}" style="flex:1.5">${hoLabel(k)} 보기</button>
       <button class="btn" data-hoai="${k}" style="flex:1" ${hoBusy ? "disabled" : ""}>${hoBusy === k ? '<span class="spin"></span>' : "다시 만들기"}</button></div>`
-    : `<button class="btn block" data-hoai="${k}" style="margin-top:8px" ${hoBusy || !ready ? "disabled" : ""}>${hoBusy === k ? `<span class="spin"></span>AI가 ${hoLabel(k)}를 쓰는 중…` : `${icon("spark", 16)}${hoLabel(k)} 만들기 (AI)`}</button>`);
+    : `<button class="btn block" data-hoai="${k}" style="margin-top:8px" ${hoBusy || !ready ? "disabled" : ""}>${hoBusy === k ? `<span class="spin"></span>AI가 ${hoLabel(k)}를 쓰는 중…` : `${aiIco(16)}${hoLabel(k)} 만들기 (AI)`}</button>`);
   return `<details class="card guide-card" ${!p.active || h.compare || h.care || hoBusy ? "open" : ""}><summary><b>🎁 ${endWord()} 안내문 · ${isCenter() ? "보호자" : "환자·보호자"}용</b> <span class="muted small">› 마지막 날 보여 드려요</span></summary>
     <p class="muted small" style="margin:8px 0 0">쉬운 말로 쓴 짧은 안내문이에요. 마지막 날 앱 화면으로 보여 드려요. 사전·사후 평가와, 처음과 마지막에 같은 중재를 한 것만 비교해요.</p>
     <label class="field" style="margin:10px 0 0">안내문에 꼭 넣을 내용 (선택)
@@ -3943,6 +3950,7 @@ function reportAuto(p, t) {
   const level = isCenter() ? "촉구" : "보조";
   const L = [`[${reportName(t)}] 작성일 ${today()}`,
     `- 진단명: ${p.dx || "[확인 필요]"}`,
+    p.admit ? `- 입원일: ${p.admit}` : "",
     p.onset ? `- 발병·수술일: ${p.onset}` : "",
     p.cc ? `- 주호소(의뢰 시): ${p.cc}` : "",
     p.pmh ? `- 과거력: ${p.pmh}` : "",
@@ -4015,10 +4023,9 @@ ${v}` : v; filled++; } }
   rpDraftBusy = false; if (cardFor === p.id) renderCard();
 }
 function rpVoiceBox(p, t, on) {
-  if (PERSONAL) return `<div style="margin:12px 0 0">${aiLockBtn("🎤 말로 한꺼번에 받아쓰기")}${aiLockBtn("AI 전문가 초안")}</div>`;
-  if (!aiOn()) return `<p class="muted small" style="margin:12px 0 0">🎤 기관판에 로그인하면 평가 내용을 말로 한꺼번에 남기고, AI가 보고서 칸별로 나눠 줘요.</p>`;
+  if (!aiOn()) return `<div style="margin:12px 0 0">${aiLockBtn("🎤 말로 한꺼번에 받아쓰기")}${aiLockBtn("AI 전문가 초안")}</div>`;
   const said = rpNotes(p, t).__dict || "";
-  return `<div class="rp-voice"><button class="btn primary block" data-c="rpDraft" ${rpDraftBusy ? "disabled" : ""}>${rpDraftBusy ? `<span class="spin"></span>AI가 ${REPORT_WORD()[t]} 보고서 초안을 쓰는 중…` : `${icon("spark", 18)}AI로 빈 칸 채우기 · 전문가 초안`}</button>
+  return `<div class="rp-voice"><button class="btn primary block" data-c="rpDraft" ${rpDraftBusy ? "disabled" : ""}>${rpDraftBusy ? `<span class="spin"></span>AI가 ${REPORT_WORD()[t]} 보고서 초안을 쓰는 중…` : `${aiIco(18)}AI로 빈 칸 채우기 · 전문가 초안`}</button>
     <p class="muted small" style="margin:6px 0 12px">평가 점수·보조 수준·목표만 있어도 소견·문제점·목표·계획을 채워요. 이미 쓴 문장은 그대로 두고 더할 줄만 넣어요.</p>
     <div class="row"><b class="spacer">🎤 말로 한꺼번에 → 칸별로 저절로</b>
       <button class="btn ${on ? "danger" : "primary"}" data-c="rpDictMic" style="height:36px;padding:0 14px;font-size:13.5px;flex:none">${icon(on ? "stop" : "mic", 16)}${on ? "말하기 끝" : "말하기"}</button></div>
@@ -4027,7 +4034,7 @@ function rpVoiceBox(p, t, on) {
     ${rpRec?.busy && rpRec.pid === p.id ? `<div class="small muted" style="margin-top:4px"><span class="spin"></span>말한 내용을 글로 바꾸는 중…</div>` : ""}
     ${rpSortBusy ? `<div class="small muted" style="margin-top:4px"><span class="spin"></span>칸별로 나누는 중…</div>` : ""}
     ${said.trim() && !rpSortBusy ? `<textarea data-rpk="__dict" rows="3" maxlength="6000" style="margin-top:8px">${esc(said)}</textarea>
-      <button class="btn block" data-c="rpSort" style="margin-top:8px">${icon("spark", 16)}이 내용을 칸별로 나누기</button>
+      <button class="btn block" data-c="rpSort" style="margin-top:8px">${aiIco(16)}이 내용을 칸별로 나누기</button>
       <p class="muted small" style="margin:6px 0 0">자동으로 나누지 못한 내용이에요. 고친 뒤 눌러 주세요.</p>` : ""}</div>`;
 }
 async function startReportRec(p) {
@@ -4110,10 +4117,16 @@ function docCard(p) {
 let cardFor = null, cardBusy = false, goalType = "단기";
 let cardMode = "info"; // info = 환자 정보 · report = 보고서 전용 (두 화면을 분리)
 let doneFor = null; // 방금 완료한 회기: 환자 정보 맨 위에 완료·복사 카드를 띄운다
-/** 개인판: AI 기능을 숨기지 않고 비활성으로 보여 준다. 누르면 기관판 안내만 */
-const aiLockBtn = (label) => `<button class="btn block" data-ailock style="margin-top:8px;opacity:.55">${icon("spark", 16)}${label} <span class="small" style="font-weight:600">· AI Rehab노트</span></button>`;
+/** AI 버튼 아이콘: 스파크 대신 AI Rehab노트 로고 */
+const aiIco = (s = 16) => `<img class="ai-ico" src="./design/logo-ai.png" alt="AI" style="width:${s + 4}px;height:${s + 4}px;border-radius:6px;flex:none">`;
+/** AI가 꺼진 모든 상태(개인판·기관 미로그인·관리자 꺼둠)에서 버튼을 숨기지 않고 비활성으로 보여 준다 */
+const aiLockBtn = (label) => `<button class="btn block" data-ailock style="margin-top:8px;opacity:.55">${aiIco(14)}${label} <span class="small" style="font-weight:600">· AI</span></button>`;
 document.addEventListener("click", (e) => {
-  if (e.target.closest("[data-ailock]")) { e.stopPropagation(); toast("AI Rehab노트(기관판)에서 쓸 수 있어요"); }
+  if (!e.target.closest("[data-ailock]")) return;
+  e.stopPropagation();
+  toast(PERSONAL ? "AI Rehab노트(기관판)에서 쓸 수 있어요"
+    : !inst()?.session ? "기관 로그인하면 쓸 수 있어요 · 설정 › AI Rehab노트 기관판"
+    : "관리자가 기관 관리에서 AI를 켜면 쓸 수 있어요");
 }, true);
 function openCard(pid, chart, mode) {
   cardMode = mode || "info";
@@ -4163,7 +4176,8 @@ function renderCard() {
           ${soap ? `<button class="btn primary" style="flex:1" data-dcopy="soap">${icon("copy", 16)}SOAP</button>` : ""}
           <button class="btn" style="flex:1" data-dcopy="all">${icon("copy", 16)}전체</button></div></div>`; })()}
       <div class="card"><div class="row"><span class="pill teal" style="font-weight:800">기본</span><b>의뢰·초기 정보</b><span class="spacer"></span><span class="muted small">평가 전 참고</span></div>
-        <div class="row" style="margin-top:10px;gap:8px"><input data-pf="dx" value="${esc(p.dx || "")}" placeholder="진단명"><input data-pf="onset" value="${esc(p.onset || "")}" placeholder="발병·수술일" style="flex:.8"></div>
+        <input data-pf="dx" value="${esc(p.dx || "")}" placeholder="진단명" style="margin-top:10px">
+        <div class="row" style="margin-top:8px;gap:8px"><input data-pf="admit" value="${esc(p.admit || "")}" placeholder="입원일"><input data-pf="onset" value="${esc(p.onset || "")}" placeholder="발병·수술일"></div>
         <input data-pf="cc" value="${esc(p.cc || "")}" placeholder="주호소 (의뢰 시 호소)" style="margin-top:8px">
         <input data-pf="pmh" value="${esc(p.pmh || "")}" placeholder="과거력·기저질환" style="margin-top:8px">
         <input data-pf="precaution" value="${esc(p.precaution || "")}" placeholder="주의사항" style="margin-top:8px">
@@ -4187,7 +4201,7 @@ function renderCard() {
           || `<p class="muted small" style="margin:8px 0 0">${isCenter() ? "예: (보호자) 혼자 신발 신기 · (단기) 4주 안에 언어 촉구 1회로 차례 기다리기" : "예: 2주 안에 두꺼운 손잡이 숟가락으로 혼자 식사하기 (SBA)"}</p>`}
         <div class="seg" style="margin:12px 0 8px">${goalTypes().map((t) => `<button class="${goalType === t ? "on" : ""}" data-gtype="${t}">${t === "보호자(COPM)" ? "보호자 목표" : `${t} 목표`}</button>`).join("")}</div>
         <div class="row" style="gap:8px"><input id="goalInput" placeholder="목표를 적고 추가"><button class="btn" data-c="addGoal" style="flex:none;white-space:nowrap">추가</button></div>
-        ${PERSONAL && p.active ? aiLockBtn("AI 목표 제안") : aiOn() && p.active ? `<button class="btn block" data-c="aiGoals" style="margin-top:10px" ${goalsBusy ? "disabled" : ""}>${goalsBusy ? '<span class="spin"></span>기록을 보고 목표를 만드는 중…' : `${icon("spark", 16)}AI 목표 제안`}</button>` : ""}
+        ${p.active ? (aiOn() ? `<button class="btn" data-c="aiGoals" style="height:34px;padding:0 12px;font-size:13px;margin-top:10px" ${goalsBusy ? "disabled" : ""}>${goalsBusy ? '<span class="spin"></span>만드는 중…' : `${aiIco(13)}보호자 목표·평가로 단기·장기 추천`}</button>` : aiLockBtn("보호자 목표·평가로 단기·장기 추천")) : ""}
         ${p.goalIdeas?.items?.length ? `<div style="margin-top:10px">${p.goalIdeas.items.map((g, i) => { const added = p.goals?.some((x) => x.text === g.text);
           return `<div class="goal" style="align-items:flex-start"><span class="pill ${g.kind === "장기" ? "info" : g.kind === "단기" ? "teal" : "warn"}" style="margin-top:2px">${esc(g.kind)}</span>
             <span class="spacer small">${esc(g.text)}<br><span class="muted">지표: ${esc(g.measure)} · 근거: ${esc(g.why)}</span></span>
@@ -4202,8 +4216,8 @@ function renderCard() {
         <p class="muted small" style="margin:8px 0 0">평가 점수를 입력한 날부터 셉니다. 시기가 되면 오늘 일정에 '재평가' 표시가 떠요.</p>
       </div>
 
-      ${isCenter() ? (PERSONAL ? `<div class="card"><div class="row"><b>월간 경과 보고서</b><span class="spacer"></span><span class="muted small">보호자·센터 제출용</span></div>${aiLockBtn("월간 보고서 초안 만들기")}</div>` : aiOn() ? reportCard(p) : "") : ""}
-      ${PERSONAL ? `<div class="card"><div class="row"><b>👨‍👩‍👧 보호자 안내문</b><span class="spacer"></span><span class="muted small">쉬운 말로 설명</span></div>${aiLockBtn("보호자 안내문 만들기")}</div>` : aiOn() ? handoutCard(p) : ""}
+      ${isCenter() ? (aiOn() ? reportCard(p) : `<div class="card"><div class="row"><b>월간 경과 보고서</b><span class="spacer"></span><span class="muted small">보호자·센터 제출용</span></div>${aiLockBtn("월간 보고서 초안 만들기")}</div>`) : ""}
+      ${aiOn() ? handoutCard(p) : `<div class="card"><div class="row"><b>👨‍👩‍👧 보호자 안내문</b><span class="spacer"></span><span class="muted small">쉬운 말로 설명</span></div>${aiLockBtn("보호자 안내문 만들기")}</div>`}
       ${pastCard(p)}
 
       <div class="row" style="gap:8px;margin:6px 0 28px">
@@ -5013,7 +5027,7 @@ function renderChartDlg() {
     <p class="small" style="margin:0 0 8px"><b>① 이름·등록번호를 지운 글이에요.</b> 남은 개인정보가 있으면 직접 지워 주세요. 사진은 보내지 않고 이 글만 AI로 가요.</p>
     <textarea data-cmask rows="12" style="font-size:14px">${esc(j.masked)}</textarea>
     <p class="muted small" style="margin:6px 0 0">[지움]·[번호]는 앱이 지운 자리예요. 흐린 글자는 AI가 "[확인 필요]"로 표시해요.</p>
-    <button class="btn primary block" data-cx="sort" style="margin-top:12px" ${j.busy ? "disabled" : ""}>${j.busy ? '<span class="spin"></span>AI가 칸별로 나누는 중…' : `${icon("spark", 18)}② AI로 진단명·주호소·S/O 나누기`}</button>`;
+    <button class="btn primary block" data-cx="sort" style="margin-top:12px" ${j.busy ? "disabled" : ""}>${j.busy ? '<span class="spin"></span>AI가 칸별로 나누는 중…' : `${aiIco(18)}② AI로 진단명·주호소·S/O 나누기`}</button>`;
   else if (j.stage === "result") {
     const r = j.result;
     const f = (k, t, rows = 2) => `<label class="field" style="margin:10px 0 0">${t}<textarea data-ck="${k}" rows="${rows}">${esc(r[k] || "")}</textarea></label>`;
@@ -5193,7 +5207,7 @@ function reportCard(p) {
     ${r ? `<textarea data-c="reportText" rows="12" style="margin-top:8px">${esc(r.text)}</textarea>
       <div class="row" style="gap:8px;margin-top:8px"><span class="muted small spacer">${md(r.day)} 작성 · 고쳐 써도 돼요</span><button class="btn" data-c="copyReport">${icon("copy", 16)}복사</button></div>` : ""}
     <button class="btn ${r ? "" : "primary"} block" data-c="aiReport" style="margin-top:10px" ${reportBusy || !n ? "disabled" : ""}>
-      ${reportBusy ? `<span class="spin"></span>AI가 ${n}회기 기록으로 보고서를 쓰는 중…` : `${icon("spark", 18)}${r ? "다시 만들기" : `AI로 ${+reportMonth.slice(5)}월 보고서 만들기 (${n}회기)`}`}</button>
+      ${reportBusy ? `<span class="spin"></span>AI가 ${n}회기 기록으로 보고서를 쓰는 중…` : `${aiIco(18)}${r ? "다시 만들기" : `AI로 ${+reportMonth.slice(5)}월 보고서 만들기 (${n}회기)`}`}</button>
     ${n ? "" : `<p class="muted small" style="margin:8px 0 0">이 달에 기록을 완료한 회기가 있어야 만들 수 있어요.</p>`}</div>`;
 }
 async function makeReport(p) {

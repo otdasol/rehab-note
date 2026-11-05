@@ -29,13 +29,13 @@
 - "개인판에서는 개인정보보호위반이나 동의없이는 법에 위반될만한 사항이 절대 있어서는 안돼." 개인판에 네트워크·AI·마이크를 넣지 않는다. 새 AI 기능은 병원판에만. (개인판 '하루 1회 AI' 안은 검토 중 — 사용자가 결정하기 전에는 구현하지 않는다. `PROJECT_HANDOFF.md` 2절.)
 - 판 구분은 `ot-note.html`의 `const EDITION` 한 줄. 빌드(`android/app/build.gradle.kts`의 `webUi`)가 이 줄을 바꾸고, 개인판은 `RELAY_URL`·`RELAY_KEY`·`SB_URL`을 비우고 `cdn.jsdelivr.net` 줄을 지운다. JS에서 `PERSONAL`이면 `inst()`·`instOrg()`는 null, `aiOn()`은 false. **새 외부 자원(CDN·서버)을 쓰면 이 필터를 같이 손본다.**
 - `android/app/src/personal/AndroidManifest.xml`이 INTERNET·RECORD_AUDIO·알림·녹음 서비스 권한을 제거한다(남는 건 생체인증). 개인판 `Ocr.kt`는 stub.
-- **개인판에서 AI 기능은 숨기지 않고 '보이되 비활성'으로 표시한다**(2026-11-04 사용자 지시): `aiLockBtn()`/`data-ailock` — 누르면 "AI Rehab노트(기관판)에서 쓸 수 있어요" 토스트만, 호출·네트워크는 전혀 없음. 마이크 FAB도 보이되 같은 안내(CSS 숨김은 recbar·mic-only만). 새 AI 버튼을 만들면 개인판 분기도 이 패턴으로.
+- **AI가 꺼진 모든 상태에서 AI 버튼은 숨기지 않고 '보이되 비활성'으로 표시한다**(2026-11-04 사용자 지시): `aiLockBtn()`/`data-ailock` — 토스트가 상태별로 다름(개인판 "기관판에서 쓸 수 있어요" / 병원판 미로그인 "기관 로그인하면 · 설정 › 기관판" / 관리자 꺼둠 안내). 호출·네트워크는 전혀 없음. 마이크 FAB는 개인판만 잠금(병원판 미로그인은 폰 내 음성 인식 동작). AI 버튼 아이콘은 spark 대신 `aiIco()`(AI Rehab노트 로고). 새 AI 버튼은 `aiOn() ? 활성 : aiLockBtn(…)` 패턴으로.
 - 개인정보처리방침: 병원판 `privacy.html`, 개인판 `privacy-personal.html`. 데이터 흐름이 바뀌면 방침도 같은 커밋에서 고친다.
 
 ## 3. 기술 구조
 
 - `ot-note.html` 한 파일: `<style>` → HTML(`#view-*`, 회기 시트 `#sheet`, `dialog`들) → `<script type="module">`. 안드로이드 WebView에 넣고 Kotlin 브리지 `OTNative`(음성·녹음·생체·OCR·Vault `seal/open`·파일 선택)로 연결. 웹판은 같은 파일 그대로(`?edition=hospital`).
-- 데이터: 기기 IndexedDB `rehabnote` / 스토어 `kv` / 키 `otnote.v1`(실패 시 localStorage). 안드로이드는 저장 글 전체를 Vault(키스토어 AES-GCM, `enc1:`)로 감싼다. 사진은 `photo:<id>` 키. 주요 저장 필드(0.32~): `settings.toolAreas`(평가 영역 틀, **더하기 전용 — 지우지 않는다**)·`myPhrases`(내 문장)·`guideSeen`·`copyTold`, 회기 `log.done`(치료 항목→보조 수준), `tools[].areas[{n,v}]`(영역별 점수), 환자 `cc`(주호소)·`onset`(발병일)·`pmh`(과거력).
+- 데이터: 기기 IndexedDB `rehabnote` / 스토어 `kv` / 키 `otnote.v1`(실패 시 localStorage). 안드로이드는 저장 글 전체를 Vault(키스토어 AES-GCM, `enc1:`)로 감싼다. 사진은 `photo:<id>` 키. 주요 저장 필드(0.32~): `settings.toolAreas`(평가 영역 틀, **더하기 전용 — 지우지 않는다**)·`myPhrases`(내 문장)·`guideSeen`·`copyTold`, 회기 `log.done`(치료 항목→보조 수준), `tools[].areas[{n,v}]`(영역별 점수), 환자 `cc`(주호소)·`onset`(발병일)·`pmh`(과거력)·`admit`(입원일)·`role`(직무 — 직무를 바꾸면 그 직무의 환자만 보임, 없으면 전 직무 공용인 옛 환자).
 - 주요 표(상수): 직무 `ROLE`·`ROLE_ORDER`·`CENTER_ROLES`, 수가 `FEES`, 치료 항목 `LOG_ITEMS`, 평가 `CATALOGS`, 관절 `JOINTS`·`JOINT_SETS`, PT 상세 `PTD`, 문장 `PHRASES`, 보고서 단어 `PB_DOMAINS`·`FOCUS`, 아동 꼬리표 `ACT_TAGS`, ADL `ADL_LEVELS_ITEMS`, 말풍선 `TIPS`. 직무를 추가하면 이 표 전부 + 온보딩 카드 + 설정 `data-r` + 서버 `ROLE_RULES/ROLE_NAME/MENTOR/OBS`에 같이 넣는다.
 - 주요 함수: 회기 글 `sessionText`, 완료 `finishWithAi`→`finishExtras`→`doneCard`, 서버 호출 `relay(path, body)`, 평가 해석 `interpret`, PT `vitalFlags`·`ptChange`, 보고서 `renderReports`→`docCard`·`reportAuto`·`draftReport`·`sortReport`·`courseDigest`·`recordDigest`, 차트 사진 `pickChartPhoto`→`maskChart`→`chartApply`, 기관 `paintInst`·`instGate`(서버), 잠금 `lockOn`, 이름 `namesOn`·`pname`.
 - 영역 디자인: `data-area="record|eval|soap|report|coach"`가 `--accent`를 바꾼다. 새 화면은 알맞은 영역에 두고 `.area-head`(아이콘·eyebrow·제목·한 줄 설명)를 붙인다. 환자 정보 카드·기록 완료 버튼은 늘 청록.
