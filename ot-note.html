@@ -292,13 +292,20 @@
   body .avatar.av5 { background: #E2F4E8; color: #3E9A60; } body .avatar.av6 { background: #FCEBDD; color: #C06A2E; }
   body.kid .card { border-radius: 24px; }
   body.kid .fab { box-shadow: 0 8px 22px rgba(233,92,80,.35), 0 0 0 5px #FFF1E6; }
-  /* 직무(치료 종류)마다 배경 톤이 살짝 달라진다 — OT는 기본 크림, 나머지는 은은한 틴트 */
-  body[data-role="PT"] { --bg: #F3F7FA; --surface-2: #ECF1F5; --line: #DFE6EC; }
-  body[data-role="SLPA"], body[data-role="SLP"] { --bg: #F8F6FB; --surface-2: #F1EEF6; --line: #E6E1EE; }
-  body[data-role="COG"] { --bg: #F5F8F4; --surface-2: #EEF2EC; --line: #E2E8DF; }
-  body[data-role="PLAY"] { --bg: #FBF6F3; --surface-2: #F5EEE9; --line: #ECE2DA; }
-  body[data-role="ART"] { --bg: #FBF5F7; --surface-2: #F5EDF0; --line: #ECDFE4; }
-  body[data-role="SI"], body[data-role="POT"] { --bg: #FBF7F1; --surface-2: #F5F0E7; --line: #ECE5D8; }
+  /* 직무(치료 종류)마다 배경 톤이 전부 다르다 — 모두 밝은 파스텔, 글 가독성 유지 */
+  body[data-role="PT"] { --bg: #F2F7FB; --surface-2: #EAF1F7; --line: #DDE6EE; }      /* 물리치료 · 시원한 블루 */
+  body[data-role="SLPA"] { --bg: #F7F5FC; --surface-2: #F0ECF8; --line: #E4DEF0; }    /* 언어(병원) · 라벤더 */
+  body[data-role="SLP"] { --bg: #FAF5FB; --surface-2: #F4ECF6; --line: #EADDEC; }     /* 언어(센터) · 연한 라일락 */
+  body[data-role="COG"] { --bg: #F4F9F3; --surface-2: #ECF3EA; --line: #DFEADC; }     /* 인지 · 민트 그린 */
+  body[data-role="PLAY"] { --bg: #FBF7F0; --surface-2: #F6F0E4; --line: #EDE4D2; }    /* 놀이 · 밝은 옐로 베이지 */
+  body[data-role="ART"] { --bg: #FCF5F6; --surface-2: #F7ECEF; --line: #EEDEE2; }     /* 미술 · 연핑크 */
+  body[data-role="SI"] { --bg: #FCF6EF; --surface-2: #F7EFE3; --line: #EEE3D1; }      /* 감각통합 · 피치 */
+  body[data-role="POT"] { --bg: #F5F8F8; --surface-2: #EDF2F2; --line: #DFE8E8; }     /* 소아OT · 연한 아쿠아 */
+  /* 직무 아이콘 워터마크: 오늘 화면 시간표 글 뒤, 화면의 1/3 크기, 중앙에서 우측 치우침 */
+  #view-today { position: relative; }
+  #roleArt { position: absolute; top: 46%; left: 50%; width: 34vw; height: 34vw; max-width: 180px; max-height: 180px; transform: translate(10%, -30%); z-index: 0; opacity: .32; pointer-events: none; }
+  #roleArt svg { width: 100%; height: 100%; }
+  #view-today .hero, #view-today .pay-line, #view-today .section-title, #slots { position: relative; z-index: 1; }
   .empty-state { text-align: center; padding: 36px 16px 48px; color: var(--muted); }
   .empty-state .big { font-size: 40px; }
   .empty-state .big img { display: block; width: 104px; height: 104px; margin: 0 auto 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 8px var(--primary-soft); }
@@ -544,6 +551,7 @@
       <button class="btn ghost" id="btnAddSlot" style="height:32px;padding:0 4px;font-size:14px;margin-right:6px"><svg class="icon" style="width:18px;height:18px"><use href="#i-plus"/></svg>시간 추가</button>
       <button class="btn ghost" id="btnGroup" style="height:32px;padding:0 4px;font-size:14px" aria-label="그룹치료 한 번에 기록"><svg class="icon" style="width:18px;height:18px"><use href="#i-plus"/></svg>그룹</button>
     </div>
+    <div id="roleArt" aria-hidden="true"></div>
     <div id="slots"></div>
   </section>
 
@@ -1298,6 +1306,18 @@ const todaySession = (id) => db.days[today()]?.sessions.find((s) => s.id === id)
 const slotName = (s) => `${s.time} ${s.label ? `${s.label}${who()}` : who()}`;
 /** 라벨 → 파스텔 아바타 색 (같은 환자는 늘 같은 색) */
 const avClass = (label) => (label ? `av${([...label].reduce((a, c) => a + c.charCodeAt(0), 0) % 6) + 1}` : "");
+// 직무별 워터마크 아이콘 (오늘 화면 시간표 뒤). 외부 이미지 없이 인라인 SVG — 개인판에도 그대로 쓴다.
+const ROLE_ART = {
+  OT: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="14" y="30" width="38" height="38" rx="9" fill="#5BC8BE"/><circle cx="52" cy="49" r="9" fill="#5BC8BE"/><rect x="48" y="30" width="38" height="38" rx="9" fill="#F6C453"/><circle cx="67" cy="30" r="9" fill="#F6C453"/></svg>`,
+  PT: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="38" width="14" height="24" rx="5" fill="#5C9DD8"/><rect x="76" y="38" width="14" height="24" rx="5" fill="#5C9DD8"/><rect x="22" y="45" width="56" height="10" rx="5" fill="#9CC4E8"/><circle cx="50" cy="24" r="8" fill="#F08A8A"/></svg>`,
+  POT: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="42" cy="46" r="24" fill="#7FCCC6"/><circle cx="34" cy="42" r="3.5" fill="#fff"/><circle cx="50" cy="42" r="3.5" fill="#fff"/><path d="M34 52 q8 7 16 0" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M74 24 l3.5 7.5 8 1-6 5.7 1.6 8-7.1-4.2-7.1 4.2 1.6-8-6-5.7 8-1z" fill="#F6C453"/></svg>`,
+  SLPA: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M16 26 h52 a10 10 0 0 1 10 10 v16 a10 10 0 0 1-10 10 h-30 l-12 11 v-11 h-10 a10 10 0 0 1-10-10 v-16 a10 10 0 0 1 10-10z" fill="#A08CD8"/><circle cx="34" cy="44" r="4" fill="#fff"/><circle cx="48" cy="44" r="4" fill="#fff"/><circle cx="62" cy="44" r="4" fill="#fff"/><circle cx="78" cy="74" r="10" fill="#D7B9E8"/></svg>`,
+  SLP: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M22 22 h44 a9 9 0 0 1 9 9 v13 a9 9 0 0 1-9 9 h-24 l-11 10 v-10 h-9 a9 9 0 0 1-9-9 v-13 a9 9 0 0 1 9-9z" fill="#C78FD2"/><path d="M38 38 q6 5 12 0" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/><rect x="52" y="62" width="24" height="24" rx="6" fill="#F6C453"/><circle cx="30" cy="74" r="9" fill="#8FD2B4"/></svg>`,
+  SI: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M26 14 L38 64 M74 14 L62 64" stroke="#E8A45C" stroke-width="5" stroke-linecap="round"/><rect x="30" y="62" width="40" height="10" rx="5" fill="#E8865C"/><path d="M14 30 l3 6.5 7 .9-5.2 5 1.3 7-6.1-3.7-6.1 3.7 1.3-7-5.2-5 7-.9z" fill="#F6C453"/><circle cx="86" cy="40" r="7" fill="#7FCCC6"/></svg>`,
+  PLAY: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="34" y="14" width="30" height="24" rx="5" fill="#F08A8A"/><rect x="18" y="42" width="30" height="24" rx="5" fill="#F6C453"/><rect x="52" y="42" width="30" height="24" rx="5" fill="#5C9DD8"/><rect x="34" y="70" width="30" height="24" rx="5" fill="#8FD2B4"/><circle cx="49" cy="26" r="4" fill="#fff"/><circle cx="33" cy="54" r="4" fill="#fff"/><circle cx="67" cy="54" r="4" fill="#fff"/></svg>`,
+  ART: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M50 16 a34 34 0 1 0 0 68 c7 0 8-5 5-9 -4-5-1-11 6-11 h8 a15 15 0 0 0 15-15 a33 33 0 0 0-34-33z" fill="#F2A7B8"/><circle cx="34" cy="38" r="6" fill="#F6C453"/><circle cx="52" cy="30" r="6" fill="#8FD2B4"/><circle cx="68" cy="40" r="6" fill="#5C9DD8"/><circle cx="30" cy="58" r="6" fill="#C78FD2"/></svg>`,
+  COG: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M50 12 a24 24 0 0 1 14 43 c-3 2.5-4 6-4 10 h-20 c0-4-1-7.5-4-10 a24 24 0 0 1 14-43z" fill="#F6C453"/><rect x="42" y="70" width="16" height="6" rx="3" fill="#8FB89A"/><rect x="43" y="79" width="14" height="6" rx="3" fill="#8FB89A"/><path d="M44 38 l5 5 9-11" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+};
 
 // ---------- 기록 글 만들기 ----------
 function toolText(t) {
@@ -1990,6 +2010,7 @@ function renderSummary() {
   $("#dateLabel").textContent = d.toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" });
   document.body.classList.toggle("kid", isKid()); // 아동발달센터는 조금 더 귀여운 화면
   document.body.dataset.role = role(); // 직무별 배경 틴트
+  const art = $("#roleArt"); if (art && art.dataset.r !== role()) { art.dataset.r = role(); art.innerHTML = ROLE_ART[role()] || ROLE_ART.OT; } // 직무 워터마크
   document.documentElement.classList.toggle("big", !!db.settings.bigText);
   $("#notesHint").textContent = isCenter() ? "복사해서 회기 기록지에 바로 붙여 넣으세요. 아래에서 아동별로 복사할 수도 있어요. 개인정보 보호를 위해 메신저로 보내기는 하지 않아요."
     : "복사해서 EMR에 바로 붙여 넣으세요. 아래에서 환자별로 복사할 수도 있어요. 개인정보 보호를 위해 메신저로 보내기는 하지 않아요.";
