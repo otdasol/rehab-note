@@ -5707,7 +5707,7 @@ $("#btnSettingsClose").onclick = () => {
 // 처음 켜면 직무만 고르고 바로 오늘 일정으로 들어간다. 이날이 인사 멘트의 1일차가 된다.
 $("#onboard").addEventListener("cancel", (e) => e.preventDefault());
 $("#onboard").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-role]"); if (!b) return;
+  const b = e.target.closest(".role-card[data-role]"); if (!b) return; // 역할 카드만. body[data-role](직무별 배경)까지 매칭되면 온보딩 안 모든 클릭이 역할 재선택→입력칸 재렌더로 먹통이 된다
   db.settings.role = b.dataset.role;
   regridUntouchedDays();
   db.settings.joinedAt = db.settings.joinedAt || today();
