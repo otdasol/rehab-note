@@ -2811,6 +2811,7 @@ function renderSheetInner() {
       <span style="width:40px"></span>
     </div></div>
     <div class="full-body">
+      ${p ? `<button class="btn block" data-x="card" style="margin-bottom:10px;font-weight:800;background:var(--primary);border-color:var(--primary);color:#fff">${isDue(p) ? '<span class="pill warn">재평가 시기</span>' : ""}${who()} 정보 먼저 보기 <span class="small" style="font-weight:600;opacity:.85">진단·동의·목표 · 평가 차트${isCenter() ? " · 보고서" : ""}</span></button>` : ""}
       <details class="card info-card" data-info ${infoOpen ? "open" : ""}>
         <summary class="row">
           <div class="avatar ${avClass(s.label)}" style="width:46px;height:46px;border-radius:14px;font-size:18px;flex:none">${esc(s.label?.slice(0, 2) || "?")}</div>
@@ -2842,7 +2843,6 @@ function renderSheetInner() {
       </div>` : ""}
       </details>
       ${s.precaution && !infoOpen ? `<p class="small" style="margin:8px 2px 0;color:var(--warn);font-weight:700">⚠ 주의: ${esc(s.precaution)}</p>` : ""}
-      ${p ? `<button class="btn block" data-x="card" style="margin-top:10px;font-weight:800;background:var(--primary);border-color:var(--primary);color:#fff">${isDue(p) ? '<span class="pill warn">재평가 시기</span>' : ""}${who()} 정보 <span class="small" style="font-weight:600;opacity:.85">목표 · 평가 차트${isCenter() ? " · 보고서" : ""}</span></button>` : ""}
       <div class="seg areas">${tabs.map(([k, v, ic]) => `<button class="${sheetTab === k ? "on" : ""}" data-tab2="${k}">${icon(ic, 16)}${v}</button>`).join("")}</div>
       <div class="area-head"><div class="area-ico">${icon(tabs.find((t) => t[0] === sheetTab)[2], 20)}</div><div class="spacer"><span class="eyebrow">${AREA_HEAD[sheetTab][0]}</span><b>${AREA_HEAD[sheetTab][1]}</b><div class="sub">${AREA_HEAD[sheetTab][2]}</div></div></div>
       ${body}
@@ -3653,8 +3653,8 @@ function papersCard(p) {
   if (!p.active) return "";
   if (!aiOn()) return `<div class="card"><div class="row"><b class="acc-title">📄 이 ${who()}에게 맞는 논문</b><span class="spacer"></span><span class="muted small">새 치료기법 찾기</span></div>${aiLockBtn("논문 1편 찾기")}</div>`;
   const items = p.papers?.items || [];
-  return `<details class="card" id="papersCard" ${papersBusy || items.length ? "open" : ""}><summary class="acc-sum row"><b class="acc-title">📄 이 ${who()}에게 맞는 논문</b><span class="spacer acc-sumtext muted small">누를 때마다 1편 · 3줄 요약</span><span class="acc-arrow">▾</span></summary>
-    <p class="muted small" style="margin:8px 0 0">최근 5년 치료기법 논문을 한 편씩 찾아 3줄로 요약해요. 진단명·목표·중재 이름만 보내요(기록 원문 없음) · 하루 10번.</p>
+  return `<details class="card" id="papersCard" ${papersBusy || items.length ? "open" : ""}><summary class="acc-sum row"><b class="acc-title">📄 이 ${who()}에게 맞는 논문</b><span class="spacer acc-sumtext muted small">누를 때마다 1편 · 10줄 요약</span><span class="acc-arrow">▾</span></summary>
+    <p class="muted small" style="margin:8px 0 0">내 ${who()}와 비슷한 대상자를 다룬 최근 5년 치료 논문을 한 편씩 찾아 10줄로 요약해요. 진단명·목표·중재 이름만 보내요(기록 원문 없음) · 하루 10번.</p>
     <button class="btn block" data-c="aiPapers" style="margin-top:8px" ${papersBusy ? "disabled" : ""}>${papersBusy ? '<span class="spin"></span>해외 논문을 찾는 중… (20~40초)' : `${aiIco(16)}${items.length ? `다음 논문 찾기 (${items.length}편째 소개됨)` : "논문 1편 찾기"}`}</button>
     ${items.map((x, i) => `<div class="sv-item" style="margin-top:10px"><b>${esc(x.technique || x.title)}</b> <span class="muted small">${esc([x.year, x.journal].filter(Boolean).join(" · "))}</span><br>
       <span class="muted small">${esc([x.title, x.authors].filter(Boolean).join(" — "))}</span><br>
@@ -3668,7 +3668,7 @@ function papersCard(p) {
 function normPaper(x) {
   if (!x || !x.url) return null;
   return { title: x.title || "", authors: x.authors || "", year: x.year || "", journal: x.journal || "", url: x.url, technique: x.technique || x.title || "",
-    three: Array.isArray(x.three) && x.three.length ? x.three.slice(0, 3) : [x.finding, x.how_to_apply, x.caution].filter(Boolean).slice(0, 3) };
+    three: Array.isArray(x.three) && x.three.length ? x.three.slice(0, 10) : [x.finding, x.how_to_apply, x.caution].filter(Boolean).slice(0, 10) };
 }
 function superviseCard(p) {
   const pl = plateauOf(p); const sv = p.supervision;
@@ -4110,8 +4110,10 @@ function docCard(p) {
     <div class="small muted" style="margin-top:12px"><span class="step">2</span>자동으로 채운 내용</div>
     <pre class="rp-auto">${esc(reportAuto(p, t))}</pre>
     ${rpWriter(p, t, micOn)}
-    <button class="btn primary block" data-c="rpCopy" style="margin-top:10px">${icon("copy", 16)}보고서 복사</button>
-    <p class="muted small" style="margin:8px 0 0">①②는 기록을 그대로 옮긴 거예요. 내용은 선생님이 확인하고 판단해 주세요.</p>
+    <div class="row" style="gap:8px;margin-top:10px">
+      <button class="btn primary" data-c="rpCopy" style="flex:1.4">${icon("copy", 16)}보고서 복사</button>
+      <button class="btn" data-c="rpShare" style="flex:1">카톡 등으로 보내기</button></div>
+    <p class="muted small" style="margin:8px 0 0">①②는 기록을 그대로 옮긴 거예요. 내용은 선생님이 확인하고 판단해 주세요. 보내기는 라벨·기록만 나가요(이름 없음).</p>
   </div>`;
 }
 
@@ -4179,7 +4181,10 @@ function renderCard() {
           <button class="btn" style="flex:1" data-dcopy="all">${icon("copy", 16)}전체</button></div></div>`; })()}
       <div class="card"><div class="row"><span class="pill teal" style="font-weight:800">기본</span><b>의뢰·초기 정보</b><span class="spacer"></span><span class="muted small">평가 전 참고</span></div>
         <input data-pf="dx" value="${esc(p.dx || "")}" placeholder="진단명" style="margin-top:10px">
-        <div class="row" style="margin-top:8px;gap:8px"><input data-pf="admit" value="${esc(p.admit || "")}" placeholder="입원일"><input data-pf="onset" value="${esc(p.onset || "")}" placeholder="발병·수술일"></div>
+        <div class="row" style="margin-top:8px;gap:8px">
+          <label class="field" style="flex:1;margin:0">${isCenter() ? "시작일" : "입원일"}<input data-pf="admit" type="date" value="${/^\d{4}-\d{2}-\d{2}$/.test(p.admit || "") ? p.admit : ""}"></label>
+          <label class="field" style="flex:1;margin:0">발병·수술일<input data-pf="onset" type="date" value="${/^\d{4}-\d{2}-\d{2}$/.test(p.onset || "") ? p.onset : ""}"></label></div>
+        ${[p.admit, p.onset].some((v) => v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) ? `<p class="muted small" style="margin:4px 0 0">이전에 글로 적은 값: ${esc([p.admit, p.onset].filter((v) => v && !/^\d{4}-\d{2}-\d{2}$/.test(v)).join(" · "))} — 달력에서 고르면 바뀌어요</p>` : ""}
         <input data-pf="cc" value="${esc(p.cc || "")}" placeholder="주호소 (의뢰 시 호소)" style="margin-top:8px">
         <input data-pf="pmh" value="${esc(p.pmh || "")}" placeholder="과거력·기저질환" style="margin-top:8px">
         <input data-pf="precaution" value="${esc(p.precaution || "")}" placeholder="주의사항" style="margin-top:8px">
@@ -4266,6 +4271,15 @@ $("#dlgPatient").addEventListener("click", async (e) => {
   if (b.dataset.c === "rpCopy") {
     const note = rpNotesText(p, chartType);
     copy(`${reportAuto(p, chartType)}${note ? `\n\n${note}` : ""}`, `${reportName(chartType)}를 복사했어요`);
+    (p.reportDone ||= {})[chartType] = today(); save(); renderCard(); return;
+  }
+  if (b.dataset.c === "rpShare") { // 공유 창으로 (카톡 나와의 채팅 등) — 라벨·기록만, 이름 없음
+    const note = rpNotesText(p, chartType);
+    const text = `${reportAuto(p, chartType)}${note ? `\n\n${note}` : ""}`;
+    const title = `${p.label}${who()} ${reportName(chartType)}`;
+    if (native?.shareText) native.shareText(title, text);
+    else if (navigator.share) navigator.share({ title, text }).catch(() => {});
+    else copy(text, "공유를 지원하지 않는 기기라 복사했어요");
     (p.reportDone ||= {})[chartType] = today(); save(); renderCard(); return;
   }
   if (b.dataset.hoai) { await makeHandout(p, b.dataset.hoai); return; }
@@ -4580,7 +4594,11 @@ function aiGate(pid) {
   const p = db.patients.find((x) => x.id === pid);
   const need = o.ai_basis === "per_patient_consent";
   if (!p) { if (need) throw new Error(`${josa(who(), "을", "를")} 정하고 동의를 기록하면 AI를 쓸 수 있어요`); return { org: o.id, ref: null }; }
-  if (need && !activeConsent(p)) throw new Error(`${josa(p.label + who(), "은", "는")} AI 처리 동의 기록이 없어요. ${who()} 카드 › AI 처리 동의에서 남기면 쓸 수 있어요.`);
+  if (need && !activeConsent(p)) { // 동의가 없으면 말로만 알리지 않고 동의 입력 화면을 바로 연다
+    openCard(p.id); consentForm = { method: "", guardian: isKid(), relation: "" }; renderCard();
+    setTimeout(() => $("#consentCard")?.scrollIntoView({ block: "start" }), 120);
+    throw new Error(`${josa(p.label + who(), "은", "는")} AI 처리 동의 기록이 없어요. 여기서 동의를 남기면 바로 쓸 수 있어요.`);
+  }
   return { org: o.id, ref: p.ref || null };
 }
 async function instDenied(status, err, pid) {
