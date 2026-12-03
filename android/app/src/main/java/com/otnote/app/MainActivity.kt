@@ -334,6 +334,51 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread { startActivity(Intent.createChooser(send, "오늘 일지 보내기")) }
         }
 
+        /** 환자·보호자용 보고서 그림(PNG base64 배열)을 사진첩에 저장하거나(share=false) 공유 창으로 넘긴다. 앱이 직접 보내지 않는다.
+         *  공유는 FileProvider가 있는 병원판만 된다(개인판은 실패로 알린다). 사진첩 저장은 Android 10 이상. 결과는 otOnExport(성공, 공유). */
+        @JavascriptInterface
+        fun exportImages(title: String, pngsJson: String, share: Boolean) = runOnUiThread {
+            val ok = runCatching {
+                val arr = org.json.JSONArray(pngsJson)
+                val uris = ArrayList<Uri>()
+                val dir = File(cacheDir, "charts").apply { mkdirs(); listFiles()?.forEach { if (it.name.startsWith("report-")) it.delete() } }
+                for (i in 0 until arr.length()) {
+                    val bytes = Base64.decode(arr.getString(i), Base64.DEFAULT)
+                    if (share) {
+                        val f = File(dir, "report-${i + 1}.png"); f.writeBytes(bytes)
+                        uris += FileProvider.getUriForFile(this@MainActivity, "$packageName.charts", f)
+                    } else {
+                        val v = android.content.ContentValues().apply {
+                            put(MediaStore.Images.Media.DISPLAY_NAME, "$title-${i + 1}.png")
+                            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                            if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Rehab")
+                        }
+                        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
+                        contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+                    }
+                }
+                if (share) {
+                    val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                        type = "image/png"
+                        putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                        clipData = ClipData.newRawUri(title, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(send, title))
+                }
+            }.isSuccess
+            js("window.otOnExport && otOnExport($ok, $share)")
+        }
+
+        /** 지금 화면을 인쇄 창으로 넘긴다(웹 쪽 인쇄용 CSS가 보고서 쪽만 남긴다). WebView에서는 window.print()가 동작하지 않는다. */
+        @JavascriptInterface
+        fun printPage(title: String) = runOnUiThread {
+            runCatching {
+                (getSystemService(PRINT_SERVICE) as android.print.PrintManager)
+                    .print(title, web.createPrintDocumentAdapter(title), null)
+            }
+        }
+
         /** 암호로 잠근 백업 파일을 사용자가 고른 곳에 저장한다. 결과는 otOnFileSaved로 알린다. */
         @JavascriptInterface
         fun saveFile(name: String, text: String) = runOnUiThread {

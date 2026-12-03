@@ -212,6 +212,8 @@
   .fee-note { height: 40px; margin-top: 8px; font-size: 12.5px; line-height: 20px; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .fee-note.warn { color: var(--warn); font-weight: 700; }
   .sticky-bar { flex-wrap: wrap; }
+  #printRoot { display: none; }
+  @media print { body > *:not(#printRoot) { display: none !important; } #printRoot { display: block; } #printRoot .pr-page { break-after: page; box-shadow: none; min-height: 90vh; } @page { size: A4 portrait; margin: 14mm; } }
   .bar-why { flex-basis: 100%; margin: 0 0 2px; font-size: 13px; font-weight: 700; color: var(--warn); line-height: 1.4; }
   .info-card { margin: 6px 0 0; padding: 12px 14px; }
   .info-card > summary { list-style: none; cursor: pointer; gap: 12px; }
@@ -1572,6 +1574,7 @@ const RELAY_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIs
 const NOT_READY = "AI 연결을 준비하고 있어요. 탭으로 고른 내용과 메모로 기록은 그대로 남길 수 있어요.";
 
 async function relay(path, body, isForm, pid) {
+  if (pid && db.patients.find((x) => x.id === pid)?.sample) throw new Error("견본(가상) 자료는 AI·서버로 보내지 않아요.");
   const gate = aiGate(pid); // 기관판: 기관 AI 설정·환자별 동의가 없으면 보내기 전에 멈춘다
   if (!(await ensureConsent())) throw new Error("AI 사용에 동의하면 쓸 수 있어요. 탭 기록·복사는 그대로 쓸 수 있어요.");
   if (!isForm && body.text) body = { ...body, text: maskPII(body.text) };
@@ -2122,7 +2125,8 @@ function renderToday() {
   // 처음 쓰는 사람에게: 환자를 요일별로 한 번 등록해 두면 매일 저절로 채워진다는 것만 알려 준다
   let html = !db.patients.length && isToday ? `<div class="card row" style="gap:10px;margin-bottom:12px;background:var(--primary-soft);box-shadow:none;border-color:transparent">
     <img class="tip-face" src="./design/mascot.webp" alt=""><span class="spacer small"><b>처음이세요?</b><br>${whoObj()} 요일·시간별로 한 번 등록해 두면 매일 일정에 저절로 들어가요. 빈 칸을 눌러 ${who()} 표시를 넣어도 돼요.</span>
-    <button class="btn" data-weekhint style="height:36px;padding:0 12px;font-size:13px;flex:none">주간 일정</button></div>` : "";
+    <button class="btn" data-weekhint style="height:36px;padding:0 12px;font-size:13px;flex:none">주간 일정</button></div>
+    <button class="btn block" data-sample style="margin:-4px 0 12px;height:40px;font-size:14px">견본 ${who()}로 둘러보기 (가상 자료)</button>` : "";
   if (!PERSONAL && !inst()?.session && isToday) html += `<div class="card row" style="gap:10px;margin-bottom:12px;border-left:4px solid var(--coach)">
     <span class="spacer small"><b>기관 로그인 전</b> — AI 기능이 잠겨 있어요.</span>
     <button class="btn" data-instlogin style="height:34px;padding:0 12px;font-size:13px;flex:none">로그인</button></div>`;
@@ -3334,6 +3338,7 @@ $("#slots").addEventListener("click", (e) => {
     return;
   }
   if (b?.dataset.weekhint !== undefined) { openWeek(); return; }
+  if (b?.dataset.sample !== undefined) { addSample(); return; }
   if (b?.dataset.pendday) { currentDay = b.dataset.pendday; $("#day").value = currentDay; renderAll(); window.scrollTo({ top: 0 }); return; }
   if (b?.dataset.evening !== undefined) { db.settings.eveningOpen = !db.settings.eveningOpen; save(); renderToday(); return; }
   if (b?.dataset.mk) { openMakeup(b.dataset.mk); return; }
@@ -3486,6 +3491,7 @@ function renderWeek() {
       <div class="seg">${WEEK.map((wd) => { const n = fixedAt(wd).length; return `<button class="${wd === weekDay ? "on" : ""}" data-wday="${wd}">${WD[wd]}${n ? `<small> ${n}</small>` : ""}</button>`; }).join("")}</div>
       ${list.length ? list.map(({ p, time }) => row(p, time)).join("") : `<p class="muted" style="text-align:center;padding:18px 0">${WD[weekDay]}요일에 고정된 일정이 없어요</p>`}
       ${weekEdit && !weekEdit.id ? editorHtml(weekEdit) : `<button class="btn block" data-w="new" style="margin-top:12px">${icon("plus", 18)}${who()} 추가</button>`}
+      ${db.patients.some((p) => p.sample) ? "" : `<button class="btn ghost block" data-w="sample" style="margin-top:8px;font-size:13.5px">견본 ${who()}로 둘러보기 (가상 자료)</button>`}
       ${loose.length ? `<div class="section-title" style="margin-top:18px">요일 미정</div>${loose.map((p) => row(p, "")).join("")}` : ""}
       ${gone.length ? `<details style="margin-top:18px"><summary class="muted" style="cursor:pointer;font-weight:700">${endWord()} ${who()} ${gone.length}명</summary>
         ${gone.map((p) => `<div class="pick-row"><div class="avatar">${esc(p.label.slice(0, 2))}</div>
@@ -3543,6 +3549,7 @@ $("#dlgWeek").addEventListener("click", (e) => {
   }
   const w = b.dataset.w;
   if (w === "close") $("#dlgWeek").close();
+  if (w === "sample") { addSample(); return; }
   if (w === "new") {
     weekEdit = draftOf(null);
     weekEdit.label = freeLabels(1)[0] || "";
@@ -4042,6 +4049,147 @@ $("#dlgHandout").addEventListener("close", () => { // 고치던 중에 닫아도
   hoView = null;
 });
 
+// ---------- 환자·보호자용 치료 보고서 (쪽 단위) ----------
+// 폰 안에 있는 기록·평가·목표와 이미 만든 안내문(AI 초안)으로 쪽을 짠다. 새로 서버에 보내는 것은 없다.
+// 이름은 기관이 허용하고 잠금이 켜진 폰 화면·그림에만 들어간다(namesOn). 앱이 직접 보내지 않고 저장·인쇄·공유 창까지만.
+let prView = null; // { pid, kind: "mid" | "end", ok: Set(확인한 쪽), editing }
+const PR_CSS = `
+.pr-page { position: relative; margin: 0 0 6px; min-height: 420px; padding-bottom: 44px; font-family: system-ui, -apple-system, "Noto Sans KR", sans-serif; }
+.pr-page h1 { font-size: 26px; } .pr-page h2 { margin-top: 4px; font-size: 21px; }
+.pr-page p, .pr-page li { font-size: 17px; }
+.pr-no { position: absolute; right: 18px; bottom: 14px; font-size: 13px; color: #6E7F84; }
+.pr-org { position: absolute; left: 20px; bottom: 14px; font-size: 13px; font-weight: 700; color: #0E7C7B; }
+.pr-cover { padding: 56px 0 30px; text-align: center; }
+.pr-cover .pr-logo { width: 84px; height: 84px; margin: 0 auto 22px; border-radius: 22px; border: 2px dashed #B9C7CA; display: grid; place-items: center; font-size: 12px; color: #6E7F84; }
+.pr-cover h1 { font-size: 30px; line-height: 1.3; } .pr-cover p { color: #3B4D52; }
+.pr-tx { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #F3F7F7; margin: 8px 0; font-size: 17px; }
+.pr-tx span { color: #0E7C7B; font-weight: 700; flex: none; }
+.pr-week { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+.pr-week th, .pr-week td { border: 1.5px solid #B9C7CA; padding: 8px 4px; text-align: center; height: 34px; }
+.pr-week th { background: #F3F7F7; color: #0B5D63; } .pr-week td:first-child { text-align: left; padding-left: 8px; font-weight: 700; }
+.pr-sample { position: absolute; right: 16px; top: 14px; padding: 2px 10px; border-radius: 99px; background: #FFF0F0; color: #C2363B; font-size: 12.5px; font-weight: 800; }`;
+function prPages(p, kind) {
+  const done = sessionsOf(p).filter(({ s }) => s.finalized);
+  const g = db.settings.guide || {}; const org = instOrg()?.name || "";
+  const whoName = (namesOn() && p.name) || `${p.label}${who()}`;
+  const rows = scoreRows(p); const twice = rows.some((x) => x.b);
+  const cmp = p.handout?.compare, care = p.handout?.care;
+  const goals = cmp?.goals?.length ? cmp.goals.slice(0, 3).map((x) => ({ text: x.goal, tag: x.result, note: x.note }))
+    : (p.goals || []).slice(0, 3).map((x) => ({ text: x.text, tag: x.done ? "이루었어요" : "하는 중이에요", note: "" }));
+  const cnt = {};
+  for (const { s } of done) for (const n of new Set([...s.log.items, ...(s.log.acts || []).map((a) => a.name)])) cnt[n] = (cnt[n] || 0) + 1;
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const bar = (v, max) => `<i style="width:${Math.max(4, Math.min(100, (parseFloat(v) / max) * 100))}%"></i>`;
+  const period = `${md(done[0]?.day || p.since)} ~ ${md(p.dischargedAt || done.at(-1)?.day || today())} · ${done.length}회 치료`;
+  const pages = [["cover", `<div class="pr-cover"><div class="pr-logo">기관 로고</div><div class="ho-kicker">${esc(org || guideName())}</div>
+      <h1>${esc(whoName)}님<br>치료 보고서</h1><p>${esc(guideName())} · ${esc(period)}</p><p>${kind === "end" ? `${endWord()} 안내` : "중간 안내"} · ${md(today())}</p></div>`]];
+  if (rows.length) pages.push(["score", `<h2>${twice ? "처음과 지금" : "지금 상태 안내"}</h2>${cmp?.summary ? `<p>${esc(cmp.summary)}</p>` : ""}
+      ${rows.slice(0, 6).map((x) => `<div class="ho-score ${x.dir}"><div class="ho-score-top"><b>${esc(x.name)}</b><span>${x.b ? `처음 <em>${esc(x.a.v)}</em> → 지금 <strong>${esc(x.b.v)}</strong>` : `<strong>${esc(x.a.v)}</strong>`}${x.max ? ` / ${x.max}` : ` ${esc(x.unit)}`}${x.dir === "up" ? ` <span class="ho-up">▲ 좋아졌어요</span>` : ""}</span></div>
+        ${x.max ? `<div class="ho-bars"><div class="ho-bar before">${bar(x.a.v, x.max)}</div>${x.b ? `<div class="ho-bar after">${bar(x.b.v, x.max)}</div>` : ""}</div>` : ""}</div>`).join("")}
+      <p style="font-size:14.5px;color:#3B4D52">점수의 뜻은 담당 선생님이 설명해 드려요.${twice ? "" : " 다음 평가 뒤에 처음과 비교해 드려요."}</p>`]);
+  if (goals.length) pages.push(["goal", `<h2>함께 정한 목표</h2>${goals.map((x) => `<div class="ho-goal"><span class="ho-badge ${x.tag === "이루었어요" ? "done" : x.tag === "거의 다 왔어요" ? "near" : ""}">${esc(x.tag)}</span><div><b>${esc(x.text)}</b>${x.note ? `<br>${esc(x.note)}` : ""}</div></div>`).join("")}`]);
+  if (top.length) pages.push(["tx", `<h2>이렇게 치료했어요</h2><p>${esc(period)}</p>${top.map(([n, c]) => `<div class="pr-tx"><b>${esc(n)}</b><span>${c}회</span></div>`).join("")}
+      ${cmp?.changes?.length ? `<h2 style="margin-top:18px">생활에서 달라진 점</h2>${cmp.changes.slice(0, 3).map((c) => `<div class="ho-change"><b>${esc(c.area)}</b><div class="ho-ba"><div><span>처음</span>${esc(c.before)}</div><div class="now"><span>지금</span>${esc(c.after)}</div></div></div>`).join("")}` : ""}`]);
+  if (kind === "end") {
+    if (care?.sections?.length || care?.warning_signs?.length) pages.push(["care", `<h2>${endWord()} 후 안내</h2>${care.summary ? `<p>${esc(care.summary)}</p>` : ""}
+      ${(care.sections || []).map((x) => `<p style="margin-top:12px"><b>${esc(x.title)}</b></p><ul>${x.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`).join("")}
+      ${care.warning_signs?.length ? `<div class="ho-warn"><h2>${isCenter() ? "이럴 때는 상담하세요" : "이럴 때는 바로 연락하세요"}</h2><ul>${care.warning_signs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}`]);
+    const hp = (care?.home_program || []).slice(0, 3);
+    if (hp.length) pages.push(["home", `<h2>집에서 하는 ${isCenter() ? "놀이·활동" : "운동"} ${hp.length}가지</h2><ol class="ho-prog">${hp.map((x) => `<li><b>${esc(x.name)}</b> <span class="ho-amt">${esc(x.amount)}</span><br>${esc(x.how)}</li>`).join("")}</ol>
+      <table class="pr-week"><tr><th>한 날에 ○</th>${["월", "화", "수", "목", "금", "토", "일"].map((d) => `<th>${d}</th>`).join("")}</tr>
+      ${hp.map((x) => `<tr><td>${esc(x.name)}</td>${"<td></td>".repeat(7)}</tr>`).join("")}</table>`]);
+    if (g.place || g.contact) pages.push(["contact", `<h2>궁금한 점이 있으면</h2>${g.place ? `<p><b>${esc(g.place)}</b></p>` : ""}${g.contact ? `<p>문의: ${esc(g.contact)}</p>` : ""}<p style="color:#3B4D52">이 보고서는 치료 경과를 쉽게 설명해 드리기 위한 안내 자료예요. 진단·처방은 담당 의사와 상의해 주세요.</p>`]);
+  }
+  const ed = p.patientReport?.[kind] || {};
+  return pages.map(([k, html], i) => ({ k, html: `${p.sample ? `<div class="pr-sample">견본 · 가상 자료</div>` : ""}<div class="pr-in">${ed[k] || html}</div>${org ? `<div class="pr-org">${esc(org)}</div>` : ""}<div class="pr-no">${i + 1} / ${pages.length}</div>` }));
+}
+function openPatientReport(p, kind) { prView = { pid: p.id, kind, ok: new Set(), editing: false }; renderPatientReport(); if (!$("#dlgHandout").open) $("#dlgHandout").showModal(); $("#dlgHandout").scrollTo({ top: 0 }); }
+function renderPatientReport() {
+  const p = db.patients.find((x) => x.id === prView.pid); const pages = prPages(p, prView.kind);
+  const all = pages.every((x) => prView.ok.has(x.k)); const dis = all && !prView.editing ? "" : "disabled";
+  $("#dlgHandout").innerHTML = `<div class="full-head"><div class="wrap row">
+      <button class="icon-btn" data-pr="close" aria-label="뒤로">${icon("back")}</button>
+      <div class="spacer" style="text-align:center"><b>치료 보고서 · ${prView.kind === "end" ? `${endWord()}용` : "중간용"}</b></div>
+      <button class="btn ghost" data-pr="edit" style="height:36px;padding:0 6px;font-size:14px">${prView.editing ? "고치기 끝" : "고치기"}</button></div></div>
+    <div class="full-body"><style>${HO_CSS}${PR_CSS}</style>
+      <p class="muted small" style="margin:4px 0 10px">${prView.editing ? `<b style="color:var(--primary)">글자를 눌러 바로 고치세요. 다 고치면 위의 '고치기 끝'을 눌러요.</b>` : `${who()}·보호자께 드리는 ${pages.length}쪽 자료예요. <b>쪽마다 내용을 확인하고 체크</b>해야 내보낼 수 있어요. 자료가 없는 쪽은 만들지 않아요.`}</p>
+      <div id="prPages">${pages.map((x) => `<section class="ho pr-page ${prView.editing ? "editing" : ""}" data-page="${x.k}">${x.html}</section>
+        <label class="row small" style="gap:8px;margin:6px 2px 18px;font-weight:700"><input type="checkbox" data-prok="${x.k}" ${prView.ok.has(x.k) ? "checked" : ""} ${prView.editing ? "disabled" : ""} style="width:20px;height:20px;flex:none">이 쪽 확인했어요</label>`).join("")}</div>
+      <p class="muted small" style="margin:0 0 6px">이 자료에는 ${who()} 정보가 들어 있어요. 앱이 직접 보내지 않아요. 전달은 기관 방침에 따라 주세요. 회복을 단정하는 말(완치 등)은 쓰지 않아요.${p.patientReport?.[prView.kind] ? ` <button class="btn ghost" data-pr="reset" style="height:28px;padding:0 4px;font-size:13px">처음 내용으로 되돌리기</button>` : ""}</p>
+      <div class="sticky-bar"><button class="btn" data-pr="png" style="flex:1" ${dis}>이미지 저장</button><button class="btn" data-pr="print" style="flex:1" ${dis}>인쇄</button><button class="btn primary" data-pr="share" style="flex:1" ${dis}>공유</button></div>
+    </div>`;
+  if (prView.editing) for (const el of $("#dlgHandout").querySelectorAll(".pr-in")) el.contentEditable = "true";
+}
+function prKeepEdits() { // 고친 쪽만 남긴다(안 고친 쪽은 기록이 바뀌면 따라 바뀌게)
+  const p = db.patients.find((x) => x.id === prView.pid); const base = Object.fromEntries(prPages({ ...p, patientReport: null }, prView.kind).map((x) => [x.k, x.html]));
+  for (const sec of $("#dlgHandout").querySelectorAll(".pr-page")) { const k = sec.dataset.page; const html = sec.querySelector(".pr-in").innerHTML;
+    const tmp = document.createElement("div"); tmp.innerHTML = base[k] || ""; if (html !== tmp.querySelector(".pr-in")?.innerHTML) ((p.patientReport ||= {})[prView.kind] ||= {})[k] = html; }
+  save();
+}
+/** 쪽 하나를 PNG로: 외부 라이브러리 없이 SVG foreignObject로 감싸 캔버스에 그린다. 못 그리는 기기(일부 iOS)에서는 null */
+async function prPng(el) {
+  const w = el.offsetWidth, h = el.offsetHeight, k = 3;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * k}" height="${h * k}" viewBox="0 0 ${w} ${h}"><foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px"><style>${HO_CSS}${PR_CSS}.ho{box-shadow:none;border-radius:0;box-sizing:border-box;width:${w}px;min-height:${h}px;margin:0}</style>${new XMLSerializer().serializeToString(el)}</div></foreignObject></svg>`;
+  try {
+    const img = new Image(); img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`; await img.decode();
+    const c = document.createElement("canvas"); c.width = w * k; c.height = h * k; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
+    return c.toDataURL("image/png");
+  } catch { return null; }
+}
+window.otOnExport = (ok, share) => toast(ok ? (share ? "공유 창을 열었어요" : "사진첩에 저장했어요") : "저장하지 못했어요. '공유'나 '인쇄'를 써 주세요");
+$("#dlgHandout").addEventListener("change", (e) => { const k = e.target.dataset?.prok; if (!k || !prView) return; e.target.checked ? prView.ok.add(k) : prView.ok.delete(k); const top = $("#dlgHandout").scrollTop; renderPatientReport(); $("#dlgHandout").scrollTop = top; });
+$("#dlgHandout").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-pr]"); if (!b || !prView) return;
+  const p = db.patients.find((x) => x.id === prView.pid); const x = b.dataset.pr;
+  if (x === "close") { $("#dlgHandout").close(); return; }
+  if (x === "edit") { if (prView.editing) { prKeepEdits(); prView.ok.clear(); toast("고친 내용을 저장했어요. 쪽마다 다시 확인해 주세요"); } prView.editing = !prView.editing; renderPatientReport(); return; }
+  if (x === "reset") { delete p.patientReport[prView.kind]; save(); prView.ok.clear(); prView.editing = false; renderPatientReport(); return; }
+  if (!b.dataset.confirm) { b.dataset.confirm = "1"; toast(`이 ${x === "print" ? "인쇄물" : "이미지"}에는 ${who()} 정보가 들어 있어요. 전달은 기관 방침에 따라 주세요. 한 번 더 누르면 진행해요`); return; }
+  delete b.dataset.confirm;
+  const title = `${p.label}${who()} 치료 보고서`; // 파일 이름에는 표시만 쓴다(이름은 그림 안에만)
+  const secs = [...$("#dlgHandout").querySelectorAll(".pr-page")];
+  if (x === "print") {
+    $("#printRoot")?.remove(); const root = document.createElement("div"); root.id = "printRoot";
+    root.innerHTML = `<style>${HO_CSS}${PR_CSS}</style>${secs.map((s) => s.outerHTML).join("")}`; document.body.appendChild(root);
+    if (native?.printPage) native.printPage(title); else { window.print(); }
+    return;
+  }
+  const pngs = []; for (const s of secs) { const u = await prPng(s); if (!u) { toast("이 기기에서는 이미지로 만들 수 없어요. '인쇄'를 써 주세요"); return; } pngs.push(u); }
+  if (native?.exportImages) { native.exportImages(title, JSON.stringify(pngs.map((u) => u.split(",")[1])), x === "share"); return; }
+  const files = await Promise.all(pngs.map(async (u, i) => new File([await (await fetch(u)).blob()], `${title}-${i + 1}.png`, { type: "image/png" })));
+  if (x === "share" && navigator.canShare?.({ files })) { navigator.share({ files, title }).catch(() => {}); return; }
+  for (const f of files) { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+  toast(`이미지 ${files.length}장을 저장했어요`);
+});
+$("#dlgHandout").addEventListener("close", () => { if (prView?.editing) prKeepEdits(); prView = null; });
+
+// ---------- 견본 환자: 가상 자료로 화면을 둘러본다. AI·서버로는 보내지 않는다(relay에서 막음) ----------
+function addSample() {
+  let p = db.patients.find((x) => x.sample);
+  if (!p) {
+    const kid = isKid(); const items = LOG_ITEMS[role()].slice(0, 3);
+    const it = catalog().flatMap((g) => g.items).find((x) => x.max && !x.table && !x.text) || { name: "수행 점수", max: 10 };
+    p = { id: uid(), label: "견본", sample: true, role: role(), active: true, since: addDays(today(), -28), dx: "가상 사례", alias: "가상 자료", precaution: "", slots: [], notes: [], evals: [], consents: [],
+      cc: kid ? "혼자 숟가락질이 어려워요" : "혼자 옷 입기가 어려워요",
+      goals: [{ type: "단기", text: kid ? "2주 안에 숟가락으로 5번 스스로 떠먹기" : "2주 안에 지켜보는 가운데 윗옷 혼자 입기", done: true }, { type: "장기", text: kid ? "한 끼를 스스로 먹기" : "아침 준비를 혼자 마치기", done: false }],
+      handout: { care: { day: today(), summary: "그동안 연습한 것을 집에서도 이어 가시면 좋아요. (견본 문구)", sections: [{ title: "생활에서 지켜 주세요", items: ["서두르지 않고 한 단계씩 해요", "잘한 점을 먼저 말해 주세요"] }],
+        home_program: [{ name: "앉아서 팔 뻗기", amount: "하루 10번", how: "의자에 바르게 앉아 앞의 물건을 천천히 잡아요." }, { name: "단추 끼우기 연습", amount: "하루 5분", how: "큰 단추부터 시작해요." }, { name: "일어서기 연습", amount: "하루 10번", how: "식탁을 잡고 천천히 일어났다 앉아요." }],
+        warning_signs: ["갑자기 힘이 빠지거나 어지러울 때", "통증이 심해질 때"] } } };
+    db.patients.push(p);
+    [[-28, 0.4], [-14, null], [-1, 0.65]].forEach(([d, sc], i) => { const day = addDays(today(), d); if (!db.days[day]) db.days[day] = { sessions: buildSlots(day) };
+      const s = { ...newSlot("15:00"), pid: p.id, label: p.label, dx: p.dx, status: "final", finalized: true, sample: true };
+      Object.assign(s.log, { items, minutes: "30", assist: kid ? ["부분 신체 촉구", "언어 촉구", "독립"][i] : ["mod A", "min A", "SBA"][i], note: "견본 기록이에요." });
+      if (sc) s.tools.push({ name: it.name, max: it.max, unit: it.unit || "", score: String(Math.round(it.max * sc)), note: "", text: false, norm: "", areas: [] });
+      db.days[day].sessions.push(s); });
+    save();
+  }
+  for (const id of ["#dlgWeek"]) if ($(id).open) $(id).close();
+  openCard(p.id); toast("견본(가상) 자료예요. AI·서버로 보내지 않아요");
+}
+function removeSample(p) {
+  for (const d of Object.values(db.days)) d.sessions = d.sessions.filter((s) => s.pid !== p.id);
+  db.patients = db.patients.filter((x) => x.id !== p.id); save();
+}
 
 const guideName = () => ({ SI: "감각통합치료" }[role()] || ROLE[role()].name);
 // ---------- 입원·중간·퇴원 보고서 ----------
@@ -4423,6 +4571,10 @@ function renderCard() {
       ${isCenter() ? (aiOn() ? reportCard(p) : `<div class="card"><div class="row"><b>월간 경과 보고서</b><span class="spacer"></span><span class="muted small">보호자·센터 제출용</span></div>${aiLockBtn("월간 보고서 초안 만들기")}</div>`) : ""}
       ${aiOn() ? handoutCard(p) : `<div class="card"><div class="row"><b>👨‍👩‍👧 보호자 안내문</b><span class="spacer"></span><span class="muted small">쉬운 말로 설명</span></div>${aiLockBtn("보호자 안내문 만들기")}</div>`}
 
+      ${sessionsOf(p).some(({ s }) => s.finalized) ? `<div class="card" data-area="report"><div class="row"><b>📘 ${who()}·보호자용 치료 보고서</b><span class="spacer"></span><span class="muted small">쪽 단위 · 이미지·인쇄</span></div>
+        <p class="muted small" style="margin:8px 0 0">표지·${evalDays(p).length > 1 ? "처음과 지금" : "지금 상태"}·목표·치료 내용을 큰 글씨로 정리해요. ${endWord()}용은 위 안내문(${hoLabel("care")})을 만들어 두면 집 운동·주간 체크표까지 들어가요. 쪽마다 확인한 뒤에만 내보낼 수 있어요.</p>
+        <div class="row" style="gap:8px;margin-top:8px"><button class="btn" data-c="prMid" style="flex:1">중간용 보기</button><button class="btn primary" data-c="prEnd" style="flex:1">${endWord()}용 보기</button></div></div>` : ""}
+      ${p.sample ? `<button class="btn block" data-c="sampleDel" style="margin:0 0 10px;color:var(--rec)">견본 자료 지우기</button>` : ""}
       ${consentCard(p)}
       ${saveBtn()}
       ${p.active ? `<button class="btn block" data-c="schedule" style="margin-top:10px">${icon("cal", 16)}요일·시간 수정</button>
@@ -4468,6 +4620,8 @@ $("#dlgPatient").addEventListener("click", async (e) => {
   const p = db.patients.find((x) => x.id === cardFor); if (!p) return;
   if (b.dataset.gedit) { goalEdit = +b.dataset.gedit; renderCard(); const el = $("#dlgPatient [data-gtext]"); el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); return; }
   if (b.dataset.gcycle) { const g = p.goals[+b.dataset.gcycle]; const ts = goalTypes(); g.type = ts[(ts.indexOf(g.type) + 1) % ts.length]; save(); renderCard(); return; } // 종류(단기·장기…) 바꾸기
+  if (b.dataset.c === "prMid" || b.dataset.c === "prEnd") { openPatientReport(p, b.dataset.c === "prEnd" ? "end" : "mid"); return; }
+  if (b.dataset.c === "sampleDel") { $("#dlgPatient").close(); removeSample(p); renderToday(); toast("견본 자료를 지웠어요"); return; }
   if (b.dataset.c === "toConsent") { $("#consentCard")?.scrollIntoView({ block: "start" }); return; }
   if (b.dataset.c === "svCopy") { if (p.supervision) copy(supervisionText(p.supervision), "케이스 상담 결과를 복사했어요"); return; }
   if (b.dataset.pcopy) { const x = p.papers?.items?.[+b.dataset.pcopy]; if (x) copy(paperText(x), "논문 요약을 복사했어요"); return; }
