@@ -122,6 +122,7 @@ Cowork(Claude 웹) 세션에서 해 온 개발을 Claude Code에서 그대로 �
 - edge function `ai`(`server/functions/ai/index.ts`): Anthropic API(기본) 또는 Bedrock(`AI_PROVIDER=bedrock`, 서울, 도구 호출 강제로 같은 스키마) — **Bedrock 미확인**(키 없음). STT는 OpenAI `gpt-4o-mini-transcribe`(+임상 약어 힌트)→실패 시 `whisper-1`(미국; 국내 전환 대기).
 - 모델 표 `MODELS`: basic — cheap Haiku 5.5 / write Sonnet 5.5 low / think Sonnet 5.5 low; pro — cheap Sonnet 5.5 low / write Sonnet 5.5 medium / think **Sonnet 5.5 medium**(2026-11-04 Opus 제거 — 수지타산, 운영 미배포). `planCtx`(AsyncLocalStorage)로 `instGate`가 읽은 등급을 `askJson`까지 전달.
 - 배포 상태(2026-11-04):
+  - **2026-12-03 저녁: 운영 `ai` = v26, `ai-next` = v12 (커밋 `282ee1d`: papers 한 줄 한 문장·cite 태그 지우기, "배포 허용" 받음).**
   - **2026-12-03: 운영 `ai` = v25, `ai-next` = v10 (커밋 `8e3bf5a`, 프롬프트만 바뀜 — SOAP 규칙·상담 2개·코치 2개·논문 5줄).** 아래는 그 전 기록.
   - 운영 `ai` = **v23**(커밋 `770e1ac`: papers 10줄·대상자 일치 우선·공개 초록 링크 강제, smoke 200, 2026-12-01 "배포 허용"). 시험 함수 `ai-next` = **v7**(같은 커밋). ※ 2026-12-01 Anthropic API 키 401로 AI 전체 중단됐었음 — 새 키로 교체(secrets `ANTHROPIC_API_KEY`), 키가 채팅에 노출돼 추후 폐기·재발급 권고함.
   - 배포 방식: 한 줄 shim `import "https://raw.githubusercontent.com/otdasol/rehab-note/<SHA>/server/functions/ai/index.ts";` → `ai-next` → Actions `ai-smoke` → `ai`. Claude 세션에서는 사용자가 "배포 허용"이라고 해야 운영 배포.
