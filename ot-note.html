@@ -2856,7 +2856,7 @@ function renderSheetInner() {
   const labels = [...new Set([...used.sort((a, b) => a.length - b.length || a.localeCompare(b)), ...freeLabels(4)])];
   const p = patientOf(s);
   // 임상 순서대로: 평가 → SOAP → 치료기록 → 보고서. 평가·SOAP은 가끔, 치료기록은 매일이라 기본 탭은 치료기록.
-  const tabs = [["eval", `평가${s.tools.length ? ` ${s.tools.length}` : ""}`, "ruler"], ["soap", "SOAP", "doc"], ["record", "치료기록", "edit"], ["report", "보고서", "report"]];
+  const tabs = [["record", "치료기록", "edit"], ["eval", `평가${s.tools.length ? ` ${s.tools.length}` : ""}`, "ruler"], ["soap", "SOAP", "doc"], ["report", "보고서", "report"]];
   const AREA_HEAD = { record: ["Record", "치료기록", "수가와 치료를 누르면 글이 돼요"], eval: ["Assessment", "평가", "평가한 날만 · 도구 이름과 점수"], soap: ["SOAP note", "SOAP", "평가가 있으면 자동으로 채워져요 · 케이스 스터디용"] };
   $("#sheet").dataset.area = sheetTab;
   $("#sheet").innerHTML = `
