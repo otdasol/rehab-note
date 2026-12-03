@@ -661,7 +661,7 @@
       <button class="role-card kid-role" data-role="ART"><span class="emo">🎨</span><span><b>미술치료</b><br><span class="muted small">그림 평가 · 정서 표현</span></span></button>
       <button class="role-card kid-role" data-role="COG"><span class="emo">🧩</span><span><b>인지치료</b><br><span class="muted small">주의 · 기억 · 문제해결</span></span></button>
     </div>
-    <p class="muted small" style="margin-top:24px">환자 이름·등록번호는 앱에 저장하지 않아요. 모든 기록은 이 휴대폰 안에만 있어요.</p>
+    <p class="muted small" id="splashPriv" style="margin-top:24px">환자 이름·등록번호는 앱에 저장하지 않아요. 모든 기록은 이 휴대폰 안에만 있어요.</p>
   </div>
   <div class="full-body" id="onboardInst" hidden style="padding-top:calc(48px + env(safe-area-inset-top))">
     <div class="brand" style="font-size:22px"><img class="logo" src="./design/logo.png" alt="" style="width:40px;height:40px;border-radius:12px">AI Rehab노트</div>
@@ -740,6 +740,11 @@
     <div class="field" style="margin-top:14px">앱 잠금
       <div class="row" style="gap:8px;margin-top:6px"><span class="spacer small muted" id="lockInfo"></span><button class="btn" id="btnLock">켜기</button></div>
       <div class="chips" id="lockAfter" style="margin-top:8px;align-items:center" hidden></div>
+    </div>
+    <div class="field" id="nameSet" style="margin-top:14px">환자 이름
+      <label class="switch" style="margin:8px 0 0"><input type="checkbox" id="nameFull">목록에서도 이름 전체 보기</label>
+      <label class="switch" style="margin:8px 0 0"><input type="checkbox" id="copyName">복사하는 글에 이름 넣기</label>
+      <p class="muted small" style="margin:6px 0 0">이름은 이 기기 안에만 저장돼요. 목록에서는 가운데 글자를 가려요(박O솔). 서버·AI·PC 받기함으로는 보내지 않아요.</p>
     </div>
     <div class="field" style="margin-top:14px">오래된 기록 정리
       <div class="row" style="gap:8px;margin-top:6px"><span class="spacer small muted" id="purgeInfo"></span><button class="btn" id="btnPurge">지우기</button></div>
@@ -1192,9 +1197,60 @@ const LABEL_SEQ = [...ABC, ...ABC.flatMap((a) => ABC.map((b) => a + b))];
 /** 지금 쓰지 않는 표시를 앞에서부터 n개 */
 const freeLabels = (n) => { const used = new Set(activePatients().map((p) => p.label)); return LABEL_SEQ.filter((x) => !used.has(x)).slice(0, n); };
 const patientOf = (s) => (s.pid && db.patients.find((p) => p.id === s.pid)) || null;
-// 기관이 허용하고 앱 잠금이 켜졌을 때만 이름을 폰 화면에 보여 준다. 이름은 기록 글·전송·복사본에 절대 넣지 않는다(라벨만).
+// 환자 이름은 기기 안에만 둔다(기관이 켜고 앱 잠금이 켜졌을 때). 서버·AI·PC로는 숨은 표시(label, 자동 A·B…)만 나간다.
 const namesOn = () => !PERSONAL && !!instOrg()?.show_names && lockOn();
-const pname = (x) => { if (!namesOn()) return ""; const p = x?.pid ? patientOf(x) : x; return p?.name ? ` <span class="pname">${esc(p.name)}</span>` : ""; };
+// 안드로이드는 저장 전체가 Vault로 잠기므로 p.name에, 웹판은 PIN에서 만든 키로 잠근 묶음(settings.namesEnc)에 둔다.
+let webNames = {}, nameKey = null; // 웹판: 잠금을 풀어야 채워진다
+const nameOf = (p) => (!p ? "" : vaultOn() ? p.name || "" : webNames[p.id] || "");
+function setName(p, v) {
+  v = v.trim().slice(0, 30);
+  if (vaultOn()) { if (v) p.name = v; else delete p.name; save(); return; }
+  if (v) webNames[p.id] = v; else delete webNames[p.id];
+  sealNames();
+}
+async function sealNames() {
+  if (!nameKey) return;
+  for (const k of Object.keys(webNames)) if (!db.patients.some((p) => p.id === k)) delete webNames[k];
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, nameKey, new TextEncoder().encode(JSON.stringify(webNames)));
+  db.settings.namesEnc = { iv: toB64(iv), data: toB64(new Uint8Array(ct)) }; save();
+}
+/** 웹판: PIN을 맞게 넣었을 때(잠금 풀기·새로 정하기) 이름 묶음을 연다. PIN을 잊으면 이름만 못 연다(기록은 표시로 남는다). */
+async function openNames(pin) {
+  if (vaultOn()) return;
+  // shortcut: PIN 4자리라 저장소를 통째로 빼내 1만 번 대입하면 풀린다, 자릿수를 늘릴 때 같이 강화
+  nameKey = await backupKey(pin, new TextEncoder().encode(`names:${db.settings.deviceId}`));
+  const f = db.settings.namesEnc;
+  if (f) try { webNames = { ...JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(f.iv) }, nameKey, fromB64(f.data)))), ...webNames }; } catch { /* PIN이 바뀌었으면 옛 이름은 열 수 없다 */ }
+  for (const p of db.patients) if (p.name) { webNames[p.id] ||= p.name; delete p.name; } // 0.50까지 웹판에 평문으로 있던 이름을 옮긴다
+  if (f || Object.keys(webNames).length) await sealNames();
+  renderAll();
+}
+const maskName = (n) => { const c = [...n]; return c.length < 2 ? n : c.length === 2 ? `${c[0]}O` : c[0] + "O".repeat(c.length - 2) + c.at(-1); };
+/** 화면에 보이는 환자 이름(글). 여러 명이 보이는 목록은 가운데를 가리고, 환자 한 명 화면(full)은 전체. 이름이 없으면 표시(A환자). */
+const nm = (x, full) => {
+  const p = x?.pid ? patientOf(x) : x?.id && x.slots ? x : null; const n = namesOn() ? nameOf(p) : "";
+  if (!n) return x?.label ? `${x.label}${who()}` : who();
+  return full || db.settings.nameFull ? n : maskName(n);
+};
+/** 기기 밖으로 나가는 글에서 환자 이름(전체·성 뺀 이름)을 "대상자"로 바꾼다. */
+function scrubNames(t) {
+  const ns = new Set();
+  for (const p of db.patients) { const n = nameOf(p).trim(); if ([...n].length < 2) continue; ns.add(n); const g = [...n].slice(1).join("").trim(); if ([...g].length >= 2) ns.add(g); }
+  for (const n of [...ns].sort((a, b) => b.length - a.length)) t = t.split(n).join("대상자");
+  return t;
+}
+const scrubDeep = (v) => (typeof v === "string" ? scrubNames(v) : Array.isArray(v) ? v.map(scrubDeep) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrubDeep(x)])) : v);
+/** 복사 글의 표시(A환자)를 이름으로 바꾼다 — 설정 '복사하는 글에 이름 넣기'를 켰을 때만, 클립보드에만. */
+function withNames(t) {
+  for (const p of [...db.patients].sort((a, b) => b.label.length - a.label.length)) { const n = nameOf(p); if (!n || !p.label) continue;
+    t = t.replace(new RegExp(`(?<![A-Za-z0-9])${p.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${who()}`, "g"), () => n); }
+  return t;
+}
+const nameHint = () => (namesOn() ? "이름은 이 기기 안에만 저장돼요. 서버·AI·PC로는 보내지 않아요."
+  : !lockOn() ? "설정에서 앱 잠금을 켜면 이름을 적을 수 있어요. 지금은 자동 표시(A, B…)로 만들어요."
+  : !instOrg() ? "기관에 연결하면 이름을 적을 수 있어요. 지금은 자동 표시(A, B…)로 만들어요."
+  : "기관 관리자가 '환자 이름 사용'을 켜면 이름을 적을 수 있어요. 지금은 자동 표시(A, B…)로 만들어요.");
 const fillFrom = (s, p) => Object.assign(s, { pid: p.id, label: p.label, dx: p.dx, alias: p.alias, precaution: p.precaution });
 const fixedAt = (wd, only) => activePatients().filter((p) => !only || p.id === only)
   .flatMap((p) => p.slots.filter((x) => x.wd === wd).map((x) => ({ p, time: x.time })))
@@ -1268,7 +1324,7 @@ function linkPatient(s) {
     slots: sortWd(isCenter() ? [wd] : [1, 2, 3, 4, 5, wd].filter((x, i, a) => a.indexOf(x) === i)).map((w) => ({ wd: w, time: s.time })),
     ...(isCenter() ? { pay: PAY_TYPES[0] } : {}), ...instTag() };
   db.patients.push(p); s.pid = p.id; syncFixed(p.id);
-  toast(`${label}${whoObj()} ${weekSummary(p)}에 고정했어요. 평가 → SOAP → 치료기록 순서로 쓰면 돼요.`);
+  toast(`새 ${whoObj()} ${weekSummary(p)}에 고정했어요. 평가 → SOAP → 치료기록 순서로 쓰면 돼요.`);
 }
 function discharge(p) {
   if (!p.active) return;
@@ -1276,7 +1332,8 @@ function discharge(p) {
   syncFixed(p.id); syncRef(p);
 }
 function readmit(p) {
-  Object.assign(p, { active: true, dischargedAt: null, slots: p.lastSlots || [] });
+  if (activePatients().some((x) => x.label === p.label && x.id !== p.id)) p.label = freeLabels(1)[0] || `P${db.patients.length + 1}`;
+  Object.assign(p, { active: true, dischargedAt: null, slots: p.lastSlots || [] }); propagate(p);
   syncFixed(p.id); syncRef(p);
 }
 
@@ -1568,7 +1625,7 @@ const EDITION = new URLSearchParams(location.search).get("edition") === "hospita
 const PERSONAL = EDITION === "personal";
 if (!PERSONAL) document.querySelectorAll("img.logo").forEach((im) => { im.src = "./design/logo-ai.png"; }); // AI Rehab노트는 선글라스 로고
 document.documentElement.classList.toggle("personal", PERSONAL);
-if (!PERSONAL) { document.title = "AI Rehab노트"; document.querySelectorAll(".brand").forEach((b) => b.childNodes.forEach((n) => { if (n.nodeType === 3 && n.textContent.trim() === "Rehab노트") n.textContent = "AI Rehab노트"; })); }
+if (!PERSONAL) { document.title = "AI Rehab노트"; document.getElementById("splashPriv").textContent = "환자 이름은 이 기기 안에만 저장되고 서버·AI로 보내지 않아요. 등록번호·연락처는 받지 않아요."; document.querySelectorAll(".brand").forEach((b) => b.childNodes.forEach((n) => { if (n.nodeType === 3 && n.textContent.trim() === "Rehab노트") n.textContent = "AI Rehab노트"; })); }
 const RELAY_URL = "https://orlabcbhnarulribebvy.supabase.co/functions/v1/ai";
 const RELAY_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9ybGFiY2JobmFydWxyaWJlYnZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI4Mzk5NTEsImV4cCI6MjEwODQxNTk1MX0.Y0hTTjjhm7qIXmxcry3rur4YCjFyzCE_Skx7RMfYKWw";
 const NOT_READY = "AI 연결을 준비하고 있어요. 탭으로 고른 내용과 메모로 기록은 그대로 남길 수 있어요.";
@@ -1577,6 +1634,7 @@ async function relay(path, body, isForm, pid) {
   if (pid && db.patients.find((x) => x.id === pid)?.sample) throw new Error("견본(가상) 자료는 AI·서버로 보내지 않아요.");
   const gate = aiGate(pid); // 기관판: 기관 AI 설정·환자별 동의가 없으면 보내기 전에 멈춘다
   if (!(await ensureConsent())) throw new Error("AI 사용에 동의하면 쓸 수 있어요. 탭 기록·복사는 그대로 쓸 수 있어요.");
+  if (!isForm) body = scrubDeep(body); // 이름은 기기 밖으로 나가지 않는다 — 본문 어느 칸에 있든 "대상자"로
   if (!isForm && body.text) body = { ...body, text: maskPII(body.text) };
   const instH = gate ? { "x-inst-token": await instToken(), "x-org-id": gate.org, ...(gate.ref ? { "x-patient-ref": gate.ref } : {}) } : {};
   let res;
@@ -2144,7 +2202,7 @@ function renderToday() {
       <div class="slot-time">${esc(s.time)}${consentChipHtml(s)}</div>
       <div class="slot-card st-${s.status} ${s.status === "empty" && !s.label ? "empty" : ""} ${s.status === "absent" ? "absent" : ""} ${isNow ? "now" : ""}" data-open="${s.id}">
         <div class="avatar ${avClass(s.label)}">${esc(s.label?.slice(0, 2) || "+")}</div>
-        <div class="slot-main"><div class="slot-name">${esc(slotName(s))}${pname(s)}${s.alias ? ` <span class="alias">${esc(s.alias)}</span>` : ""}${s.kind && s.kind !== "정규" ? ` <span class="pill teal" style="padding:2px 7px">${s.kind}</span>` : ""}${s.role && s.role !== role() && ROLE[s.role] ? ` <span class="pill" style="padding:2px 7px">${esc(ROLE[s.role].short)}</span>` : ""}${s.status !== "absent" && sameTime(s) > 1 ? ` <span class="pill info" style="padding:2px 7px">같은 시간 ${sameTime(s)}명</span>` : ""}${!s.finalized && isDue(patientOf(s)) ? ' <span class="pill warn" style="padding:2px 7px">재평가</span>' : ""}${studentOn() && s.review ? ` <span class="pill ${REVIEW[s.review.status][1]}" style="padding:2px 7px">${REVIEW[s.review.status][0]}</span>` : ""}</div><div class="slot-sub">${esc(slotSub(s))}</div></div>
+        <div class="slot-main"><div class="slot-name">${esc(`${s.time} ${nm(s)}`)}${s.kind && s.kind !== "정규" ? ` <span class="pill teal" style="padding:2px 7px">${s.kind}</span>` : ""}${s.role && s.role !== role() && ROLE[s.role] ? ` <span class="pill" style="padding:2px 7px">${esc(ROLE[s.role].short)}</span>` : ""}${s.status !== "absent" && sameTime(s) > 1 ? ` <span class="pill info" style="padding:2px 7px">같은 시간 ${sameTime(s)}명</span>` : ""}${!s.finalized && isDue(patientOf(s)) ? ' <span class="pill warn" style="padding:2px 7px">재평가</span>' : ""}${studentOn() && s.review ? ` <span class="pill ${REVIEW[s.review.status][1]}" style="padding:2px 7px">${REVIEW[s.review.status][0]}</span>` : ""}</div><div class="slot-sub">${esc(slotSub(s))}</div></div>
         ${s.label && s.status !== "absent" ? `<span class="slot-ico" aria-hidden="true">${ROLE_ART[s.role || role()] || ""}</span>` : ""}
         ${label && !["empty", "final"].includes(s.status) ? `<span class="pill ${cls}">${s.status === "recording" ? '<span class="dot"></span>' : s.status === "busy" ? '<span class="spin" style="width:12px;height:12px;border-width:2px"></span>' : ""}${label}${q ? ` ${q}` : ""}</span>` : ""}
         ${s.status === "final" ? `<button class="start-btn" style="background:var(--primary);color:#fff" data-copyone="${s.id}" aria-label="기록 완료 · 복사">✓ 복사</button>` : ""}
@@ -2203,7 +2261,7 @@ function renderNotes() {
   // 보내기 전에 빠진 사람이 없는지: 환자 표시가 있는데 기록을 완료하지 않은 칸 (결석 제외)
   const notYet = sorted().filter((s) => s.label && !s.finalized && s.status !== "absent");
   const warnHtml = notYet.length ? `<div class="card row owe-card" style="gap:10px">
-    <span class="spacer small"><b>⚠ 아직 기록을 완료하지 않은 ${who()} ${notYet.length}명</b><br>${esc(notYet.slice(0, 5).map((s) => `${s.time} ${s.label}${who()}`).join(", "))}${notYet.length > 5 ? " 외" : ""}</span>
+    <span class="spacer small"><b>⚠ 아직 기록을 완료하지 않은 ${who()} ${notYet.length}명</b><br>${esc(notYet.slice(0, 5).map((s) => `${s.time} ${nm(s)}`).join(", "))}${notYet.length > 5 ? " 외" : ""}</span>
     <button class="btn" data-openslot="${notYet[0].id}" style="height:36px;padding:0 12px;font-size:13px;flex:none">열기</button></div>` : "";
   if (!list.length) {
     $("#notes").innerHTML = warnHtml + `<div class="empty-state"><div class="big"><img src="./design/mascot-desk.webp" alt=""></div><p><b>아직 남긴 기록이 없어요</b></p><p class="small">환자를 눌러 수가와 치료를 탭으로 골라 보세요.</p></div>`;
@@ -2213,7 +2271,7 @@ function renderNotes() {
   $("#notes").innerHTML = warnHtml + (waiting.length ? `<div class="card row" style="gap:10px"><span class="spacer"><b>지도 치료사 확인 대기 ${waiting.length}건</b><br><span class="muted small">지도 치료사가 이 폰에서 PIN으로 확인해요</span></span>
     <button class="btn" data-sendsup style="height:38px;padding:0 12px;font-size:13px">${icon("copy", 15)}복사</button></div>` : "") + list.map((s) => {
     const [label, cls] = STATUS[s.status] || ["", ""];
-    return `<details class="note acc"><summary class="acc-sum row"><b class="acc-title">${esc(slotName(s))}</b>${label ? `<span class="pill ${cls}">${label}</span>` : ""}<span class="spacer"></span>
+    return `<details class="note acc"><summary class="acc-sum row"><b class="acc-title">${esc(`${s.time} ${nm(s)}`)}</b>${label ? `<span class="pill ${cls}">${label}</span>` : ""}<span class="spacer"></span>
       <button class="btn" style="height:34px;padding:0 12px;font-size:13px" data-copyone="${s.id}">${icon("copy", 15)}복사</button><span class="acc-arrow">▾</span></summary>
       <pre class="day-text" style="padding:10px 0 0;max-height:none">${esc(sessionText(s))}</pre></details>`;
   }).join("");
@@ -2229,8 +2287,8 @@ function renderRecbar() {
   }
   bar.classList.add("show"); fab.classList.add("on"); fab.innerHTML = icon("stop");
   const s = findSession(recording.id) || todaySession(recording.id);
-  $("#recWho").textContent = `${slotName(s)} · 말로 남기기`;
-  $("#recHint").textContent = `말하면 이 ${who()}의 치료기록에 입력돼요`;
+  $("#recWho").textContent = `${s.time} ${nm(s, true)} · 말로 남기기`;
+  $("#recHint").textContent = `말하면 이 ${who()}의 치료기록에 입력돼요 · 이름은 말하지 마세요`;
   const tick = () => {
     if (!recording) return;
     const sec = Math.floor((Date.now() - recording.startedAt) / 1000);
@@ -2492,7 +2550,7 @@ function renderReports() {
   const row = (p) => {
     const ev = evalDays(p);
     return `<div class="card rp-pt"><div class="row"><div class="avatar">${esc(p.label.slice(0, 2))}</div>
-        <div class="spacer"><b>${esc(p.label)}${who()}</b>${pname(p)}${p.active ? "" : ` <span class="pill">${endWord()}</span>`}
+        <div class="spacer"><b>${esc(nm(p))}</b>${p.active ? "" : ` <span class="pill">${endWord()}</span>`}
           <div class="muted small">${esc([p.dx, ev.length ? `평가 ${ev.length}회 · 최근 ${md(ev.at(-1).day)}` : "평가 기록 없음"].filter(Boolean).join(" · "))}</div></div></div>
       <div class="rp-pt-btns">${CHARTS.map((t) => `<button class="chip ${reportDoneOf(p, t) ? "on" : ""}" data-rpopen="${p.id}" data-ct="${t}">${reportDoneOf(p, t) ? "✓ " : ""}${REPORT_WORD()[t]}</button>`).join("")}</div></div>`;
   };
@@ -2502,7 +2560,7 @@ function renderReports() {
       ${who()}를 고르고 ① 넣을 회기 → ② 자동으로 채운 내용 확인 → ③ 소견·목표는 단어를 눌러 쓰면 돼요.${PERSONAL ? "" : "<br>AI Rehab노트는 말로 한꺼번에 남기면 AI가 칸별로 나눠 줘요."}</span>
     <button class="btn" data-rpguide style="height:36px;padding:0 12px;font-size:13px;flex:none">알겠어요</button></div>`;
   $("#reportList").innerHTML = guide + (todo.length ? `<div class="card todo-card"><b>📋 써야 할 보고서 ${todo.length}건</b>
-      ${todo.map(([p, t, why]) => `<div class="row todo-row"><span class="spacer"><b>${esc(p.label)}${who()}</b> <span class="muted small">${why}</span></span>
+      ${todo.map(([p, t, why]) => `<div class="row todo-row"><span class="spacer"><b>${esc(nm(p))}</b> <span class="muted small">${why}</span></span>
         <button class="btn primary" data-rpopen="${p.id}" data-ct="${t}" style="height:34px;padding:0 12px;font-size:13px;flex:none">${reportName(t)}</button></div>`).join("")}</div>` : "")
     + (list.length ? list.map(row).join("") : `<div class="empty-state"><p><b>아직 ${who()}가 없어요</b></p><p class="small">오늘 탭의 주간 일정에서 ${who()}를 등록하면 여기서 보고서를 써요.</p></div>`);
 }
@@ -2910,8 +2968,6 @@ function renderSheetInner() {
         </details>`; }).join("")}
       <button class="btn block" data-x="copySoap" ${s.draft ? "" : "disabled"}>${icon("copy", 18)}SOAP 전체 복사</button>`;
   }
-  const used = activePatients().map((x) => x.label).filter(Boolean);
-  const labels = [...new Set([...used.sort((a, b) => a.length - b.length || a.localeCompare(b)), ...freeLabels(4)])];
   const p = patientOf(s);
   // 임상 순서대로: 평가 → SOAP → 치료기록 → 보고서. 평가·SOAP은 가끔, 치료기록은 매일이라 기본 탭은 치료기록.
   const tabs = [["record", "치료기록", "edit"], ["eval", `평가${s.tools.length ? ` ${s.tools.length}` : ""}`, "ruler"], ["soap", "SOAP", "doc"], ["report", "보고서", "report"]];
@@ -2926,26 +2982,24 @@ function renderSheetInner() {
     <div class="full-body">
       ${p ? `<div class="card row" style="gap:10px;margin-bottom:8px;padding:12px 14px">
           <div class="avatar ${avClass(s.label)}" style="width:44px;height:44px;border-radius:14px;font-size:17px;flex:none">${esc(s.label.slice(0, 2))}</div>
-          <div class="spacer" style="min-width:0"><div class="info-name">${esc(`${s.label}${who()}`)}${pname(s)}${isDue(p) ? ' <span class="pill warn">재평가 시기</span>' : ""}</div>
+          <div class="spacer" style="min-width:0"><div class="info-name">${esc(nm(s, true))}${isDue(p) ? ' <span class="pill warn">재평가 시기</span>' : ""}</div>
             <div class="muted small info-sub">${esc([s.dx, history(s).length ? `${sessionNumber(s)}회기` : "첫 회기", p.active ? weekSummary(p) : `${md(p.dischargedAt)} ${endWord()}`].filter(Boolean).join(" · "))}</div></div>
           <button class="btn" data-x="card" style="height:38px;padding:0 12px;font-size:13.5px;flex:none;background:var(--primary);color:#fff">${who()} 정보 ›</button></div>` : ""}
       <details class="card info-card" data-info ${infoOpen ? "open" : ""} ${p ? 'style="padding:10px 14px"' : ""}>
-        <summary class="row">${p ? `<span class="muted small spacer">오늘 칸 수정 · 시간·표시·고정 요일</span><span class="info-more">${infoOpen ? "접기" : "열기 ▾"}</span>` : `
+        <summary class="row">${p ? `<span class="muted small spacer">오늘 칸 수정 · 시간·${who()} 바꾸기</span><span class="info-more">${infoOpen ? "접기" : "열기 ▾"}</span>` : `
           <div class="avatar ${avClass(s.label)}" style="width:46px;height:46px;border-radius:14px;font-size:18px;flex:none">${esc(s.label?.slice(0, 2) || "?")}</div>
-          <div class="spacer" style="min-width:0"><div class="info-name">${s.label ? esc(`${s.label}${who()}`) : `<span class="muted">${who()} 표시를 넣어 주세요</span>`}</div>
+          <div class="spacer" style="min-width:0"><div class="info-name">${s.label ? esc(nm(s, true)) : `<span class="muted">아래에서 ${who()}를 정해 주세요</span>`}</div>
             <div class="muted small info-sub">${esc([s.dx, history(s).length ? `${sessionNumber(s)}회기` : "첫 회기"].filter(Boolean).join(" · "))}</div></div>
           <span class="info-more">${infoOpen ? "접기" : "열기 ▾"}</span>`}
         </summary>
-        <input data-f="label" value="${esc(s.label)}" placeholder="${who()} 표시 입력" style="margin-top:12px;font-weight:800">
-        <div class="chips" style="margin-top:10px">${labels.map((x) => `<button class="chip ${s.label === x ? "on" : ""}" data-label="${x}">${x}</button>`).join("")}</div>
+        ${PERSONAL ? "" : `<input data-pname value="${esc(nameOf(p))}" placeholder="이름" maxlength="30" style="margin-top:12px;font-weight:800" ${namesOn() ? "" : "disabled"}>
+        <p class="muted small" style="margin:6px 0 0">${nameHint()}</p>`}
+        <div class="chips" style="margin-top:10px">${activePatients().filter((x) => x.label).map((x) => `<button class="chip ${s.pid === x.id ? "on" : ""}" data-label="${esc(x.label)}">${esc(nm(x))}</button>`).join("")}${p ? "" : `<button class="chip" data-label="${freeLabels(1)[0] || ""}">+ 새 ${who()}</button>`}</div>
         <div class="row" style="margin-top:12px"><input data-f="time" value="${esc(s.time)}" type="time" style="width:140px;flex:none"><input data-f="dx" value="${esc(s.dx)}" placeholder="진단명 (선택)"></div>
-        ${p ? `<p class="muted small" style="margin:8px 0 0">진단·주의사항·메모·차트 사진은 <b>${who()} 정보</b>에서 고쳐요.</p>` : `
+        ${p ? `<p class="muted small" style="margin:8px 0 0">진단·주의사항·차트 사진은 <b>${who()} 정보</b>에서 고쳐요.</p>` : `
         ${aiOn() ? `<button class="btn block" data-x="chartPhoto" style="margin-top:8px" ${isBusy ? "disabled" : ""}>📷 차트 사진으로 진단명·주호소 채우기</button>
         <p class="muted small" style="margin:6px 0 0">사진은 폰 안에서만 글로 바뀌고 밖으로 나가지 않아요. 이름·등록번호는 지운 뒤 AI가 칸별로 나눠요.</p>` : aiLockBtn("📷 차트 사진으로 진단명·주호소 채우기")}
-        <p class="muted small" style="margin:8px 0 0">${icon("lock", 13)} 이름·등록번호는 적지 마세요</p>
-        <label class="field" style="margin:12px 0 10px">${who()} 메모 · 이 폰에서만 보여요 (복사${PERSONAL ? "" : "·AI"}에 들어가지 않아요)
-          <input data-f="alias" value="${esc(s.alias)}" placeholder="${isKid() ? "예: 노란 가방, 엄마와 옴" : "예: 창가 자리, 초록 모자"}"></label>
-        <label class="field" style="margin:0">주의사항${PERSONAL ? " · 보고서에 함께 들어가요" : " · AI가 아이디어를 낼 때 반드시 지켜요"}
+        <label class="field" style="margin:12px 0 0">주의사항${PERSONAL ? " · 보고서에 함께 들어가요" : " · AI가 아이디어를 낼 때 반드시 지켜요"}
           <input data-f="precaution" value="${esc(s.precaution)}" placeholder="${isKid() ? "예: 큰 소리에 놀람, 견과류 알레르기" : "예: Rt. THR 후 고관절 90° 이상 굴곡 금지"}"></label>
 `}
       ${p?.active ? `<div class="info-week">
@@ -2977,6 +3031,12 @@ function refreshRecordBox(s) {
 
 $("#sheet").addEventListener("input", (e) => {
   const s = findSession(sheetFor); const t = e.target;
+  if (t.dataset.pname !== undefined) { // 이름을 적기 시작하면 환자를 만든다(표시는 자동)
+    let p = patientOf(s);
+    if (!p && t.value.trim() && namesOn()) { s.label = freeLabels(1)[0] || `P${db.patients.length + 1}`; linkPatient(s); p = patientOf(s); }
+    if (p && namesOn()) setName(p, t.value);
+    return;
+  }
   const f = t.dataset.f;
   if (f) {
     if (f === "time" && !t.dataset.old) t.dataset.old = s.time;
@@ -3011,7 +3071,7 @@ $("#sheet").addEventListener("input", (e) => {
 });
 $("#sheet").addEventListener("change", (e) => {
   const s = findSession(sheetFor); const t = e.target;
-  if (t.dataset.f === "label") { linkPatient(s); save(); renderToday(); }
+  if (t.dataset.pname !== undefined) { save(); renderToday(); renderSheet(); return; }
   if (t.dataset.f === "time" && t.dataset.old) {
     // 오늘 처음 등록한 환자면 시간을 고친 것을 매주 고정 시간에도 반영한다. 그 외에는 오늘만 바뀐다.
     const p = patientOf(s); const old = t.dataset.old; delete t.dataset.old;
@@ -3286,7 +3346,7 @@ $("#sheet").addEventListener("click", (e) => {
     if (!b.dataset.confirm) { b.dataset.confirm = "1"; b.textContent = `${endWord()} 확인`; toast(`한 번 더 누르면 ${endWord()} 처리돼요. 기록한 칸은 남아요.`); return; }
     const p = patientOf(s);
     $("#sheet").close(); sheetFor = null; discharge(p); save(); renderAll();
-    toast(`${p.label}${who()} ${endWord()} 처리했어요. 주간 일정 › ${endWord()} ${who()}에서 되돌릴 수 있어요.`);
+    toast(`${nm(p)} ${endWord()} 처리했어요. 주간 일정 › ${endWord()} ${who()}에서 되돌릴 수 있어요.`);
   }
 });
 $("#sheet").addEventListener("close", () => { sheetFor = null; catGroup = null; renderAll(); });
@@ -3309,7 +3369,7 @@ function openPicker() {
       ${ordered.map((s) => {
         const [label, cls] = STATUS[s.status] || ["", ""];
         return `<button class="pick-row" data-pick="${s.id}"><div class="avatar">${esc(s.label?.slice(0, 2) || "+")}</div>
-          <div class="spacer"><div style="font-weight:700">${esc(slotName(s))}${s.id === cur?.id ? ' <span class="pill info" style="padding:2px 7px">지금</span>' : ""}</div>
+          <div class="spacer"><div style="font-weight:700">${esc(`${s.time} ${nm(s)}`)}${s.id === cur?.id ? ' <span class="pill info" style="padding:2px 7px">지금</span>' : ""}</div>
           <div class="muted small">${esc(slotSub(s))}</div></div>${label && s.status !== "empty" ? `<span class="pill ${cls}">${label}</span>` : ""}</button>`;
       }).join("")}
     </div>
@@ -3352,7 +3412,7 @@ $("#slots").addEventListener("click", (e) => {
   if (b?.dataset.absent) {
     const s = findSession(b.dataset.absent);
     if (s.status === "absent") { s.status = "empty"; settle(s); }
-    else { s.status = "absent"; if (isCenter() && s.pid) toast(`결석 처리했어요. ${s.label} 보강 ${makeupOwed(s.pid)}회 남았어요. 칸의 '보강'으로 잡을 수 있어요.`); }
+    else { s.status = "absent"; if (isCenter() && s.pid) toast(`결석 처리했어요. ${nm(s)} 보강 ${makeupOwed(s.pid)}회 남았어요. 칸의 '보강'으로 잡을 수 있어요.`); }
     save(); renderAll(); return;
   }
   if (b?.dataset.instlogin !== undefined) { openSettings(); setTimeout(() => $("#instBox")?.scrollIntoView({ block: "start" }), 80); return; }
@@ -3375,8 +3435,10 @@ $("#notes").addEventListener("click", async (e) => {
 
 async function copy(text, msg = "복사했어요", toPc = true) {
   try {
-    if (native?.copy) native.copy(text); else await navigator.clipboard.writeText(text);
+    const clip = db.settings.copyName && namesOn() ? withNames(text) : scrubNames(text);
+    if (native?.copy) native.copy(clip); else await navigator.clipboard.writeText(clip);
   } catch { toast("복사하지 못했습니다"); return; }
+  text = scrubNames(text); // PC 받기함으로 가는 사본에는 이름을 넣지 않는다
   if (!db.settings.copyTold) { db.settings.copyTold = 1; save(); setTimeout(() => toast("원하는 곳에 붙여 넣을 수 있어요. 개인정보 보호에 주의하세요."), 1400); } // 어디서 복사하든 최초 1회 안내
   // 병원판에서 PC 받기함이 연결돼 있으면 같은 글을 PC로도 보낸다 (종단간 암호화, 서버는 못 읽음)
   if (toPc && pcPaired()) {
@@ -3440,17 +3502,14 @@ function draftOf(p) {
   const groups = {};
   for (const x of p?.slots || []) (groups[x.time] ||= []).push(x.wd);
   const g = Object.entries(groups).sort().map(([time, wds]) => ({ time, wds: sortWd(wds) }));
-  return { id: p?.id || null, label: p?.label || "", name: p?.name || "", dx: p?.dx || "", pay: p?.pay || PAY_TYPES[0], centerId: p?.centerId || "",
+  return { id: p?.id || null, label: p?.label || "", name: nameOf(p) || (p && namesOn() && !LABEL_SEQ.includes(p.label) ? p.label : ""), // 예전에 손으로 적은 표시는 이름 칸에 미리 보여 준다
+    dx: p?.dx || "", pay: p?.pay || PAY_TYPES[0], centerId: p?.centerId || "",
     groups: g.length ? g : [{ time: isCenter() ? "14:00" : "09:00", wds: isCenter() ? [] : [1, 2, 3, 4, 5] }] };
 }
 function editorHtml(d) {
   return `<div class="card week-edit">
-    ${namesOn() ? `<input data-wf="name" value="${esc(d.name)}" placeholder="이름 (이 폰에서만 보여요)" maxlength="30" style="font-weight:800">
-      <input data-wf="label" value="${esc(d.label)}" placeholder="기록·AI에 쓰는 표시 (비우면 A, B… 자동)" style="margin-top:8px">
-      <p class="muted small" style="margin:6px 0 0">이름은 이 폰 화면에만 보여요. 기록 글·AI·복사본에는 표시(A, B…)만 들어가요.</p>`
-      : `<input data-wf="label" value="${esc(d.label)}" placeholder="${who()} 표시 (예: A, 창가 B)" style="font-weight:800">`}
-    ${namesOn() ? ""
-      : instOrg()?.show_names ? `<p class="muted small" style="margin:8px 0 0">이름을 적으려면 설정에서 <b>앱 잠금</b>을 먼저 켜 주세요.</p>` : ""}
+    ${PERSONAL ? "" : `<input data-wf="name" value="${esc(d.name)}" placeholder="이름" maxlength="30" style="font-weight:800" ${namesOn() ? "" : "disabled"}>
+      <p class="muted small" style="margin:6px 0 0">${nameHint()}</p>`}
     <input data-wf="dx" value="${esc(d.dx)}" placeholder="진단명 (선택)" style="margin-top:8px">
     ${isCenter() ? `<p class="muted small" style="margin:10px 0 0">결제 유형</p><div class="chips" style="margin-top:6px;gap:6px">${PAY_TYPES.map((t) => `<button class="chip ${d.pay === t ? "on" : ""}" data-wpay="${t}" style="height:32px;padding:0 11px;font-size:13px">${t}</button>`).join("")}</div>
       ${centersList().length ? `<p class="muted small" style="margin:10px 0 0">근무 센터 (센터별 수당)</p><div class="chips" style="margin-top:6px;gap:6px">${centersList().map((c) => `<button class="chip ${d.centerId === c.id ? "on" : ""}" data-wcenter="${c.id}" style="height:32px;padding:0 11px;font-size:13px">${esc(c.name)}</button>`).join("")}</div>` : ""}` : ""}
@@ -3474,7 +3533,7 @@ function renderWeek() {
     const both = time && list.filter((x) => x.time === time).length > 1;
     return `<button class="pick-row" data-wp="${p.id}">${time ? `<b style="width:46px;flex:none">${esc(time)}</b>` : ""}
       <div class="avatar">${esc(p.label.slice(0, 2))}</div>
-      <div class="spacer"><div style="font-weight:700">${esc(p.label)}${who()}${pname(p)}${p.alias ? ` <span class="alias">${esc(p.alias)}</span>` : ""}${both ? ' <span class="pill info" style="padding:2px 7px">같은 시간</span>' : ""}</div>
+      <div class="spacer"><div style="font-weight:700">${esc(nm(p))}${both ? ' <span class="pill info" style="padding:2px 7px">같은 시간</span>' : ""}</div>
       <div class="muted small">${esc([p.dx, weekSummary(p), isCenter() && p.pay, isCenter() && makeupOwed(p.id) ? `보강 ${makeupOwed(p.id)}회 남음` : ""].filter(Boolean).join(" · "))}</div></div></button>`;
   };
   const list = fixedAt(weekDay);
@@ -3495,20 +3554,18 @@ function renderWeek() {
       ${loose.length ? `<div class="section-title" style="margin-top:18px">요일 미정</div>${loose.map((p) => row(p, "")).join("")}` : ""}
       ${gone.length ? `<details style="margin-top:18px"><summary class="muted" style="cursor:pointer;font-weight:700">${endWord()} ${who()} ${gone.length}명</summary>
         ${gone.map((p) => `<div class="pick-row"><div class="avatar">${esc(p.label.slice(0, 2))}</div>
-          <div class="spacer"><div style="font-weight:700">${esc(p.label)}${who()}</div><div class="muted small">${esc([p.dx, `${p.dischargedAt} ${endWord()}`, Object.keys(chartsOf(p)).length ? `차트 ${CHARTS.filter((k) => chartsOf(p)[k]).join("·")}` : ""].filter(Boolean).join(" · "))}</div></div>
+          <div class="spacer"><div style="font-weight:700">${esc(nm(p))}</div><div class="muted small">${esc([p.dx, `${p.dischargedAt} ${endWord()}`, Object.keys(chartsOf(p)).length ? `차트 ${CHARTS.filter((k) => chartsOf(p)[k]).join("·")}` : ""].filter(Boolean).join(" · "))}</div></div>
           <button class="btn" data-card="${p.id}" style="height:34px;padding:0 12px;font-size:13px">카드</button>
           <button class="btn" data-readmit="${p.id}" style="height:34px;padding:0 12px;font-size:13px">${endWord()} 취소</button></div>`).join("")}</details>` : ""}
     </div>`;
 }
 function savePatient(d) {
-  const usedL = new Set(activePatients().map((p) => p.label));
-  const label = d.label.trim() || (namesOn() && (d.name || "").trim() ? [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find((c) => !usedL.has(c)) || `P${db.patients.length + 1}` : "");
-  if (!label) { toast(`${who()} 표시를 적어 주세요`); return false; }
-  if (activePatients().some((p) => p.label === label && p.id !== d.id)) { toast(`이미 ${josa(label + who(), "이", "가")} 있어요. 다른 표시를 써 주세요.`); return false; }
+  if (namesOn() && !d.id && !(d.name || "").trim()) { toast("이름을 적어 주세요"); return false; }
+  const label = d.label.trim() || freeLabels(1)[0] || `P${db.patients.length + 1}`; // 표시는 자동(서버·AI·파일 이름에 쓰는 숨은 값)
   let p = db.patients.find((x) => x.id === d.id);
   if (!p) { p = { id: uid(), alias: "", precaution: "", active: true, since: today(), ...instTag() }; db.patients.push(p); }
-  if (namesOn()) p.name = (d.name || "").trim(); else if (!instOrg()?.show_names) delete p.name;
   Object.assign(p, { label, dx: d.dx.trim(), slots: d.groups.flatMap((g) => g.wds.map((wd) => ({ wd, time: g.time }))), ...(isCenter() ? { pay: d.pay, centerId: d.centerId || "" } : {}) });
+  if (namesOn()) setName(p, d.name || "");
   propagate(p); syncFixed(p.id); save();
   return p;
 }
@@ -3516,7 +3573,7 @@ function savePatient(d) {
 function sameTimeClash(p) {
   const out = [];
   for (const x of p.slots) for (const q of activePatients())
-    if (q.id !== p.id && q.slots.some((y) => y.wd === x.wd && y.time === x.time)) out.push(`${WD[x.wd]} ${x.time} ${q.label}${who()}`);
+    if (q.id !== p.id && q.slots.some((y) => y.wd === x.wd && y.time === x.time)) out.push(`${WD[x.wd]} ${x.time} ${nm(q)}`);
   return [...new Set(out)];
 }
 function openWeek() {
@@ -3543,8 +3600,7 @@ $("#dlgWeek").addEventListener("click", (e) => {
   if (b.dataset.readmit) {
     const p = db.patients.find((x) => x.id === b.dataset.readmit);
     readmit(p); save(); renderAll();
-    if (activePatients().some((x) => x.label === p.label && x.id !== p.id)) { weekEdit = draftOf(p); toast(`같은 표시의 ${josa(who(), "이", "가")} 있어요. ${p.label}${who()} 표시를 바꿔 주세요.`); }
-    else toast(`${p.label}${whoObj()} 다시 일정에 넣었어요`);
+    toast(`${nm(p)} · 다시 일정에 넣었어요`);
     renderWeek(); return;
   }
   const w = b.dataset.w;
@@ -3554,7 +3610,7 @@ $("#dlgWeek").addEventListener("click", (e) => {
     weekEdit = draftOf(null);
     weekEdit.label = freeLabels(1)[0] || "";
     if (!weekEdit.groups[0].wds.includes(weekDay)) weekEdit.groups[0].wds = sortWd([...weekEdit.groups[0].wds, weekDay]);
-    renderWeek(); $('#dlgWeek [data-wf="label"]')?.select();
+    renderWeek(); $('#dlgWeek [data-wf="name"]:not([disabled])')?.focus();
   }
   if (w === "addTime") { weekEdit.groups.push({ time: "14:00", wds: [] }); renderWeek(); }
   if (w === "cancel") { weekEdit = null; renderWeek(); }
@@ -3568,7 +3624,7 @@ $("#dlgWeek").addEventListener("click", (e) => {
     if (!b.dataset.confirm) { b.dataset.confirm = "1"; b.textContent = `${endWord()} 확인`; toast(`한 번 더 누르면 ${endWord()} 처리돼요`); return; }
     const p = db.patients.find((x) => x.id === weekEdit.id);
     discharge(p); weekEdit = null; save(); renderWeek(); renderAll();
-    toast(`${p.label}${who()} ${endWord()} 처리했어요`);
+    toast(`${nm(p)} ${endWord()} 처리했어요`);
   }
 });
 $("#dlgWeek").addEventListener("input", (e) => {
@@ -4131,7 +4187,7 @@ function prRadar(ax) {
 function prPages(p, kind) {
   const done = sessionsOf(p).filter(({ s }) => s.finalized);
   const g = db.settings.guide || {}; const org = instOrg()?.name || "";
-  const whoName = (namesOn() && p.name) || `${p.label}${who()}`;
+  const whoName = nm(p, true);
   const rows = scoreRows(p);
   const cmp = p.handout?.compare, care = (kind === "mid" && p.handout?.home) || p.handout?.care;
   const goals = cmp?.goals?.length ? cmp.goals.slice(0, 3).map((x) => ({ text: x.goal, tag: x.result, note: x.note }))
@@ -4625,7 +4681,7 @@ function renderCard() {
     $("#dlgPatient").innerHTML = `
       <div class="full-head"><div class="wrap row">
         <button class="icon-btn" data-c="close" aria-label="뒤로">${icon("back")}</button>
-        <div class="spacer" style="text-align:center"><b>${esc(p.label)}${who()} 보고서</b></div><span style="width:40px"></span>
+        <div class="spacer" style="text-align:center"><b>${esc(nm(p, true))} 보고서</b></div><span style="width:40px"></span>
       </div></div>
       <div class="full-body" data-area="report">
         <p class="muted small" style="margin:6px 0 10px">가장 최근 평가·기록이 자동으로 들어가요. 기본 정보는 <b>환자 정보</b>에서 고쳐요.</p>
@@ -4636,17 +4692,17 @@ function renderCard() {
   $("#dlgPatient").innerHTML = `
     <div class="full-head"><div class="wrap row">
       <button class="icon-btn" data-c="close" aria-label="뒤로">${icon("back")}</button>
-      <div class="spacer" style="text-align:center"><b>${esc(p.label)}${who()} 정보</b></div><span style="width:40px"></span>
+      <div class="spacer" style="text-align:center"><b>${esc(nm(p, true))} 정보</b></div><span style="width:40px"></span>
     </div></div>
     <div class="full-body">
       <div class="row" style="margin-top:6px">
         <div class="avatar ${avClass(p.label)}" style="width:52px;height:52px;border-radius:16px;font-size:20px">${esc(p.label.slice(0, 2))}</div>
-        <div class="spacer"><div style="font-size:20px;font-weight:800;letter-spacing:-0.03em">${esc(p.label)}${who()}${pname(p)} ${p.active ? `<span class="pill ok">${isCenter() ? "치료 중" : "재원"}</span>` : `<span class="pill">${endWord()}</span>`}</div>
+        <div class="spacer"><div style="font-size:20px;font-weight:800;letter-spacing:-0.03em">${esc(nm(p, true))} ${p.active ? `<span class="pill ok">${isCenter() ? "치료 중" : "재원"}</span>` : `<span class="pill">${endWord()}</span>`}</div>
           <div class="muted small">${esc([p.dx, `${md(p.since)} 등록`, `${done.length}회기 기록`, p.dischargedAt ? `${md(p.dischargedAt)} ${endWord()}` : weekSummary(p), isCenter() && p.pay].filter(Boolean).join(" · "))}</div></div>
       </div>
 
       <div class="card"><div class="row"><span class="pill teal" style="font-weight:800">기본</span><b>의뢰·초기 정보</b><span class="spacer"></span><span class="muted small">평가 전 참고</span></div>
-        ${namesOn() ? `<label class="fl">이름 · 이 폰 화면에서만 보여요</label><input data-pf="name" value="${esc(p.name || "")}" maxlength="30">` : ""}
+        ${PERSONAL ? "" : `<label class="fl">이름 · 이 기기 안에만 저장돼요</label><input data-pf="name" value="${esc(nameOf(p))}" maxlength="30" ${namesOn() ? "" : `disabled placeholder="${esc(nameHint().split(".")[0])}"`}>`}
         <label class="fl">진단명</label><input data-pf="dx" value="${esc(p.dx || "")}">
         <div class="row" style="gap:8px;align-items:flex-end">
           <div style="flex:1;min-width:0"><label class="fl">발병·수술일</label><input data-pf="onset" type="date" max="${today()}" value="${isYmd(p.onset) ? p.onset : ""}"></div>
@@ -4656,7 +4712,6 @@ function renderCard() {
         <label class="fl">주호소 (의뢰 시 호소)</label><input data-pf="cc" value="${esc(p.cc || "")}">
         <label class="fl">과거력·기저질환</label><input data-pf="pmh" value="${esc(p.pmh || "")}" placeholder="예: 고혈압, 당뇨">
         <label class="fl">주의사항</label><input data-pf="precaution" value="${esc(p.precaution || "")}" placeholder="${isKid() ? "예: 큰 소리에 놀람, 견과류 알레르기" : "예: 어깨 아탈구 주의"}">
-        <label class="fl">${who()} 메모 · 이 폰에서만 보여요</label><input data-pf="alias" value="${esc(p.alias || "")}" placeholder="${isKid() ? "예: 노란 가방, 엄마와 옴" : "예: 창가 자리, 초록 모자"}">
         ${PERSONAL ? aiLockBtn("📷 차트 사진으로 자동 입력") : aiOn() ? `<button class="btn block" data-c="chartp" style="margin-top:8px">📷 차트 사진으로 자동 입력</button>` : ""}
       </div>
       ${!PERSONAL && instOrg()?.ai_basis === "per_patient_consent" && p.active && !activeConsent(p) ? `<button class="note-tip warn" data-c="toConsent" style="width:100%;text-align:left;margin:0 0 10px">AI 처리 동의 기록이 없어요 · 눌러서 동의 기록하기 ↓</button>` : ""}
@@ -4842,11 +4897,11 @@ $("#dlgPatient").addEventListener("click", async (e) => {
   if (c === "schedule") { $("#dlgPatient").close(); openWeek(); weekEdit = draftOf(p); renderWeek(); }
   if (c === "discharge") {
     if (!b.dataset.confirm) { b.dataset.confirm = "1"; b.textContent = `${endWord()} 확인`; toast(`한 번 더 누르면 ${endWord()} 처리돼요. 기록한 칸은 남아요.`); return; }
-    discharge(p); chartType = "종결"; save(); renderCard(); renderAll(); toast(`${p.label}${who()} ${endWord()} 처리했어요. 아래에서 종결 차트와 ${endWord()} 안내문을 만들 수 있어요.`);
+    discharge(p); chartType = "종결"; save(); renderCard(); renderAll(); toast(`${nm(p)} ${endWord()} 처리했어요. 아래에서 종결 차트와 ${endWord()} 안내문을 만들 수 있어요.`);
   }
   if (c === "readmit") {
     readmit(p); save(); renderCard(); renderAll();
-    toast(activePatients().some((x) => x.label === p.label && x.id !== p.id) ? `같은 표시의 ${josa(who(), "이", "가")} 있어요. 요일·시간 수정에서 ${p.label} 표시를 바꿔 주세요.` : `${p.label}${whoObj()} 다시 일정에 넣었어요`);
+    toast(`${nm(p)} · 다시 일정에 넣었어요`);
   }
 });
 $("#dlgPatient").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.gtext) e.target.blur(); });
@@ -4867,6 +4922,7 @@ $("#dlgPatient").addEventListener("change", (e) => {
   }
   if (e.target.dataset.pf) { // 칸을 떠날 때 다듬는다(따옴표·겹친 머리말). 날짜는 순서 경고를 다시 그린다
     const k = e.target.dataset.pf;
+    if (k === "name") { renderCard(); renderAll(); return; }
     if (e.target.type === "date") { renderCard(); return; }
     const v = tidyField(k, e.target.value);
     if (v !== e.target.value) { e.target.value = p[k] = v; if (k === "dx" || k === "precaution") propagate(p); save(); }
@@ -4881,7 +4937,9 @@ $("#dlgPatient").addEventListener("input", (e) => {
   if (e.target.dataset.c === "reportText") { const p = db.patients.find((x) => x.id === cardFor); p.reports[reportMonth].text = e.target.value; save(); return; }
   const p = db.patients.find((x) => x.id === cardFor);
   if (e.target.dataset.pf) { // 기본 정보(의뢰·초기): 진단명·발병일·주호소·과거력·주의
-    const k = e.target.dataset.pf; p[k] = e.target.value;
+    const k = e.target.dataset.pf;
+    if (k === "name") { if (namesOn()) setName(p, e.target.value); return; }
+    p[k] = e.target.value;
     if (k === "dx" || k === "precaution" || k === "alias") propagate(p);
     save(); return;
   }
@@ -4913,7 +4971,7 @@ function renderGroup() {
     </div></div>
     <div class="full-body">
       <div class="card"><b>함께 치료한 환자</b> <span class="muted small">2명 이상</span>
-        <div class="chips" style="margin-top:8px">${list.map((s) => chip("ids", s.id, g.ids.includes(s.id), `${s.time} ${s.label}`)).join("")}</div></div>
+        <div class="chips" style="margin-top:8px">${list.map((s) => chip("ids", s.id, g.ids.includes(s.id), `${s.time} ${nm(s)}`)).join("")}</div></div>
       ${(FEES[role()] || []).length ? `<div class="card"><b>수가</b><div class="chips" style="margin-top:8px">${FEES[role()].map((f) => chip("fees", f.id, g.fees.includes(f.id), f.name)).join("")}</div></div>` : ""}
       <div class="card"><b>치료 시간</b><div class="chips" style="margin-top:8px">${minutesList().map((m) => chip("minutes", String(m), g.minutes === String(m), `${m}분`)).join("")}</div></div>
       <div class="card"><b>함께 한 활동</b><div class="chips" style="margin-top:8px">${[...new Set([...LOG_ITEMS[role()], ...g.items])].map((v) => chip("items", v, g.items.includes(v))).join("")}</div>
@@ -5368,7 +5426,7 @@ function logDetail(x) {
   if (d.scope) parts.push({ ai_processing: "AI 처리", report_messaging: "보고서", followup_contact: "퇴원 후 연락" }[d.scope] || d.scope);
   if (d.kind) parts.push(AI_KIND_KO[d.kind] || d.kind);
   if ("ai_enabled" in d) parts.push(`AI ${d.ai_enabled ? "켬" : "끔"}`);
-  if ("show_names" in d) parts.push(`이름 표시 ${d.show_names ? "허용" : "끔"}`);
+  if ("show_names" in d) parts.push(`환자 이름 사용 ${d.show_names ? "켬" : "끔"}`);
   if ("ai_tier" in d) parts.push(`AI 등급 ${d.ai_tier === "pro" ? "프리미엄" : "기본"}`);
   if (d.ai_basis) parts.push(d.ai_basis === "notice" ? "근거: 기관 고지" : "근거: 환자별 동의");
   if (d.role) parts.push(ROLE_KO[d.role] || d.role);
@@ -5410,9 +5468,9 @@ function renderAdmin() {
           <button class="btn block" data-a="copyInvite">${icon("copy", 16)}코드 복사</button>` : ""}
         <button class="btn ${adminInvite ? "" : "primary"} block" data-a="invite" style="margin-top:8px">새 코드 만들기</button>
       </div>
-      <div class="card"><b>${who()} 이름 표시</b> <span class="muted small">폰 안에서만 · 전송·복사본엔 라벨만</span>
-        <div class="seg" style="margin:10px 0 6px">${[["on", "허용"], ["off", "끄기"]].map(([k, v]) => `<button class="${(o.show_names ? "on" : "off") === k ? "on" : ""}" data-names="${k}">${v}</button>`).join("")}</div>
-        <p class="muted small" style="margin:6px 0 0">허용하면 치료사가 ${who()} 카드에 이름을 적어 관리할 수 있어요. 이름은 그 폰 밖으로 나가지 않고(서버·AI·PC 받기함·복사한 기록·보고서는 라벨만) 앱 잠금을 켜야 적을 수 있어요. 병원 정보보호 규정에 맞춰 정하세요.</p>
+      <div class="card"><b>${who()} 이름 사용</b> <span class="muted small">기기 안에만 · 서버·AI·PC로 보내지 않음</span>
+        <div class="seg" style="margin:10px 0 6px">${[["on", "켬"], ["off", "끔"]].map(([k, v]) => `<button class="${(o.show_names ? "on" : "off") === k ? "on" : ""}" data-names="${k}">${v}</button>`).join("")}</div>
+        <p class="muted small" style="margin:6px 0 0">켜면 치료사가 ${who()} 이름으로 기록을 관리해요. 이름은 그 기기 안에만 저장되고 서버·AI·PC 받기함으로 나가지 않아요(앱 잠금을 켜야 적을 수 있고, 목록에서는 가운데 글자를 가려요). 등록번호·주민번호·연락처·주소는 받지 않아요. 병원 정보보호 규정에 맞춰 정하세요.</p>
       </div>
       <div class="card"><b>AI 사용</b>
         <div class="seg" style="margin:10px 0 6px">${[["on", "켜기"], ["off", "끄기"]].map(([k, v]) => `<button class="${(o.ai_enabled ? "on" : "off") === k ? "on" : ""}" data-aion="${k}">${v}</button>`).join("")}</div>
@@ -5487,7 +5545,7 @@ function ensureConsent() {
       <li>음성 메모는 <b>회기가 끝난 뒤 선생님이 혼자 치료·평가 내용을 정리하며 말하는 메모</b>예요. 치료 중 환자와의 대화를 녹음하는 기능이 아니에요.</li>
       <li>중계 서버는 내용을 저장하지 않아요. 기기 번호(무작위)와 날짜별 사용 횟수만 30일 보관해요.</li>
       <li>AI 회사는 각 회사 정책에 따라 처리하며, API로 보낸 내용은 기본적으로 AI 학습에 쓰이지 않아요.</li>
-      <li><b>환자 이름·등록번호·연락처는 적지 마세요.</b> 전화번호·주민번호·긴 숫자는 앱이 보내기 전에 자동으로 가려요.</li>
+      <li><b>환자 이름은 이 기기 안에만 저장되고 서버·AI로 보내지 않아요.</b> 글에 적힌 이름은 보내기 전에 '대상자'로 바꿔요. 등록번호·연락처는 적지 마세요(전화번호·주민번호·긴 숫자는 자동으로 가려요).</li>
       <li>동의하지 않아도 탭 기록·복사·실적 등 AI 없는 기능은 모두 쓸 수 있어요. 설정에서 언제든 철회할 수 있어요.</li>
     </ul>
     <button class="btn ghost" data-cx="doc" style="height:32px;padding:0;font-size:13px">개인정보처리방침 보기 ›</button>
@@ -5670,7 +5728,7 @@ function oweSection() {
   if (!owe.length) return "";
   return `<div class="section-title" style="margin-top:14px">보강 남은 아동</div>
     ${owe.map(([p, n]) => `<div class="pick-row"><div class="avatar">${esc(p.label.slice(0, 2))}</div>
-      <div class="spacer"><div style="font-weight:700">${esc(p.label)}아동</div><div class="muted small">결석 후 보강 ${n}회 남음</div></div>
+      <div class="spacer"><div style="font-weight:700">${esc(nm(p))}</div><div class="muted small">결석 후 보강 ${n}회 남음</div></div>
       <button class="btn" data-mk="${p.id}" style="height:34px;padding:0 12px;font-size:13px">보강 잡기</button></div>`).join("")}`;
 }
 /** 센터 회기 구분(정규·보강·평가)과 결제 유형·수당 */
@@ -5826,7 +5884,7 @@ $("#dlgSlot").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.at) { addAt = b.dataset.at; renderAddSlot(); }
   if (b.dataset.atx === "add" && addAt) {
-    const with2 = dayData().sessions.filter((x) => x.time === addAt && x.label).map((x) => `${x.label}${who()}`);
+    const with2 = dayData().sessions.filter((x) => x.time === addAt && x.label).map((x) => nm(x));
     const s = newSlot(addAt); dayData().sessions.push(s); save();
     if (with2.length) toast(`${addAt}에 ${josa(with2.join(", "), "과", "와")} 같은 시간이에요 (함께 ${with2.length + 1}명)`);
     $("#dlgSlot").close(); renderAll(); openSheet(s.id, "record");
@@ -5847,7 +5905,7 @@ function chartTodoCard() {
   }
   if (!rows.length) return "";
   return `<div class="card todo-card"><div class="row"><b>📋 평가·보고서 할 일</b><span class="spacer"></span><span class="muted small">${rows.length}건</span></div>
-    ${rows.slice(0, 5).map(([p, t, why]) => `<div class="row todo-row"><span class="spacer"><b>${esc(p.label)}${who()}</b> <span class="muted small">${why}</span></span>
+    ${rows.slice(0, 5).map(([p, t, why]) => `<div class="row todo-row"><span class="spacer"><b>${esc(nm(p))}</b> <span class="muted small">${why}</span></span>
       <button class="btn" data-chartp="${p.id}" data-ct="${t}" style="height:34px;padding:0 12px;font-size:13px;flex:none">${t === "sv" ? "케이스 상담" : "보고서"}</button></div>`).join("")}
     ${rows.length > 5 ? `<p class="muted small" style="margin:6px 0 0">외 ${rows.length - 5}건은 ${who()} 카드에서 볼 수 있어요</p>` : ""}</div>`;
 }
@@ -5898,7 +5956,7 @@ function renderMakeup() {
   const coming = Object.keys(db.days).filter((d) => d >= today()).sort()
     .flatMap((d) => db.days[d].sessions.filter((x) => x.pid === p.id && x.kind === "보강" && !x.finalized).map((x) => `${md(d)}(${WD[weekday(d)]}) ${x.time}`));
   $("#dlgMakeup").innerHTML = `<div class="grab"></div><div class="sheet-body">
-    <h2 style="margin:6px 0 2px;letter-spacing:-0.03em">${esc(p.label)}아동 보강 잡기</h2>
+    <h2 style="margin:6px 0 2px;letter-spacing:-0.03em">${esc(nm(p, true))} 보강 잡기</h2>
     <p class="muted small" style="margin:0 0 10px">남은 보강 ${makeupOwed(p.id)}회${coming.length ? ` · 잡아 둔 보강: ${coming.join(", ")}` : ""}</p>
     <label class="field">날짜<input type="date" id="mkDay" value="${mk.day}" min="${today()}"></label>
     <p class="muted small" style="margin:0 0 6px">시간 · 다른 아동이 있는 시간은 흐리게 보여요</p>
@@ -5914,12 +5972,12 @@ function addMakeup() {
   if (!db.days[day]) db.days[day] = { sessions: buildSlots(day) };
   const list = db.days[day].sessions;
   const clash = list.find((x) => x.time === time && x.label && x.pid !== p.id);
-  if (clash && !mk.confirm) { mk.confirm = true; toast(`${time}에 ${clash.label}아동이 있어요. 한 번 더 누르면 같은 시간에 넣어요.`); return; }
+  if (clash && !mk.confirm) { mk.confirm = true; toast(`${time}에 ${nm(clash)}${namesOn() && nameOf(patientOf(clash)) ? " 아동" : ""}이 있어요. 한 번 더 누르면 같은 시간에 넣어요.`); return; }
   let s = list.find((x) => x.time === time && !x.label && x.status === "empty");
   if (!s) { s = newSlot(time); list.push(s); }
   fillFrom(s, p); s.kind = "보강";
   save(); $("#dlgMakeup").close(); renderAll(); if ($("#dlgWeek").open) renderWeek();
-  toast(`${md(day)}(${WD[weekday(day)]}) ${time}에 ${p.label} 보강을 넣었어요`);
+  toast(`${md(day)}(${WD[weekday(day)]}) ${time}에 ${nm(p)} 보강을 넣었어요`);
 }
 $("#dlgMakeup").addEventListener("click", (e) => {
   if (e.target === $("#dlgMakeup")) { $("#dlgMakeup").close(); return; }
@@ -6099,7 +6157,7 @@ $("#keypad").onclick = async (e) => {
     const isLock = lockMode === "set2";
     if (pin !== pinFirst) { showLock(isLock ? "set1" : "sup1"); $("#lockMsg").textContent = "두 번 입력한 PIN이 달라요. 처음부터 다시 정해 주세요."; return; }
     const hash = await pinHash(pin);
-    if (isLock) { db.settings.lock = { hash }; toast("앱 잠금을 켰어요"); }
+    if (isLock) { db.settings.lock = { hash }; await openNames(pin); toast("앱 잠금을 켰어요"); }
     else { db.settings.student = { supHash: hash }; toast("실습생 모드를 켰어요. 기록을 완료하면 지도 치료사 확인을 기다려요."); }
     save(); hideLock(); renderAll(); paintInst(); return; // 기관 연결 화면에서 켰으면 "시작하기"가 켜진다
   }
@@ -6108,7 +6166,7 @@ $("#keypad").onclick = async (e) => {
     pinBuf = ""; paintPin(); $("#lockMsg").textContent = "지도 치료사 PIN이 맞지 않아요"; return;
   }
   if (Date.now() < pinWaitUntil) { pinBuf = ""; paintPin(); $("#lockMsg").textContent = `${Math.ceil((pinWaitUntil - Date.now()) / 1000)}초 뒤에 다시 입력할 수 있어요`; return; }
-  if ((await pinHash(pin)) === db.settings.lock.hash) { pinFails = 0; hideLock(); return; }
+  if ((await pinHash(pin)) === db.settings.lock.hash) { pinFails = 0; hideLock(); openNames(pin); return; }
   pinBuf = ""; paintPin();
   if (++pinFails >= 5) { pinFails = 0; pinWaitUntil = Date.now() + 30000; $("#lockMsg").textContent = "5번 틀려서 30초 뒤에 다시 입력할 수 있어요"; }
   else $("#lockMsg").textContent = "PIN이 맞지 않아요";
@@ -6116,7 +6174,9 @@ $("#keypad").onclick = async (e) => {
 $("#btnBio").onclick = () => native?.biometric();
 $("#btnLockCancel").onclick = () => { const m = lockMode; supAction = null; hideLock(); if (m !== "supchk" && !$("#onboard").open) openSettings(); };
 window.otOnBiometric = (ok) => { if (ok && lockMode === "unlock") hideLock(); };
+for (const k of ["nameFull", "copyName"]) $(`#${k}`).onchange = (e) => { db.settings[k] = e.target.checked; save(); renderAll(); };
 function paintLock() {
+  $("#nameSet").hidden = PERSONAL; $("#nameFull").checked = !!db.settings.nameFull; $("#copyName").checked = !!db.settings.copyName;
   const la = Number(db.settings.lockAfter) || 1;
   $("#lockAfter").hidden = !lockOn();
   $("#lockAfter").innerHTML = `<span class="muted small">이만큼 나갔다 오면 묻기</span>${[1, 5, 15].map((m) => `<button class="chip ${la === m ? "on" : ""}" data-la="${m}" style="height:32px;padding:0 12px;font-size:13px">${m}분</button>`).join("")}`;
@@ -6313,8 +6373,8 @@ function paintAdmin() {
     <button class="btn ghost block" data-adm="logout" style="height:36px;margin-top:8px;font-size:14px">로그아웃</button>`;
   else h = `${head(ROLE_KO[o.role] || "관리자", "on")}
     <p><b>${esc(o.name)}</b><br><span class="hint">${esc(s.email)}</span></p>
-    <p class="hint">AI ${o.ai_enabled ? `<b style="color:var(--ok)">켜짐</b>${o.ai_tier === "pro" ? ' · <b style="color:var(--coach)">프리미엄</b>' : " · 기본"}` : `<b style="color:var(--warn)">꺼짐</b>`} · 이름 표시 ${o.show_names ? `<b style="color:var(--ok)">허용</b>` : "꺼짐"}</p>
-    <button class="btn primary block" data-adm="open">기관 관리 열기 (초대 코드 · AI · 이름 표시 · 구성원)</button>
+    <p class="hint">AI ${o.ai_enabled ? `<b style="color:var(--ok)">켜짐</b>${o.ai_tier === "pro" ? ' · <b style="color:var(--coach)">프리미엄</b>' : " · 기본"}` : `<b style="color:var(--warn)">꺼짐</b>`} · 환자 이름 ${o.show_names ? `<b style="color:var(--ok)">켜짐</b>` : "꺼짐"}</p>
+    <button class="btn primary block" data-adm="open">기관 관리 열기 (초대 코드 · AI · 환자 이름 · 구성원)</button>
     <button class="btn ghost block" data-adm="logout" style="height:36px;margin-top:8px;font-size:14px">로그아웃</button>`;
   $("#adminBox").innerHTML = h;
   if (s && o && !isInstAdmin()) fillAdminOrgs();
