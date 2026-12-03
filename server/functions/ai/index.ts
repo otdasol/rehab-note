@@ -825,6 +825,9 @@ async function papers(req: Request) {
     // 링크 없는 논문은 버린다(지어낸 것일 수 있다). 옛 형식(papers 배열)으로 오면 첫 항목만 쓴다.
     const cand = data.paper || (Array.isArray(data.papers) ? data.papers[0] : null);
     const ok = cand && typeof cand.url === "string" && /^https?:\/\//.test(cand.url);
+    // 웹 검색 인용 표시(<cite index=…>…</cite>, 가끔 "(cite …>"로 깨져 옴)가 글에 섞여 나오면 표시만 지운다
+    const clean = (v: unknown) => (typeof v === "string" ? v.replace(/[<(]\/?cite\b[^>]*>/g, "") : v);
+    if (ok) { for (const k of Object.keys(cand)) cand[k] = Array.isArray(cand[k]) ? cand[k].map(clean) : clean(cand[k]); }
     return json(200, { paper: ok ? cand : null, search_note: data.search_note || "" });
   } catch { return json(502, { error: "upstream" }); }
 }
