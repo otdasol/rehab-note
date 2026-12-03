@@ -324,7 +324,7 @@
   body.kid .card { border-radius: 24px; }
   body.kid .fab { box-shadow: 0 8px 22px rgba(233,92,80,.35), 0 0 0 5px #FFF1E6; }
   /* 직무(치료 종류)마다 배경 톤이 전부 다르다 — 모두 밝은 파스텔, 글 가독성 유지 */
-  body[data-role="PT"] { --bg: #F2F7FB; --surface-2: #EAF1F7; --line: #DDE6EE; }      /* 물리치료 · 시원한 블루 */
+  body[data-role="PT"], body[data-role="PPT"] { --bg: #F2F7FB; --surface-2: #EAF1F7; --line: #DDE6EE; }      /* 물리치료 · 시원한 블루 */
   body[data-role="SLPA"] { --bg: #F7F5FC; --surface-2: #F0ECF8; --line: #E4DEF0; }    /* 언어(병원) · 라벤더 */
   body[data-role="SLP"] { --bg: #FAF5FB; --surface-2: #F4ECF6; --line: #EADDEC; }     /* 언어(센터) · 연한 라일락 */
   body[data-role="COG"] { --bg: #F4F9F3; --surface-2: #ECF3EA; --line: #DFEADC; }     /* 인지 · 민트 그린 */
@@ -661,6 +661,7 @@
     <button class="role-card" data-role="OT"><span class="emo">🖐️</span><span class="spacer"><b style="font-size:17px">작업치료사</b><br><span class="muted small">ADL · 상지기능 · 인지 · 연하</span></span></button>
     <button class="role-card" data-role="PT"><span class="emo">🦵</span><span class="spacer"><b style="font-size:17px">물리치료사</b><br><span class="muted small">보행 · 균형 · 근력 · 통증 · 이학요법</span></span></button>
     <button class="role-card" data-role="POT"><span class="emo">🧒</span><span class="spacer"><b style="font-size:17px">소아 작업치료사 (병원)</b><br><span class="muted small">감각통합 · 소근육 · 섭식 · 자조 · 수가 기록</span></span></button>
+    <button class="role-card" data-role="PPT"><span class="emo">🧸</span><span class="spacer"><b style="font-size:17px">소아 물리치료사 (병원)</b><br><span class="muted small">대운동 발달 · 자세 조절 · 보행 · 보조기 · 수가 기록</span></span></button>
     <button class="role-card" data-role="SLPA"><span class="emo">🗣️</span><span class="spacer"><b style="font-size:17px">언어재활사 (성인)</b><br><span class="muted small">실어증 · 마비말장애 · 연하</span></span></button>
     <p class="onb-group">🧸 아동발달센터</p>
     <div class="kid-roles">
@@ -706,7 +707,7 @@
     <div class="field">직무
       <div id="setRole">
         <p class="muted small" style="margin:4px 0 6px">병원</p>
-        <div class="seg" style="margin:0"><button data-r="OT">작업치료</button><button data-r="PT">물리치료</button><button data-r="POT">소아OT</button><button data-r="SLPA">언어(성인)</button></div>
+        <div class="seg" style="margin:0"><button data-r="OT">작업치료</button><button data-r="PT">물리치료</button><button data-r="POT">소아OT</button><button data-r="PPT">소아PT</button><button data-r="SLPA">언어(성인)</button></div>
         <p class="muted small" style="margin:10px 0 6px">아동발달센터</p>
         <div class="chips"><button class="chip" data-r="SI">감각통합</button><button class="chip" data-r="SLP">언어</button><button class="chip" data-r="PLAY">놀이</button><button class="chip" data-r="ART">미술</button><button class="chip" data-r="COG">인지</button></div>
       </div>
@@ -919,7 +920,8 @@ const feeLabel = (f) => (f.noCode ? f.name : `${f.name}(${f.id})`);
 // 치료사 본인의 회기당 수당을 자동으로 셈한다. 평가도구는 직무별로 나누고, 점수는 도구가 주는 요약 점수만 남긴다(문항·채점 기준은 넣지 않는다).
 const CENTER_ROLES = ["SI", "SLP", "PLAY", "ART", "COG"];
 const isCenter = () => CENTER_ROLES.includes(db.settings.role);
-const isKid = () => isCenter() || db.settings.role === "POT"; // 아동 어휘(아동·촉구·보호자)를 쓰는 직무. 병원 소아 OT는 수가 기록이지만 말은 아동식
+const isPT = () => ["PT", "PPT"].includes(db.settings.role); // 물리치료 화면(보행·체중지지·활력징후 카드)을 쓰는 직무
+const isKid = () => isCenter() || ["POT", "PPT"].includes(db.settings.role); // 아동 어휘(아동·촉구·보호자)를 쓰는 직무. 병원 소아 OT는 수가 기록이지만 말은 아동식
 const who = () => (isKid() ? "아동" : "환자");
 Object.assign(ROLE, {
   SI: { name: "감각통합(작업치료)", short: "감각통합", hint: ["활동·시간", "감각 반응", "촉구 수준", "특이사항", "다음 계획"],
@@ -1451,6 +1453,7 @@ const fmt1 = (x) => (Math.round(x * 10) / 10).toString();
 /** 널리 쓰는 절단값으로 점수를 한 줄 풀이한다. 참고용이며 판단은 치료사가 한다. 기준 출처는 문구에 둔다. */
 function interpret(t, v) {
   const n = baseName(t.name);
+  if (isKid()) return ""; // 해석 기준은 성인 연구 값이라 아동에게 붙이지 않는다
   if (n === "10MWT") { // 10m 걷는 데 걸린 초로 넣어도 속도로 바꿔 준다 (3 이상이면 초로 본다)
     const spd = v >= 3 ? 10 / v : v;
     const lvl = spd < 0.4 ? "가정 내 보행 수준" : spd < 0.8 ? "제한적 지역사회 보행 수준" : "지역사회 보행 수준";
@@ -2206,7 +2209,7 @@ function ptLines(p) {
   return out;
 }
 function ptCard(s) {
-  if (role() !== "PT") return "";
+  if (!isPT()) return "";
   const p = ptOf(s);
   const chips = (k, label = (v) => esc(v)) => `<div class="chips" style="margin-top:8px">${PTD[k].map((v) => {
     const on = PTD_ONE.includes(k) ? p[k] === v : p[k].includes(v);
@@ -3594,6 +3597,26 @@ let chartType = "초기";
 let svBusy = false;
 const assistRank = (a) => { const i = assistList().indexOf(a); return i < 0 ? null : i; }; // 작을수록 독립에 가깝다
 const daysBetween = (a, b) => Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 864e5);
+// ---------- 소아물리치료(병원, PPT) ----------
+// 성인 물리치료 화면(수가·보행·활력징후)을 그대로 쓰고 말만 아동식(isKid). 평가는 총점·단계만 받는다.
+// 치료 항목과 기본 문장은 2026-12-03 초안 — 현직 소아 물리치료사 검수 대상.
+ROLE.PPT = { name: "소아물리치료(병원)", short: "소아PT", hint: ["치료 항목·시간", "자세·이동 수행", "보조기·촉구 수준", "달라진 점", "다음 계획"],
+  example: "예: 무릎서기에서 잡고 서기 5회 부분 신체 촉구, 보행기 보행 10m 2회, AFO 착용, 보호자에게 집에서 할 서기 연습 안내." };
+FEES.PPT = FEES.PT; PHRASES.PPT = PHRASES.PT; ROLE_ART.PPT = ROLE_ART.PT;
+LOG_ITEMS.PPT = ["머리·몸통 조절 훈련", "뒤집기·앉기 훈련", "기기·네발 자세 훈련", "무릎서기·서기 훈련", "보행 훈련", "균형 훈련", "이동·전이 훈련",
+  "근력 강화 운동", "ROM 운동", "스트레칭", "계단 훈련", "보조기·보행기 훈련", "보호자 교육"];
+BASE_SENT.PPT = { ...BASE_SENT.PT, "머리·몸통 조절 훈련": "엎드린·앉은 자세에서 머리와 몸통 가누기를 연습함", "뒤집기·앉기 훈련": "뒤집기와 앉은 자세 유지를 연습함",
+  "기기·네발 자세 훈련": "네발 자세 유지와 기기를 연습함", "무릎서기·서기 훈련": "무릎서기와 잡고 서기를 연습함", "보조기·보행기 훈련": "보조기를 착용하고 보행기 보행을 연습함" };
+CATALOGS.PPT = [
+  { group: "대운동", items: [{ name: "GMFM-88", max: 100 }, { name: "GMFM-66", max: 100 }, { name: "GMFCS", unit: "단계" }] },
+  { group: "균형·보행", items: [{ name: "소아 균형척도(PBS)", max: 56 }, { name: "TUG", unit: "초" }, { name: "10MWT", unit: "m/s" }, { name: "6MWT", unit: "m" }] },
+  CATALOGS.PT.find((g) => g.group === "근력·ROM"),
+  { group: "근긴장", items: [{ name: "MAS", unit: "등급" }] },
+  { group: "일상생활", items: [{ name: "WeeFIM", max: 126 }, { name: "PEDI-K", unit: "척도점수" }] },
+  KID_GOAL_TOOLS, KID_COMMON,
+];
+PB_DOMAINS.PPT = ["머리·몸통 조절", "앉기", "기기", "서기", "보행", "균형", "이동·전이", "계단", "근력", "관절가동범위", "근긴장", "보조기 사용", "보호자 수행"];
+FOCUS.PPT = ["자동", "대운동 발달", "자세 조절", "보행", "근력·ROM", "보조기", "보호자 교육"];
 // 도구별 '의미 있는 변화' 기준. MCID = 임상적으로 의미 있는 최소 변화, MDC = 측정오차를 넘는 최소 변화.
 // 값은 RehabMeasures(SRAlab)·PubMed 초록으로 확인한 것만 넣었다. 주로 뇌졸중 연구 값이고, 통증·척추 도구는 근골격계 연구 값이다.
 // K-MMSE, 9-Hole Peg(마비측)처럼 확인되지 않은 도구는 넣지 않는다.
@@ -3766,7 +3789,7 @@ function superviseCard(p) {
 let hoBusy = "", hoView = null; // hoView: { pid, kind, editing }
 const hoLabel = (k) => (k === "compare" ? "치료 전후 비교" : `${endWord()} 후 주의사항`);
 const hoTitle = (k) => (k === "compare" ? "치료 전후 변화 안내" : `${endWord()} 후 생활 안내`);
-const LOWER_BETTER = /(^|[^A-Za-z])(NRS|VAS|MAS|ODI|NDI|SPADI|mRS|PAS|CDR|S?GDS|TUG|WOMAC|CBCL|CDI 2|RCMAS|ARS|PSI|CARS|SRS|SPM)(?![A-Za-z])/; // 낮을수록 좋은 도구. 낱말 단위로 본다(MASA·K-WPPSI·K M-B CDI는 해당 없음)
+const LOWER_BETTER = /(^|[^A-Za-z])(NRS|VAS|MAS|ODI|NDI|SPADI|mRS|PAS|CDR|S?GDS|TUG|WOMAC|GMFCS|CBCL|CDI 2|RCMAS|ARS|PSI|CARS|SRS|SPM)(?![A-Za-z])/; // 낮을수록 좋은 도구. 낱말 단위로 본다(MASA·K-WPPSI·K M-B CDI는 해당 없음)
 const NO_DIR = /^(HR|BP|SpO2|Borg)/;
 /** 도구별 처음 점수와 마지막 점수 (기록 그대로) */
 function scoreRows(p) {
@@ -4279,7 +4302,7 @@ function judgeBetween(p, name, va, vb) {
 }
 /** 물리치료 상세(보행·체중지지·보조도구·통증)의 처음 → 마지막 변화. a가 없으면 현재 상태만 */
 function ptChange(a, b) {
-  if (role() !== "PT" || !hasPt(b)) return [];
+  if (!isPT() || !hasPt(b)) return [];
   const out = [];
   const gaitOf = (p) => p && [p.wb, p.aid?.join("·"), p.dist && `${p.dist}m`, p.gaitAssist].filter(Boolean).join(" ");
   const ga = gaitOf(a), gb = gaitOf(b);
@@ -6084,7 +6107,7 @@ $("#btnSettings").onclick = openSettings;
 $("#setBig").onchange = (e) => { db.settings.bigText = e.target.checked; save(); document.documentElement.classList.toggle("big", e.target.checked); };
 $("#setRole").onclick = (e) => { const b = e.target.closest("button"); if (b) { draftRole = b.dataset.r; paintRole(); } };
 // 상단 직무 배지 → 직무 바꾸기 (감각통합·언어처럼 두 가지 하는 치료사용). 환자·일정은 그대로, 회기에 직무가 남는다.
-const ROLE_ORDER = ["OT", "PT", "POT", "SLPA", ...CENTER_ROLES];
+const ROLE_ORDER = ["OT", "PT", "POT", "PPT", "SLPA", ...CENTER_ROLES];
 $("#roleChip").onclick = () => {
   $("#roleGrid").innerHTML = ROLE_ORDER.filter((r) => ROLE[r]).map((r) => `<button class="chip ${r === role() ? "on" : ""}" data-role2="${r}" style="height:46px;padding:0 16px;font-size:15px">${esc(ROLE[r].name)}</button>`).join("");
   $("#dlgRole").showModal();
