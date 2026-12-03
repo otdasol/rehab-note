@@ -213,7 +213,7 @@
   .fee-note.warn { color: var(--warn); font-weight: 700; }
   .sticky-bar { flex-wrap: wrap; }
   #printRoot { display: none; }
-  @media print { body > *:not(#printRoot) { display: none !important; } #printRoot { display: block; } #printRoot .pr-page { break-after: page; box-shadow: none; min-height: 90vh; } @page { size: A4 portrait; margin: 14mm; } }
+  @media print { body > *:not(#printRoot) { display: none !important; } #printRoot { display: block; } #printRoot .pr-page { break-after: page; outline: 0; min-height: 0; margin: 0 auto; } @page { size: A4 portrait; margin: 0; } }
   .bar-why { flex-basis: 100%; margin: 0 0 2px; font-size: 13px; font-weight: 700; color: var(--warn); line-height: 1.4; }
   .info-card { margin: 6px 0 0; padding: 12px 14px; }
   .info-card > summary { list-style: none; cursor: pointer; gap: 12px; }
@@ -4053,125 +4053,133 @@ $("#dlgHandout").addEventListener("close", () => { // 고치던 중에 닫아도
 // 폰 안에 있는 기록·평가·목표와 이미 만든 안내문(AI 초안)으로 쪽을 짠다. 새로 서버에 보내는 것은 없다.
 // 이름은 기관이 허용하고 잠금이 켜진 폰 화면·그림에만 들어간다(namesOn). 앱이 직접 보내지 않고 저장·인쇄·공유 창까지만.
 let prView = null; // { pid, kind: "mid" | "end", ok: Set(확인한 쪽), editing }
+// A4 세로 한 장(794×1123px) 문서로 짠다. 화면에서는 폭에 맞춰 줄여 보여 주고(prFit), 그림·인쇄는 원래 크기로 낸다. 그림에는 이 CSS만 들어가므로 앱의 다른 스타일에 기대지 않는다.
 const PR_CSS = `
-.pr-page { position: relative; margin: 0 0 6px; min-height: 420px; padding: 0 0 62px; overflow: hidden; font-family: system-ui, -apple-system, "Noto Sans KR", sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.pr-band { padding: 20px 18px 14px; background: linear-gradient(135deg, #DDF1EF, #EAF1FB); }
-.pr-band h1 { margin: 4px 0 6px; font-size: 28px; line-height: 1.25; color: #0B3F47; }
-.pr-band h2 { margin: 4px 0 0; font-size: 22px; color: #0B3F47; display: flex; align-items: center; gap: 8px; }
-.pr-band p { margin: 0; font-size: 14.5px; color: #3B4D52; }
-.pr-kick { font-size: 13px; font-weight: 800; color: #0E7C7B; }
-.pr-ico { width: 28px; height: 28px; flex: none; padding: 5px; box-sizing: border-box; border-radius: 9px; background: #0E7C7B; color: #fff; }
-.pr-body { padding: 14px 18px 0; }
-.pr-body p, .pr-body li { font-size: 16.5px; }
-.pr-h { margin: 18px 0 8px; font-size: 18px; font-weight: 800; color: #0B5D63; }
-.pr-info { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5px; border: 1.5px solid #D5E3E3; border-radius: 14px; overflow: hidden; background: #D5E3E3; }
-.pr-info > div { background: #fff; padding: 9px 12px; } .pr-info .wide { grid-column: 1 / -1; }
-.pr-info span { display: block; font-size: 12.5px; font-weight: 700; color: #6E7F84; } .pr-info b { font-size: 17px; }
-.pr-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.pr-kpi { padding: 12px 8px; border-radius: 14px; background: #F1F7F7; text-align: center; break-inside: avoid; }
-.pr-kpi span { display: block; font-size: 13.5px; font-weight: 700; color: #3B4D52; }
-.pr-kpi b { display: block; margin: 4px 0 6px; font-size: 25px; letter-spacing: -0.02em; color: #0B3F47; } .pr-kpi b small { font-size: 13px; font-weight: 600; color: #6E7F84; }
-.pr-pill { display: inline-block; padding: 3px 10px; border-radius: 99px; background: #E8EEEE; color: #3B4D52; font-size: 13px; font-weight: 800; font-style: normal; white-space: nowrap; }
+.pr-page { position: relative; box-sizing: border-box; width: 794px; min-height: 1123px; margin: 0; padding: 0 0 48px; overflow: hidden; background: #fff; color: #1D2B2F; font: 14px/1.55 system-ui, -apple-system, "Noto Sans KR", "Malgun Gothic", sans-serif; word-break: keep-all; text-align: left; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pr-page.editing { outline: 3px dashed #0E7C7B; }
+.pr-page * { box-sizing: border-box; } .pr-page b { font-weight: 800; } .pr-page p { margin: 0; } .pr-page small { font-size: 12px; font-weight: 500; color: #6E7F84; } .pr-page i { font-style: normal; }
+.pr-band { padding: 20px 30px 14px; background: linear-gradient(120deg, #DFF1EE 0%, #E8F0FB 60%, #F6F9FD 100%); }
+.pr-brand { font-size: 15px; font-weight: 800; color: #0E7C7B; }
+.pr-band h1 { margin: 4px 0; font-size: 30px; line-height: 1.2; letter-spacing: -0.03em; color: #0B2F3A; }
+.pr-band p { font-size: 14px; color: #3B4D52; }
+.pr-main { display: grid; gap: 12px; padding: 14px 24px 0; }
+.pr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
+.pr-card { border: 1.5px solid #DCE7EA; border-radius: 14px; background: #fff; overflow: hidden; break-inside: avoid; }
+.pr-card h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; padding: 9px 14px; font-size: 16.5px; line-height: 1.3; color: #0B2F3A; background: #F1F6F9; }
+.pr-c { padding: 8px 14px 10px; }
+.pr-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; } .pr-goals { display: grid; gap: 16px; }
+.pr-ico { width: 22px; height: 22px; flex: none; color: #0E7C7B; }
+.pr-info { display: grid; grid-template-columns: 1fr 1fr 1.5fr 1.7fr; }
+.pr-info > div { padding: 10px 14px; border-left: 1.5px solid #E6EDEF; } .pr-info > div:first-child { border-left: 0; }
+.pr-info span { display: block; font-size: 12px; color: #6E7F84; } .pr-info b { font-size: 15.5px; }
+.pr-glance { display: grid; grid-template-columns: 112px repeat(4, 1fr); gap: 8px; padding: 10px; border-radius: 14px; background: linear-gradient(120deg, #DFF1EE, #EAF1FB); }
+.pr-glance > b { align-self: center; padding-left: 8px; font-size: 19px; line-height: 1.3; color: #0B2F3A; }
+.pr-kpi { padding: 10px 6px; border-radius: 12px; background: #fff; text-align: center; }
+.pr-kpi span { display: block; font-size: 12.5px; font-weight: 700; color: #3B4D52; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-kpi b { display: block; margin: 2px 0 5px; font-size: 21px; letter-spacing: -0.02em; color: #0B2F3A; }
+.pr-pill { display: inline-block; padding: 2px 9px; border-radius: 99px; background: #E8EEEE; color: #3B4D52; font-size: 12px; font-weight: 800; white-space: nowrap; }
 .pr-pill.up { background: #DDF3E7; color: #0A7048; } .pr-pill.down { background: #FFF1D6; color: #8A5A00; }
-.pr-chart { margin: 10px 0; padding: 12px 12px 8px; border: 1.5px solid #D5E3E3; border-radius: 14px; break-inside: avoid; }
-.pr-chart-top { display: flex; justify-content: space-between; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
-.pr-chart-top b { font-size: 17px; } .pr-chart-top small { font-size: 12.5px; color: #6E7F84; }
-.pr-chart svg { display: block; width: 100%; height: auto; margin-top: 6px; } .pr-chart p { margin: 6px 0 2px; font-size: 15px; color: #3B4D52; }
-.pr-one { font-size: 26px; font-weight: 800; color: #0B3F47; }
-.pr-check { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; font-size: 16.5px; }
-.pr-ck { flex: none; width: 22px; height: 22px; margin-top: 2px; border-radius: 50%; background: #0A8754; color: #fff; font-style: normal; font-size: 14px; font-weight: 800; text-align: center; line-height: 22px; }
-.pr-box { flex: none; width: 19px; height: 19px; margin-top: 3px; border: 2px solid #6E7F84; border-radius: 5px; }
-.pr-goal { margin: 10px 0; padding: 12px; border: 1.5px solid #D5E3E3; border-radius: 14px; break-inside: avoid; }
-.pr-goal b { font-size: 17px; } .pr-goal p { margin: 6px 0 0; font-size: 15px; color: #3B4D52; }
-.pr-steps { display: flex; align-items: center; gap: 4px; margin-top: 8px; } .pr-steps i { flex: 1; height: 10px; border-radius: 6px; background: #E2EAEA; } .pr-steps i.on { background: #0E7C7B; } .pr-steps .pr-pill { flex: none; height: auto; margin-left: 6px; }
-.pr-say { padding: 14px; border-radius: 14px; background: #EEF4FB; font-size: 16.5px; }
-.pr-write { min-height: 102px; padding: 0 12px; line-height: 34px; background: repeating-linear-gradient(#fff, #fff 32.5px, #B9C7CA 32.5px, #B9C7CA 34px); border-radius: 0; }
-.pr-tx { margin: 12px 0; break-inside: avoid; } .pr-tx-top { display: flex; justify-content: space-between; gap: 10px; font-size: 16.5px; } .pr-tx-top span { flex: none; color: #0E7C7B; font-weight: 800; }
-.pr-tx .ho-bar { margin-top: 4px; } .pr-tx .ho-bar i { background: #0E7C7B; }
-.pr-home { display: flex; gap: 12px; margin: 10px 0; padding: 12px; border: 1.5px solid #D5E3E3; border-radius: 14px; break-inside: avoid; }
-.pr-num { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #0E7C7B; color: #fff; font-style: normal; font-weight: 800; text-align: center; line-height: 30px; }
-.pr-home b { font-size: 17px; } .pr-home p { margin: 4px 0 0; font-size: 15.5px; }
-.pr-week { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
-.pr-week th, .pr-week td { border: 1.5px solid #B9C7CA; padding: 8px 4px; text-align: center; height: 34px; }
-.pr-week th { background: #F3F7F7; color: #0B5D63; } .pr-week td:first-child { text-align: left; padding-left: 8px; font-weight: 700; }
-.pr-foot { position: absolute; left: 18px; right: 18px; bottom: 12px; padding-top: 8px; border-top: 1px solid #E2EAEA; display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; color: #6E7F84; }
-.pr-foot b { flex: none; color: #3B4D52; }
-.pr-sample { position: absolute; right: 14px; top: 12px; padding: 2px 10px; border-radius: 99px; background: #FFF0F0; color: #C2363B; font-size: 12.5px; font-weight: 800; }`;
-const PR_ICO = { chart: "M4 20V11M10 20V5M16 20v-6M21 20H3", goal: "M6 21V4h11l-2.5 4L17 12H6", tx: "M5 12l4 4L19 7", care: "M12 9v5M12 17h.01M4 20h16L12 4z", home: "M4 11l8-7 8 7M6 10v10h12V10", next: "M8 7h11M8 12h11M8 17h11M4 7h.01M4 12h.01M4 17h.01" };
+.pr-t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.pr-t th { padding: 6px 8px; font-size: 12.5px; font-weight: 700; color: #3B4D52; text-align: center; background: #F7FAFB; border-bottom: 1.5px solid #DCE7EA; }
+.pr-t td { padding: 6px 8px; text-align: center; border-bottom: 1px solid #EDF2F3; } .pr-t tr:last-child td { border-bottom: 0; }
+.pr-t th:first-child, .pr-t td:first-child { text-align: left; } .pr-t td small { margin-left: 5px; font-size: 11.5px; }
+.pr-t .now { font-size: 15px; font-weight: 800; color: #0B5D63; background: #F3FAF8; }
+.pr-charts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } .pr-charts svg { display: block; width: 100%; height: auto; margin-top: 4px; } .pr-charts p { font-size: 12.5px; color: #3B4D52; }
+.pr-check { display: flex; gap: 8px; align-items: flex-start; margin: 5px 0; }
+.pr-ck { flex: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 50%; background: #2BA37A; color: #fff; font-size: 12px; font-weight: 800; text-align: center; line-height: 18px; }
+.pr-box { flex: none; width: 16px; height: 16px; margin-top: 3px; border: 1.8px solid #6E7F84; border-radius: 4px; }
+.pr-goal { margin: 4px 0; } .pr-goal p { font-size: 12.5px; color: #3B4D52; }
+.pr-steps { display: flex; align-items: center; gap: 4px; margin: 5px 0 2px; } .pr-steps i { flex: 1; height: 9px; border-radius: 5px; background: #E2EAEA; } .pr-steps i.on { background: #2BA37A; } .pr-steps .pr-pill { flex: none; margin-left: 6px; }
+.pr-say { font-size: 14.5px; line-height: 1.75; }
+.pr-write { min-height: 96px; background: repeating-linear-gradient(#fff, #fff 30.5px, #C9D5D8 30.5px, #C9D5D8 32px); line-height: 32px; }
+.pr-homes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pr-home { padding: 12px; border: 1.5px solid #DCE7EA; border-radius: 12px; text-align: center; }
+.pr-num { display: inline-block; width: 26px; height: 26px; border-radius: 50%; background: #0E7C7B; color: #fff; font-weight: 800; line-height: 26px; }
+.pr-home b { display: block; margin: 4px 0; font-size: 15.5px; } .pr-home p { margin: 0 0 8px; font-size: 13.5px; text-align: left; }
+.pr-week { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 13px; }
+.pr-week th, .pr-week td { height: 27px; padding: 4px; border: 1.5px solid #C9D5D8; text-align: center; } .pr-week th { background: #F1F6F9; color: #0B5D63; } .pr-week td:first-child { padding-left: 8px; text-align: left; font-weight: 700; }
+.pr-warn { border-color: #F2BDBB; } .pr-warn h3 { background: #FFF1F0; color: #B3312F; } .pr-warn .pr-ico { color: #B3312F; }
+.pr-foot { position: absolute; left: 24px; right: 24px; bottom: 14px; display: flex; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid #E2EAEA; font-size: 11.5px; color: #6E7F84; }
+.pr-sample { position: absolute; right: 22px; top: 18px; padding: 3px 12px; border-radius: 99px; background: #FFE9E8; color: #B3312F; font-size: 13px; font-weight: 800; }`;
+const PR_ICO = { chart: "M4 20V11M10 20V5M16 20v-6M21 20H3", trend: "M3 17l6-6 4 4 8-9M15 6h6v6", goal: "M6 21V4h11l-2.5 4L17 12H6", tx: "M5 12l4 4L19 7", care: "M12 9v5M12 17h.01M4 20h16L12 4z", home: "M4 11l8-7 8 7M6 10v10h12V10", next: "M8 7h11M8 12h11M8 17h11M4 7h.01M4 12h.01M4 17h.01", say: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6", memo: "M5 4h14v16H5zM9 9h6M9 13h6" };
 const prIco = (k) => `<svg class="pr-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${PR_ICO[k]}"/></svg>`;
+// 집에서 이어 가는 요령: 특정 진단·처방이 아닌 일반 안내만. 치료사가 쪽을 확인하고 고칠 수 있다.
+const PR_TIPS = {
+  adult: ["<b>시간을 정해요.</b> 식사 뒤나 TV 보기 전처럼 매일 하는 일에 붙이면 잊지 않아요.", "<b>짧게 여러 번 해요.</b> 한 번에 오래 하기보다 나눠서 해요.", "<b>안전한 자리에서 해요.</b> 바닥의 물건을 치우고, 밝은 곳에서, 잡을 곳 가까이에서 해요.", "<b>할 수 있는 일은 스스로 해요.</b> 시간이 걸려도 보호자는 먼저 기다려 주세요.", "<b>아프거나 어지러우면 멈추고 쉬어요.</b> 다음 날까지 이어지면 횟수를 줄이고 담당 선생님께 알려 주세요.", "<b>한 날은 표에 ○ 표시해요.</b> 다음에 오실 때 가져오면 치료 계획에 도움이 돼요."],
+  kid: ["<b>놀이처럼 해요.</b> 숙제가 아니라 함께 노는 시간으로 만들어 주세요.", "<b>짧게 자주 해요.</b> 아이가 즐거워할 때 끝내면 다음에도 하고 싶어 해요.", "<b>같은 시간, 같은 자리에서 해요.</b> 순서가 익숙해지면 아이가 먼저 준비해요.", "<b>스스로 할 기회를 주세요.</b> 바로 도와주기보다 잠깐 기다려 주세요.", "<b>해낸 것을 바로 말해 주세요.</b> \"혼자 끼웠네\"처럼 한 일을 그대로 말해 주면 좋아요.", "<b>힘들어하면 한 단계 쉽게 해요.</b> 한 날은 표에 ○ 표시해서 다음에 가져오세요."],
+};
 /** 점수 흐름 꺾은선(기록한 총점 그대로). 만점이 있으면 0~만점, 없으면 기록 범위로 그린다. 점이 많으면 처음 1개 + 최근 7개 */
 function prChart(pts, max) {
   const P = pts.length > 8 ? [pts[0], ...pts.slice(-7)] : pts; const v = P.map((x) => parseFloat(x.v));
   const d = Math.max(...v) - Math.min(...v) || 1; const lo = max ? 0 : Math.min(...v) - d * 0.3, hi = max ? Math.max(max, ...v) : Math.max(...v) + d * 0.3;
-  const W = 300, H = 120, L = 20, T = 26, B = 22; const X = (i) => (L + (i * (W - 2 * L)) / (v.length - 1)).toFixed(1), Y = (n) => T + (1 - (n - lo) / (hi - lo)) * (H - T - B);
+  const W = 300, H = 108, L = 22, T = 24, B = 20; const X = (i) => (L + (i * (W - 2 * L)) / (v.length - 1)).toFixed(1), Y = (n) => T + (1 - (n - lo) / (hi - lo)) * (H - T - B);
   const xy = v.map((n, i) => `${X(i)},${Y(n).toFixed(1)}`).join(" "); const lab = (i) => v.length <= 5 || i === 0 || i === v.length - 1;
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="점수 흐름">${[0, 0.5, 1].map((t) => `<line x1="${L}" x2="${W - L}" y1="${T + t * (H - T - B)}" y2="${T + t * (H - T - B)}" stroke="#E2EAEA"/>`).join("")}
-    <polygon points="${L},${H - B} ${xy} ${W - L},${H - B}" fill="#0E7C7B" fill-opacity=".12"/><polyline points="${xy}" fill="none" stroke="#0E7C7B" stroke-width="2.5" stroke-linejoin="round"/>
-    ${v.map((n, i) => `<circle cx="${X(i)}" cy="${Y(n).toFixed(1)}" r="4" fill="#fff" stroke="#0E7C7B" stroke-width="2.5"/>${lab(i) ? `<text x="${X(i)}" y="${(Y(n) - 9).toFixed(1)}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0B3F47">${esc(P[i].v)}</text><text x="${X(i)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="#6E7F84">${md(P[i].day)}</text>` : ""}`).join("")}</svg>`;
+    <polygon points="${L},${H - B} ${xy} ${W - L},${H - B}" fill="#2BA37A" fill-opacity=".14"/><polyline points="${xy}" fill="none" stroke="#2BA37A" stroke-width="2.5" stroke-linejoin="round"/>
+    ${v.map((n, i) => `<circle cx="${X(i)}" cy="${Y(n).toFixed(1)}" r="4" fill="#fff" stroke="#2BA37A" stroke-width="2.5"/>${lab(i) ? `<text x="${X(i)}" y="${(Y(n) - 9).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="#0B2F3A">${esc(P[i].v)}</text><text x="${X(i)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#6E7F84">${md(P[i].day)}</text>` : ""}`).join("")}</svg>`;
 }
 function prPages(p, kind) {
   const done = sessionsOf(p).filter(({ s }) => s.finalized);
   const g = db.settings.guide || {}; const org = instOrg()?.name || "";
   const whoName = (namesOn() && p.name) || `${p.label}${who()}`;
-  const rows = scoreRows(p); const twice = rows.some((x) => x.b); const trends = scoreTrends(p);
+  const rows = scoreRows(p); const trends = scoreTrends(p);
   const cmp = p.handout?.compare, care = p.handout?.care;
   const notes = Object.fromEntries((cmp?.score_notes || []).map((x) => [x.tool, x.note]));
   const goals = cmp?.goals?.length ? cmp.goals.slice(0, 3).map((x) => ({ text: x.goal, tag: x.result, note: x.note }))
     : (p.goals || []).slice(0, 3).map((x) => ({ text: x.text, tag: x.done ? "이루었어요" : "하는 중이에요", note: "" }));
-  const cnt = {};
-  for (const { s } of done) for (const n of new Set([...s.log.items, ...(s.log.acts || []).map((a) => a.name)])) cnt[n] = (cnt[n] || 0) + 1;
-  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const acts = (s) => [...new Set([...s.log.items, ...(s.log.acts || []).map((a) => a.name)])];
+  const cnt = {}; for (const { s } of done) for (const n of acts(s)) cnt[n] = (cnt[n] || 0) + 1;
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const fmt = (d) => (d || "").replaceAll("-", ".");
   const first = done[0]?.day || p.since, last = p.dischargedAt || done.at(-1)?.day || today();
-  const period = `${md(first)} ~ ${md(last)}`; const weeks = Math.max(1, Math.round((new Date(last) - new Date(first)) / 6048e5));
-  const title = kind === "end" ? `${endWord()} 보고서` : "치료 경과 보고서";
-  const band = (ico, t) => `<div class="pr-band"><div class="pr-kick">${esc(org || guideName())} · ${title}</div><h2>${prIco(ico)}${t}</h2></div><div class="pr-body">`;
+  const weeks = Math.max(1, Math.round((new Date(last) - new Date(first)) / 6048e5));
+  const title = kind === "end" ? `${endWord()} 보고서` : isCenter() ? "치료 경과 보고서" : "재활 경과 보고서";
+  const A = kind === "end" && !isCenter() ? "입원 때" : "처음", B = kind === "end" ? `${endWord()} 때` : "최근"; // 평가 비교표의 두 칸
+  const card = (ico, t, sub, body, cls = "") => `<div class="pr-card ${cls}"><h3>${prIco(ico)}${t}${sub ? `<small>${sub}</small>` : ""}</h3><div class="pr-c">${body}</div></div>`;
+  const check = (x, box) => `<div class="pr-check"><i class="${box ? "pr-box" : "pr-ck"}">${box ? "" : "✓"}</i><div>${x}</div></div>`;
   const pill = (x) => { // 변화량은 기록한 숫자의 차이만. 좋아진 방향을 아는 도구만 '좋아졌어요'를 붙인다
-    if (!x.b) return `<i class="pr-pill">첫 평가</i>`;
+    if (!x.b) return `<i class="pr-pill">한 번 평가</i>`;
     const d = Math.round((parseFloat(x.b.v) - parseFloat(x.a.v)) * 10) / 10; if (!d) return `<i class="pr-pill">비슷해요</i>`;
     return `<i class="pr-pill ${x.dir === "same" ? "" : x.dir}">${d > 0 ? "▲" : "▼"} ${Math.abs(d)}${x.dir === "up" ? " · 좋아졌어요" : x.dir === "down" ? " · 살펴볼 점" : ""}</i>`;
   };
-  const of = (x) => (x.max ? `/ ${x.max}` : esc(x.unit));
+  const of = (x) => (x.max ? `/ ${x.max}` : esc(x.unit)); const scale = (x) => [x.max ? `${x.max}점 만점` : esc(x.unit), x.better].filter(Boolean).join(" · ");
   const kp = [...rows.filter((x) => x.b), ...rows.filter((x) => !x.b)].slice(0, 3);
+  const charts = rows.map((x) => ({ x, pts: trends[x.name].points.filter((q) => !isNaN(parseFloat(q.v))) })).filter((c) => c.pts.length > 1).slice(0, 3);
   const as = done.map(({ s }) => ASSIST_PLAIN[s.log.assist]).filter(Boolean);
-  const pages = [["sum", `<div class="pr-band"><div class="pr-kick">${esc(org || guideName())}</div><h1>${title}</h1><p>${period} · 총 ${done.length}회 · ${esc(guideName())}</p></div><div class="pr-body">
-      <div class="pr-info"><div><span>${who()}</span><b>${esc(whoName)}님</b></div><div><span>치료</span><b>${esc(guideName())}</b></div><div><span>치료 기간</span><b>${period}</b></div><div><span>작성일</span><b>${today().replaceAll("-", ".")}</b></div>
-        ${p.cc ? `<div class="wide"><span>처음 말씀하신 어려움</span><b>${esc(p.cc)}</b></div>` : ""}</div>
-      <div class="pr-h">한눈에 보기</div><div class="pr-kpis">${kp.map((x) => `<div class="pr-kpi"><span>${esc(x.name)}</span><b>${x.b ? `${esc(x.a.v)} → ${esc(x.b.v)}` : esc(x.a.v)}<small> ${of(x)}</small></b>${pill(x)}</div>`).join("")}
-        <div class="pr-kpi"><span>치료 횟수</span><b>${done.length}<small> 회</small></b><i class="pr-pill">약 ${weeks}주 동안</i></div></div>
-      ${cmp?.headline || cmp?.summary ? `<div class="pr-h">지금 상태</div><div class="pr-say">${cmp.headline ? `<b>${esc(cmp.headline)}</b><br>` : ""}${esc(cmp.summary || "")}</div>` : ""}</div>`]];
-  if (rows.length) pages.push(["chart", `${band("chart", twice ? "점수로 본 변화" : "지금 점수")}
-      ${rows.slice(0, 4).map((x) => { const pts = trends[x.name].points.filter((q) => !isNaN(parseFloat(q.v)));
-        return `<div class="pr-chart"><div class="pr-chart-top"><div><b>${esc(x.name)}</b> <small>${[x.max ? `${x.max}점 만점` : esc(x.unit), x.better].filter(Boolean).join(" · ")}</small></div>${pill(x)}</div>
-        ${pts.length > 1 ? prChart(pts, +x.max || 0) : `<div class="pr-one">${esc(x.a.v)} <small style="font-size:14px;color:#6E7F84">${of(x)}</small></div>`}${notes[x.name] ? `<p>${esc(notes[x.name])}</p>` : ""}</div>`; }).join("")}
-      <p style="font-size:14.5px;color:#3B4D52">점수의 뜻은 담당 선생님이 설명해 드려요.${twice ? "" : " 다음 평가 뒤에 처음과 비교해 드려요."}</p></div>`]);
-  if (goals.length) pages.push(["goal2", `${band("goal", "함께 정한 목표")}
-      ${goals.map((x) => { const n = x.tag === "이루었어요" ? 3 : x.tag === "거의 다 왔어요" ? 2 : 1;
-        return `<div class="pr-goal"><b>${esc(x.text)}</b><div class="pr-steps">${[1, 2, 3].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}<span class="pr-pill ${n === 3 ? "up" : ""}">${esc(x.tag)}</span></div>${x.note ? `<p>${esc(x.note)}</p>` : ""}</div>`; }).join("")}
-      <div class="pr-h">담당 치료사 한마디</div><div class="pr-say ${cmp?.cheer ? "" : "pr-write"}">${esc(cmp?.cheer || "")}</div></div>`]);
-  if (top.length) pages.push(["tx2", `${band("tx", "이렇게 치료했어요")}<p>${period}, 약 ${weeks}주 동안 ${done.length}회 치료했어요.</p>
-      ${top.map(([n, c]) => `<div class="pr-tx"><div class="pr-tx-top"><b>${esc(n)}</b><span>${c}회</span></div><div class="ho-bar"><i style="width:${Math.max(6, (c / top[0][1]) * 100)}%"></i></div></div>`).join("")}
-      ${as.length > 1 && as[0] !== as.at(-1) ? `<div class="pr-h">도움이 필요한 정도</div><div class="ho-ba"><div><span>처음</span>${as[0]}</div><div class="now"><span>지금</span>${as.at(-1)}</div></div>` : ""}
-      ${cmp?.changes?.length ? `<div class="pr-h">생활에서 달라진 점</div>${cmp.changes.slice(0, 3).map((c) => `<div class="ho-change"><b>${esc(c.area)}</b><div class="ho-ba"><div><span>처음</span>${esc(c.before)}</div><div class="now"><span>지금</span>${esc(c.after)}</div></div></div>`).join("")}` : ""}</div>`]);
-  if (kind === "end") {
-    if (care?.sections?.length || care?.warning_signs?.length) pages.push(["care2", `${band("care", `${endWord()} 후 안내`)}${care.summary ? `<p>${esc(care.summary)}</p>` : ""}
-      ${(care.sections || []).map((x) => `<div class="pr-h">${esc(x.title)}</div>${x.items.map((i) => `<div class="pr-check"><i class="pr-ck">✓</i><div>${esc(i)}</div></div>`).join("")}`).join("")}
-      ${care.warning_signs?.length ? `<div class="ho-warn"><h2>${isCenter() ? "이럴 때는 상담하세요" : "이럴 때는 바로 연락하세요"}</h2><ul>${care.warning_signs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}</div>`]);
-    const hp = (care?.home_program || []).slice(0, 3);
-    if (hp.length) pages.push(["home2", `${band("home", `집에서 하는 ${isCenter() ? "놀이·활동" : "운동"} ${hp.length}가지`)}
-      ${hp.map((x, i) => `<div class="pr-home"><i class="pr-num">${i + 1}</i><div><b>${esc(x.name)}</b> <span class="pr-pill up">${esc(x.amount)}</span><p>${esc(x.how)}</p></div></div>`).join("")}
-      <table class="pr-week"><tr><th>한 날에 ○</th>${["월", "화", "수", "목", "금", "토", "일"].map((d) => `<th>${d}</th>`).join("")}</tr>
-      ${hp.map((x) => `<tr><td>${esc(x.name)}</td>${"<td></td>".repeat(7)}</tr>`).join("")}</table></div>`]);
-  }
-  pages.push(["next", `${band("next", "다음에 오실 때")}<p>아래 내용을 살펴 두셨다가 담당 선생님께 알려 주세요.</p>
-      ${["지난 한 주 동안 몸 상태가 달라진 점", `집에서 해 본 ${isCenter() ? "놀이·활동" : "운동"}과 횟수`, "하기 어려웠거나 불편했던 동작", "궁금한 점"].map((x) => `<div class="pr-check"><i class="pr-box"></i><div>${x}</div></div>`).join("")}
-      ${cmp?.keep_doing?.length ? `<div class="pr-h">집에서도 이어 가세요</div>${cmp.keep_doing.slice(0, 4).map((x) => `<div class="pr-check"><i class="pr-ck">✓</i><div>${esc(x)}</div></div>`).join("")}` : ""}
-      <div class="pr-h">메모</div><div class="pr-say pr-write"></div>
-      ${g.place || g.contact ? `<div class="pr-h">궁금한 점이 있으면</div>${g.place ? `<p><b>${esc(g.place)}</b></p>` : ""}${g.contact ? `<p>문의: ${esc(g.contact)}</p>` : ""}` : ""}
-      <p style="font-size:14.5px;color:#3B4D52">진단·처방은 담당 의사와 상의해 주세요.</p></div>`]);
-  const ed = p.patientReport?.[kind] || {};
-  return pages.map(([k, html], i) => ({ k, html: `${p.sample ? `<div class="pr-sample">견본 · 가상 자료</div>` : ""}<div class="pr-in">${ed[k] || html}</div><div class="pr-foot"><span>${org ? `${esc(org)} · ` : ""}치료 경과를 쉽게 설명하는 안내 자료예요. 진단서·소견서가 아니에요.</span><b>${i + 1} / ${pages.length}</b></div>` }));
+  const lvl = (s, n) => ASSIST_PLAIN[s.log.done?.[n]] || ASSIST_PLAIN[s.log.assist] || "–";
+  const changes = [...(as.length > 1 && as[0] !== as.at(-1) ? [`<b>도움이 필요한 정도</b> ${as[0]} → ${as.at(-1)}`] : []),
+    ...(cmp?.changes || []).map((c) => `<b>${esc(c.area)}</b> ${esc(c.before)} → ${esc(c.after)}`)].slice(0, 5);
+  const say = [cmp?.headline && `<b>${esc(cmp.headline)}</b>`, cmp?.summary && esc(cmp.summary), cmp?.cheer && esc(cmp.cheer)].filter(Boolean).join("<br>");
+  const band = (h1, sub) => `<div class="pr-band"><div class="pr-brand">${esc(org || guideName())}</div><h1>${h1}</h1><p>${sub}</p></div><div class="pr-main">`;
+  const p1 = `${band(`${isCenter() ? "보호자용" : "환자용"} ${title}`, `${fmt(first)} ~ ${fmt(last)} (총 ${done.length}회, 약 ${weeks}주) &nbsp;|&nbsp; ${esc(guideName())} &nbsp;|&nbsp; 작성일 ${fmt(today())}`)}
+    <div class="pr-card pr-info"><div><span>${who()}</span><b>${esc(whoName)}님</b></div><div><span>치료</span><b>${esc(guideName())}</b></div><div><span>치료 기간</span><b>${fmt(first)} ~ ${fmt(last).slice(5)}</b></div><div><span>처음 말씀하신 어려움</span><b>${esc(p.cc || "–")}</b></div></div>
+    <div class="pr-glance"><b>이번 기간<br>한눈에 보기</b>${kp.map((x) => `<div class="pr-kpi"><span>${esc(x.name)}</span><b>${x.b ? `${esc(x.a.v)} → ${esc(x.b.v)}` : esc(x.a.v)} <small>${of(x)}</small></b>${pill(x)}</div>`).join("")}
+      <div class="pr-kpi"><span>치료 횟수</span><b>${done.length} <small>회</small></b><i class="pr-pill">약 ${weeks}주 동안</i></div></div>
+    ${rows.length ? card("chart", "평가 결과 비교", `${A} · ${B} 점수를 나란히 놓았어요. 점수의 뜻은 담당 선생님이 설명해 드려요.`, `<table class="pr-t"><tr><th>평가</th><th>${A}</th><th>${B}</th><th>변화</th></tr>
+      ${rows.slice(0, 6).map((x) => `<tr><td><b>${esc(x.name)}</b><small>${scale(x)}</small></td><td>${esc(x.a.v)}<small>(${md(x.a.day)})</small></td><td class="now">${x.b ? esc(x.b.v) : "–"}<small>${x.b ? `(${md(x.b.day)})` : "다음 평가 뒤에 비교해요"}</small></td><td>${pill(x)}</td></tr>`).join("")}</table>`) : ""}
+    ${charts.length ? card("trend", "경과 변화", "평가한 날짜와 점수예요.", `<div class="pr-charts">${charts.map(({ x, pts }) => `<div><b>${esc(x.name)}</b> <small>${scale(x)}</small>${prChart(pts, +x.max || 0)}${notes[x.name] ? `<p>${esc(notes[x.name])}</p>` : ""}</div>`).join("")}</div>`) : ""}
+    <div class="pr-two">${card("tx", "주요 변화", "", changes.length ? changes.map((x) => check(x)).join("") : `<div class="pr-write"></div>`)}
+      ${card("say", "치료사가 본 현재 상태", "", say ? `<div class="pr-say">${say}</div>` : `<div class="pr-write"></div>`)}</div>
+    ${top.length ? card("home", "받은 치료와 달라진 모습", "같은 치료를 처음 했을 때와 최근에 했을 때 도움이 필요했던 정도예요.", `<table class="pr-t"><tr><th style="width:30%">치료</th><th style="width:12%">횟수</th><th>처음</th><th>지금</th></tr>
+      ${top.map(([n, c]) => { const ss = done.filter(({ s }) => acts(s).includes(n)); return `<tr><td><b>${esc(n)}</b></td><td>${c}회</td><td>${lvl(ss[0].s, n)}</td><td class="now" style="font-size:13.5px">${lvl(ss.at(-1).s, n)}</td></tr>`; }).join("")}</table>`) : ""}
+    ${goals.length ? card("goal", "목표와 진행", "", `<div class="pr-goals" style="grid-template-columns:repeat(${goals.length},1fr)">${goals.map((x) => { const n = x.tag === "이루었어요" ? 3 : x.tag === "거의 다 왔어요" ? 2 : 1;
+        return `<div class="pr-goal"><b>${esc(x.text)}</b><div class="pr-steps">${[1, 2, 3].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}<span class="pr-pill ${n === 3 ? "up" : ""}">${esc(x.tag)}</span></div>${x.note ? `<p>${esc(x.note)}</p>` : ""}</div>`; }).join("")}</div>`) : ""}</div>`;
+  const hp = (care?.home_program || []).slice(0, 3); const act = isCenter() ? "놀이·활동" : "운동";
+  const keep = [...(cmp?.keep_doing || []), ...(care?.sections || []).flatMap((x) => x.items)].slice(0, 6);
+  const p2 = `${band("집에서 이어 가기", "병원에서 연습한 것을 집에서도 이어 가실 수 있게 정리했어요.")}
+    ${hp.length ? card("home", `집에서 하는 ${act} ${hp.length}가지`, "한 날은 아래 표에 ○ 표시해요.", `<div class="pr-homes">${hp.map((x, i) => `<div class="pr-home"><i class="pr-num">${i + 1}</i><b>${esc(x.name)}</b><p>${esc(x.how)}</p><span class="pr-pill up">${esc(x.amount)}</span></div>`).join("")}</div>
+      <table class="pr-week"><tr><th>한 날에 ○</th>${["월", "화", "수", "목", "금", "토", "일"].map((d) => `<th>${d}</th>`).join("")}</tr>${hp.map((x) => `<tr><td>${esc(x.name)}</td>${"<td></td>".repeat(7)}</tr>`).join("")}</table>`) : ""}
+    ${card("tx", "이렇게 하면 이어 가기 쉬워요", "일반 안내예요. 담당 선생님 말씀이 먼저예요.", `<div class="pr-cols">${PR_TIPS[isKid() ? "kid" : "adult"].map((x) => check(x)).join("")}</div>`)}
+    <div class="pr-two">${card("goal", "우리 집에서 지킬 것", "", keep.length ? `${care?.summary ? `<p style="margin-bottom:6px">${esc(care.summary)}</p>` : ""}${keep.map((x) => check(esc(x))).join("")}` : `<div class="pr-write"></div>`)}
+      ${care?.warning_signs?.length ? card("care", isCenter() ? "이럴 때는 상담하세요" : "이럴 때는 바로 연락하세요", "", care.warning_signs.map((x) => check(esc(x), true)).join(""), "pr-warn") : ""}</div>
+    <div class="pr-two">${card("next", "다음에 오실 때 알려 주세요", "", ["지난 한 주 동안 몸 상태가 달라진 점", `집에서 해 본 ${act}과 횟수`, "하기 어려웠거나 불편했던 동작", "궁금한 점"].map((x) => check(x, true)).join(""))}
+      ${card("memo", "메모", "", `<div class="pr-write"></div>${g.place || g.contact ? `<p style="margin-top:8px">${g.place ? `<b>${esc(g.place)}</b> ` : ""}${g.contact ? `문의: ${esc(g.contact)}` : ""}</p>` : ""}`)}</div></div>`;
+  const pages = [["p1", p1], ["p2", p2]]; const ed = p.patientReport?.[kind] || {};
+  return pages.map(([k, html], i) => ({ k, html: `${p.sample ? `<div class="pr-sample">견본 · 가상 자료</div>` : ""}<div class="pr-in">${ed[k] || html}</div><div class="pr-foot"><span>${org ? `${esc(org)} · ` : ""}치료 경과를 쉽게 설명하는 안내 자료예요. 진단서·소견서가 아니며, 진단·처방은 담당 의사와 상의해 주세요.</span><b>${i + 1} / ${pages.length}</b></div>` }));
 }
-function openPatientReport(p, kind) { prView = { pid: p.id, kind, ok: new Set(), editing: false }; renderPatientReport(); if (!$("#dlgHandout").open) $("#dlgHandout").showModal(); $("#dlgHandout").scrollTo({ top: 0 }); }
+function openPatientReport(p, kind) { prView = { pid: p.id, kind, ok: new Set(), editing: false }; renderPatientReport(); if (!$("#dlgHandout").open) $("#dlgHandout").showModal(); prFit(); $("#dlgHandout").scrollTo({ top: 0 }); }
+/** A4 폭(794px) 쪽을 화면 폭에 맞춰 줄여 보여 준다. 고칠 때는 글자가 보이게 크게(옆으로 밀어 본다) */
+function prFit() { const w = $("#prPages")?.clientWidth; if (!w) return; for (const el of $("#dlgHandout").querySelectorAll(".pr-page")) el.style.zoom = prView.editing ? Math.max(0.8, w / 794) : Math.min(1, w / 794); }
 function renderPatientReport() {
   const p = db.patients.find((x) => x.id === prView.pid); const pages = prPages(p, prView.kind);
   const all = pages.every((x) => prView.ok.has(x.k)); const dis = all && !prView.editing ? "" : "disabled";
@@ -4179,14 +4187,15 @@ function renderPatientReport() {
       <button class="icon-btn" data-pr="close" aria-label="뒤로">${icon("back")}</button>
       <div class="spacer" style="text-align:center"><b>치료 보고서 · ${prView.kind === "end" ? `${endWord()}용` : "중간용"}</b></div>
       <button class="btn ghost" data-pr="edit" style="height:36px;padding:0 6px;font-size:14px">${prView.editing ? "고치기 끝" : "고치기"}</button></div></div>
-    <div class="full-body"><style>${HO_CSS}${PR_CSS}</style>
-      <p class="muted small" style="margin:4px 0 10px">${prView.editing ? `<b style="color:var(--primary)">글자를 눌러 바로 고치세요. 다 고치면 위의 '고치기 끝'을 눌러요.</b>` : `${who()}·보호자께 드리는 ${pages.length}쪽 자료예요. <b>쪽마다 내용을 확인하고 체크</b>해야 내보낼 수 있어요. 자료가 없는 쪽은 만들지 않아요.`}</p>
-      <div id="prPages">${pages.map((x) => `<section class="ho pr-page ${prView.editing ? "editing" : ""}" data-page="${x.k}">${x.html}</section>
+    <div class="full-body"><style>${PR_CSS}.pr-fit{overflow-x:auto;border-radius:10px;box-shadow:0 6px 20px rgba(14,124,123,.14)}</style>
+      <p class="muted small" style="margin:4px 0 10px">${prView.editing ? `<b style="color:var(--primary)">글자를 눌러 바로 고치세요. 다 고치면 위의 '고치기 끝'을 눌러요.</b>` : `${who()}·보호자께 드리는 A4 ${pages.length}쪽 문서를 줄여서 보여 드려요('고치기'를 누르면 크게 보여요). <b>쪽마다 내용을 확인하고 체크</b>해야 내보낼 수 있어요. 자료가 없는 칸은 만들지 않아요.`}</p>
+      <div id="prPages">${pages.map((x) => `<div class="pr-fit"><section class="pr-page ${prView.editing ? "editing" : ""}" data-page="${x.k}">${x.html}</section></div>
         <label class="row small" style="gap:8px;margin:6px 2px 18px;font-weight:700"><input type="checkbox" data-prok="${x.k}" ${prView.ok.has(x.k) ? "checked" : ""} ${prView.editing ? "disabled" : ""} style="width:20px;height:20px;flex:none">이 쪽 확인했어요</label>`).join("")}</div>
       <p class="muted small" style="margin:0 0 6px">이 자료에는 ${who()} 정보가 들어 있어요. 앱이 직접 보내지 않아요. 전달은 기관 방침에 따라 주세요. 회복을 단정하는 말(완치 등)은 쓰지 않아요.${p.patientReport?.[prView.kind] ? ` <button class="btn ghost" data-pr="reset" style="height:28px;padding:0 4px;font-size:13px">처음 내용으로 되돌리기</button>` : ""}</p>
       <div class="sticky-bar"><button class="btn" data-pr="png" style="flex:1" ${dis}>이미지 저장</button><button class="btn" data-pr="print" style="flex:1" ${dis}>인쇄</button><button class="btn primary" data-pr="share" style="flex:1" ${dis}>공유</button></div>
     </div>`;
   if (prView.editing) for (const el of $("#dlgHandout").querySelectorAll(".pr-in")) el.contentEditable = "true";
+  prFit();
 }
 function prKeepEdits() { // 고친 쪽만 남긴다(안 고친 쪽은 기록이 바뀌면 따라 바뀌게)
   const p = db.patients.find((x) => x.id === prView.pid); const base = Object.fromEntries(prPages({ ...p, patientReport: null }, prView.kind).map((x) => [x.k, x.html]));
@@ -4196,12 +4205,14 @@ function prKeepEdits() { // 고친 쪽만 남긴다(안 고친 쪽은 기록이 
 }
 /** 쪽 하나를 PNG로: 외부 라이브러리 없이 SVG foreignObject로 감싸 캔버스에 그린다. 못 그리는 기기(일부 iOS)에서는 null */
 async function prPng(el) {
-  const w = el.offsetWidth, h = Math.max(el.offsetHeight, Math.round(w * 1.414)), k = 3; // A4 세로 비율(1:1.414)보다 짧은 쪽은 아래를 채운다
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * k}" height="${h * k}" viewBox="0 0 ${w} ${h}"><foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px"><style>${HO_CSS}${PR_CSS}.ho{box-shadow:none;border-radius:0;box-sizing:border-box;width:${w}px;min-height:${h}px;margin:0}</style>${new XMLSerializer().serializeToString(el)}</div></foreignObject></svg>`;
+  const W = 794, k = 2; const box = document.createElement("div"); box.style.cssText = "position:fixed;left:-9999px;top:0;width:794px";
+  const c = el.cloneNode(true); c.style.zoom = ""; c.classList.remove("editing"); box.innerHTML = `<style>${PR_CSS}</style>`; box.appendChild(c); document.body.appendChild(box);
+  const h = Math.max(c.offsetHeight, 1123); c.style.minHeight = `${h}px`; const xml = new XMLSerializer().serializeToString(c); box.remove(); // 화면에서는 줄여 보여 주므로 원래 크기로 따로 재서 그린다
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * k}" height="${h * k}" viewBox="0 0 ${W} ${h}"><foreignObject width="${W}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${W}px"><style>${PR_CSS}</style>${xml}</div></foreignObject></svg>`;
   try {
     const img = new Image(); img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`; await img.decode();
-    const c = document.createElement("canvas"); c.width = w * k; c.height = h * k; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
-    return c.toDataURL("image/png");
+    const cv = document.createElement("canvas"); cv.width = W * k; cv.height = h * k; const x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(img, 0, 0);
+    return cv.toDataURL("image/png");
   } catch { return null; }
 }
 window.otOnExport = (ok, share) => toast(ok ? (share ? "공유 창을 열었어요" : "사진첩에 저장했어요") : "저장하지 못했어요. '공유'나 '인쇄'를 써 주세요");
@@ -4218,7 +4229,8 @@ $("#dlgHandout").addEventListener("click", async (e) => {
   const secs = [...$("#dlgHandout").querySelectorAll(".pr-page")];
   if (x === "print") {
     $("#printRoot")?.remove(); const root = document.createElement("div"); root.id = "printRoot";
-    root.innerHTML = `<style>${HO_CSS}${PR_CSS}</style>${secs.map((s) => s.outerHTML).join("")}`; document.body.appendChild(root);
+    root.style.cssText = "display:block;position:fixed;left:-9999px;top:0"; root.innerHTML = `<style>${PR_CSS}</style>${secs.map((s) => s.outerHTML).join("")}`; document.body.appendChild(root);
+    for (const el of root.querySelectorAll(".pr-page")) { el.style.zoom = ""; el.style.zoom = Math.min(1, 1123 / el.offsetHeight); } root.style.cssText = ""; // 화면용 축소를 풀고, A4보다 긴 쪽만 한 장에 들어가게 줄인다
     if (native?.printPage) native.printPage(title); else { window.print(); }
     return;
   }
@@ -4234,10 +4246,11 @@ $("#dlgHandout").addEventListener("close", () => { if (prView?.editing) prKeepEd
 // ---------- 견본 환자: 가상 자료로 화면을 둘러본다. AI·서버로는 보내지 않는다(relay에서 막음) ----------
 function addSample() {
   let p = db.patients.find((x) => x.sample);
+  if (p && p.sampleV !== 2) { removeSample(p); p = null; } // 옛 견본은 새 내용으로 다시 만든다
   if (!p) {
     const kid = isKid(); const items = LOG_ITEMS[role()].slice(0, 3);
-    const it = catalog().flatMap((g) => g.items).find((x) => x.max && !x.table && !x.text) || { name: "수행 점수", max: 10 };
-    p = { id: uid(), label: "견본", sample: true, role: role(), active: true, since: addDays(today(), -28), dx: "가상 사례", alias: "가상 자료", precaution: "", slots: [], notes: [], evals: [], consents: [],
+    const its = catalog().flatMap((g) => g.items).filter((x) => x.max && !x.table && !x.text).slice(0, 3); if (!its.length) its.push({ name: "수행 점수", max: 10 });
+    p = { id: uid(), label: "견본", sample: true, sampleV: 2, role: role(), active: true, since: addDays(today(), -28), dx: "가상 사례", alias: "가상 자료", precaution: "", slots: [], notes: [], evals: [], consents: [],
       cc: kid ? "혼자 숟가락질이 어려워요" : "혼자 옷 입기가 어려워요",
       goals: [{ type: "단기", text: kid ? "2주 안에 숟가락으로 5번 스스로 떠먹기" : "2주 안에 지켜보는 가운데 윗옷 혼자 입기", done: true }, { type: "장기", text: kid ? "한 끼를 스스로 먹기" : "아침 준비를 혼자 마치기", done: false }],
       handout: { compare: { day: today(), headline: "처음보다 스스로 하는 일이 늘었어요. (견본 문구)", summary: "도움을 받는 양이 줄고, 연습한 동작을 혼자 해 보는 횟수가 늘었어요.", score_notes: [],
@@ -4246,10 +4259,10 @@ function addSample() {
         home_program: [{ name: "앉아서 팔 뻗기", amount: "하루 10번", how: "의자에 바르게 앉아 앞의 물건을 천천히 잡아요." }, { name: "단추 끼우기 연습", amount: "하루 5분", how: "큰 단추부터 시작해요." }, { name: "일어서기 연습", amount: "하루 10번", how: "식탁을 잡고 천천히 일어났다 앉아요." }],
         warning_signs: ["갑자기 힘이 빠지거나 어지러울 때", "통증이 심해질 때"] } } };
     db.patients.push(p);
-    [[-28, 0.4], [-14, 0.5], [-1, 0.65]].forEach(([d, sc], i) => { const day = addDays(today(), d); if (!db.days[day]) db.days[day] = { sessions: buildSlots(day) };
+    [[-28, 0.4], [-21, null], [-14, 0.5], [-7, null], [-1, 0.65]].forEach(([d, sc], i) => { const day = addDays(today(), d); if (!db.days[day]) db.days[day] = { sessions: buildSlots(day) };
       const s = { ...newSlot("15:00"), pid: p.id, label: p.label, dx: p.dx, status: "final", finalized: true, sample: true };
-      Object.assign(s.log, { items, minutes: "30", assist: kid ? ["부분 신체 촉구", "언어 촉구", "독립"][i] : ["mod A", "min A", "SBA"][i], note: "견본 기록이에요." });
-      if (sc) s.tools.push({ name: it.name, max: it.max, unit: it.unit || "", score: String(Math.round(it.max * sc)), note: "", text: false, norm: "", areas: [] });
+      Object.assign(s.log, { items, minutes: "30", assist: kid ? ["전체 신체 촉구", "부분 신체 촉구", "부분 신체 촉구", "언어 촉구", "독립"][i] : ["mod A", "mod A", "min A", "min A", "SBA"][i], note: "견본 기록이에요." });
+      if (sc) its.forEach((it, j) => s.tools.push({ name: it.name, max: it.max, unit: it.unit || "", score: String(Math.round(it.max * (LOWER_BETTER.test(it.name) ? 1 - sc : sc - j * 0.05))), note: "", text: false, norm: "", areas: [] }));
       db.days[day].sessions.push(s); });
     save();
   }
