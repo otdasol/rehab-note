@@ -293,8 +293,7 @@
   .prev-score { font-size: 12.5px; color: var(--muted); margin: 2px 0 0; }
   .q-ask { border: 1.5px solid var(--rec); border-radius: 14px; padding: 12px; margin-top: 10px; background: color-mix(in srgb, var(--rec) 6%, var(--surface)); }
   .q-ask .q-b-q { font-weight: 800; margin-bottom: 8px; }
-  html.personal #recbar, html.personal .mic-only { display: none !important; } /* 개인판: 녹음 기능 없음 */
-  html.personal #fab { opacity: .55; } /* 마이크는 보이되 비활성 — 누르면 기관판 안내 */
+  html.personal .mic-only { display: none !important; } /* 개인판: 녹음 기능 없음 */
   html.personal .tabbar .inner { grid-template-columns: repeat(3, 1fr); }
   html.personal .ai-only-stat { display: none; } html.personal .hero-stats { grid-template-columns: repeat(2, 1fr); } /* AI 질문 수는 병원판에만 */
   .hero { display: none; } /* 큰 진행률 카드 대신 '오늘 일정' 옆에 기록 수만 작게 */
@@ -613,12 +612,6 @@
   </section>
 </div>
 
-<div class="recbar" id="recbar">
-  <div class="wave"><i style="animation-delay:-.1s"></i><i style="animation-delay:-.5s"></i><i style="animation-delay:-.3s"></i><i style="animation-delay:-.8s"></i><i style="animation-delay:-.2s"></i></div>
-  <div class="spacer"><div style="font-weight:800" id="recWho"></div><div class="small" style="opacity:.7" id="recHint"></div></div>
-  <span class="timer" id="recTimer">00:00</span>
-</div>
-
 <nav class="tabbar">
   <div class="inner">
     <button class="tab on" data-tab="today"><svg class="icon"><use href="#i-cal"/></svg>오늘</button>
@@ -627,7 +620,6 @@
     <button class="tab" id="tabSettings" hidden><svg class="icon"><use href="#i-gear"/></svg>설정</button> <!-- 설정은 위쪽 톱니 버튼으로 -->
   </div>
 </nav>
-<button class="fab" id="fab" aria-label="녹음"><svg class="icon"><use href="#i-mic"/></svg></button>
 
 <dialog class="full" id="sheet"></dialog>
 <dialog class="full" id="dlgWeek"></dialog>
@@ -659,7 +651,6 @@
     <button class="btn ghost" id="btnLockCancel" hidden style="margin-top:12px">취소</button>
   </div>
 </dialog>
-<dialog class="sheet" id="picker"></dialog>
 <dialog class="full" id="onboard">
   <div class="full-body" id="onboardRoles" style="position:relative;padding-top:calc(48px + env(safe-area-inset-top))">
     <div class="brand" style="font-size:22px"><img class="logo" src="./design/logo.png" alt="" style="width:40px;height:40px;border-radius:12px">Rehab노트</div>
@@ -943,7 +934,7 @@ Object.assign(ROLE, {
         example: "예: 순서 맞추기 4장 카드 독립 수행, 주의집중 과제 5분 유지 시 언어 촉구 1회, 범주 분류 8/10." },
 });
 // 평가도구: 저작권 때문에 도구 이름과 총점(요약 점수)만 둔다. 하위 척도·판정 범주 이름은 앱에 넣지 않고,
-// 치료사가 필요하면 각 도구의 '기타' 칸에 직접 적거나 말로 남긴다. text는 점수 없이 '기타'만 쓰는 도구.
+// 치료사가 필요하면 각 도구의 '기타' 칸에 직접 적는다. text는 점수 없이 '기타'만 쓰는 도구.
 const KID_GOAL_TOOLS = { group: "목표", items: [{ name: "COPM", max: 10 }, { name: "GAS", unit: "T점수" }] };
 const KID_COMMON = { group: "다른 전문가 결과", items: [
   { name: "K-CARS 2", max: 60 }, { name: "ADOS-2", text: true }, { name: "SRS-2", unit: "T점수" },
@@ -1795,189 +1786,10 @@ async function busy(s, text, fn) {
   save(); renderAll();
 }
 
-/** 말로 남긴 메모가 글로 바뀌면 곧바로 치료기록까지 만든다 */
-async function autoRecord(s) {
-  await busy(s, "AI가 치료기록을 정리하는 중…", () => draftRecord(s));
-  if (!s.rec?.text || s.lastError) return;
-  const q = openQuestions(s);
-  const msg = `${slotName(s)} 치료기록 정리됨${q ? ` · 확인 ${q}개` : ""}`;
-  toast(msg);
-  native?.notify?.("Rehab노트", msg);
-}
-
-// ---------- 말로 남기는 메모 ----------
-// 녹음은 치료사 본인의 메모를 말로 남기는 보조 수단이다. 치료 중 환자와의 대화는 녹음하지 않는다.
-let recording = null; // { id, kind, startedAt } 한 번에 한 세션만 녹음한다. 음성은 메모리에만 둔다.
-const audioRetry = {}; // 변환에 실패한 음성 (세션 id → { blob, filename }). 메모리에만 두고 성공하면 버린다.
-
-async function startMediaRecorder() {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const mr = new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
-  const chunks = [];
-  mr.ondataavailable = (e) => chunks.push(e.data);
-  mr.start(10000);
-  return { kind: "media", mr, stream, chunks };
-}
-
-async function transcribeBlob(blob, filename, pid) {
-  const fd = new FormData();
-  fd.append("file", blob, filename);
-  return (await relay("stt", fd, true, pid)).text;
-}
-
-/** 음성 파일을 기다리는 동안 "처리 중"으로 둔다. 시간 안에 안 오면 감시가 원래 상태로 돌린다. */
-function waitForAudio(s, ms, text = "음성을 받는 중…") {
-  s.status = "busy"; s.busyText = text; s.busySince = Date.now(); s.waitUntil = Date.now() + ms;
-}
-
-async function startRecording(s, toolIndex) {
-  if (currentDay !== today()) { toast("녹음은 오늘 일정에서만 할 수 있어요"); return; }
-  if (PERSONAL) return; // 개인판에는 말로 남기기가 없다
-  if (!cloudVoice(s)) { // 동의 없는 환자: 녹음 파일 없이 폰 안의 음성 인식으로만 글로 바꾼다
-    if (recording && recording.kind !== "listen") await stopRecording();
-    const ti = Number.isInteger(toolIndex) ? toolIndex : null;
-    if (!startListen({ sid: s.id, ti })) return;
-    if (recording?.kind === "listen" && recording.id !== s.id) { const old = findSession(recording.id) || todaySession(recording.id); if (old) settle(old); }
-    s.voiceTarget = ti; recording = { kind: "listen", id: s.id, startedAt: Date.now() };
-    s.status = "recording"; s.lastError = ""; save(); renderAll(); return;
-  }
-  s.voiceTarget = Number.isInteger(toolIndex) ? toolIndex : null; // 평가 도구의 '기타' 칸에 넣을 녹음이면 그 번호
-  try {
-    if (recording) {
-      // 휴대폰 앱은 새 녹음을 시작할 때 이전 녹음을 스스로 마무리해 넘겨준다. 끝내기를 따로 보내면 순서가 꼬인다.
-      if (recording.kind === "native") { waitForAudio(findSession(recording.id), 30000); recording = null; }
-      else await stopRecording();
-    }
-    const r = native ? (native.startRecording(s.id, slotName(s)), { kind: "native" }) : await startMediaRecorder();
-    recording = Object.assign(r, { id: s.id, startedAt: Date.now() });
-    s.status = "recording"; s.lastError = "";
-    save(); renderAll();
-  } catch (e) { toast(e.message); settle(s); renderAll(); }
-}
-
-// ---------- 폰 안에서 말 → 글 ----------
-// 개인판(그리고 AI 동의가 없는 환자)은 소리를 폰 밖으로 보내지 않는다. 녹음 파일도 만들지 않고,
-// 안드로이드의 '기기 내 음성 인식'(인터넷 없이 폰에서 처리)만 쓴다. 그런 폰이 아니면 키보드 마이크를 안내한다.
-let listenTarget = null; // { sid, ti } 회기 메모·평가 '기타' 칸, 또는 { pid, type } 보고서 소견
-/** 이 회기 말을 기관판의 AI 음성 변환(동의한 환자)으로 보낼지 */
+/** 이 회기를 AI로 보내도 되는지(기관 AI 켜짐 + 환자 동의). 이름은 음성 기능이 있던 때의 것 — 녹음·받아쓰기는 0.54에서 없앴다(되살리지 않는다). */
 function cloudVoice(s) { if (!aiOn()) return false; try { aiGate(s?.pid); return true; } catch { return false; } }
-const canListen = () => { try { return !!native?.canListen?.(); } catch { return false; } };
-function startListen(target) {
-  if (PERSONAL) return false;
-  if (!canListen()) { toast("이 폰은 폰 안 음성 인식을 쓸 수 없어요. 키보드의 🎤 마이크로 말해 주세요."); return false; }
-  listenTarget = target; native.listen(); // 이미 듣는 중이면 폰이 이전 것을 끝내고 새로 시작한다
-  return true;
-}
-function stopListen() { try { native?.stopListen?.(); } catch { /* 이미 끝남 */ } }
-window.otOnSpeech = (text, final) => {
-  const t = listenTarget; text = String(text || "").trim(); if (!t || !text) return;
-  if (!final) { const el = t.pid ? $("#rpPartial") : $("#recHint"); if (el) el.textContent = `듣는 중: ${text}`; return; }
-  if (t.pid) {
-    const p = db.patients.find((x) => x.id === t.pid); if (!p) return;
-    const n = rpNotes(p, t.type); const cur = n[t.part] || "";
-    n[t.part] = cur.trim() ? `${cur.trimEnd()} ${text}` : text; save();
-    if (t.part === "__dict") { const sb = $('#dlgPatient [data-c="rpSort"]'); if (sb && !rpSortBusy) sb.disabled = false; }
-    const ta = $(`#dlgPatient [data-rpk="${t.part}"]`); if (ta && cardFor === p.id && chartType === t.type) ta.value = n[t.part];
-    return;
-  }
-  const s = findSession(t.sid) || todaySession(t.sid); if (!s) return;
-  const tool = Number.isInteger(t.ti) ? s.tools[t.ti] : null;
-  if (tool) tool.note = [tool.note?.trim(), text].filter(Boolean).join(" ");
-  else s.transcript = [s.transcript.trim(), text].filter(Boolean).join(s.transcript.trim() ? " " : "");
-  save(); renderAll();
-};
-window.otOnSpeechEnd = (reason) => {
-  const t = listenTarget; listenTarget = null;
-  if (recording?.kind === "listen") { const s = findSession(recording.id) || todaySession(recording.id); recording = null; if (s) settle(s); save(); }
-  renderAll(); if (t?.pid && cardFor === t.pid) renderCard();
-  if (t?.pid && t.part === "__dict" && !reason) { const p = db.patients.find((x) => x.id === t.pid); if (p && cloudVoice({ pid: p.id }) && rpNotes(p, t.type).__dict?.trim()) sortReport(p); } // 말하기 끝 → 바로 칸별로
-  const msg = { lang: "한국어 음성 인식 파일을 폰에 받고 있어요. 잠시 뒤 다시 눌러 주세요 (와이파이 권장).", permission: "마이크를 허용해야 말로 남길 수 있어요",
-    unavailable: "이 폰은 폰 안 음성 인식을 쓸 수 없어요. 키보드의 🎤 마이크로 말해 주세요.", error: "음성 인식이 멈췄어요. 다시 눌러 주세요." }[reason];
-  if (msg) toast(msg);
-};
 
-async function stopRecording() {
-  const r = recording; if (!r) return;
-  recording = null;
-  const s = findSession(r.id) || todaySession(r.id);
-  if (r.kind === "listen") { stopListen(); if (s) settle(s); save(); renderAll(); return; } // 마지막 문장은 otOnSpeech로 들어온다
-  if (r.kind === "native") { native.stopRecording(); waitForAudio(s, 30000); save(); renderAll(); return; }
-  r.mr.onstop = async () => {
-    r.stream.getTracks().forEach((t) => t.stop());
-    const blob = new Blob(r.chunks, { type: r.mr.mimeType });
-    r.chunks.length = 0;
-    await runTranscription(s, blob, "memo.webm");
-  };
-  r.mr.stop();
-}
-
-// 휴대폰 앱이 녹음을 마치면 호출한다. 받은 즉시 휴대폰의 음성 파일을 지운다.
-// 글로 바꾸는 데 성공해야 휴대폰의 음성 파일을 지운다. 실패하면 파일이 남아 있다가 앱을 다시 열 때 이어서 바꾼다.
-window.otOnAudioFile = async (sessionId, url, name) => {
-  if (sessionId.startsWith("rp_")) { // 보고서 '말로 한꺼번에' 녹음
-    const r = rpRec?.id === sessionId ? rpRec : { pid: sessionId.slice(3), type: chartType };
-    let b = null; try { b = await (await fetch(url)).blob(); } catch { /* 아래에서 정리 */ }
-    if (!b?.size) { native.deleteAudio(name); rpRec = null; toast("녹음 파일을 읽지 못했어요. 다시 말해 주세요."); if (cardFor) renderCard(); return; }
-    await reportTranscribe(r, b, "memo.m4a", name); return;
-  }
-  const s = sessionById(sessionId);
-  let blob = null;
-  try { blob = await (await fetch(url)).blob(); } catch { /* 아래에서 정리 */ }
-  if (!s) { native.deleteAudio(name); toast("일정에 없는 녹음이라 지웠어요"); return; }
-  if (!blob || !blob.size) { native.deleteAudio(name); settle(s); renderAll(); toast("녹음 파일을 읽지 못했어요. 다시 말해 주세요."); return; }
-  await runTranscription(s, blob, "memo.m4a", name);
-};
-function sessionById(id) {
-  for (const d of Object.values(db.days)) { const s = d.sessions.find((x) => x.id === id); if (s) return s; }
-  return null;
-}
-// 녹음이 너무 짧거나, 마이크 권한을 허용하지 않았을 때 휴대폰 앱이 알려준다
-window.otOnRecordingFailed = (sessionId, reason) => {
-  if (sessionId.startsWith("rp_")) { rpRec = null; if (cardFor) renderCard(); toast(reason === "permission" ? "마이크를 허용해야 말로 남길 수 있어요" : "녹음이 저장되지 않았어요. 다시 말해 주세요."); return; }
-  if (recording?.id === sessionId) recording = null;
-  const s = sessionById(sessionId); if (!s) { renderAll(); return; }
-  settle(s); save(); renderAll();
-  toast(reason === "permission"
-    ? "마이크를 허용해야 말로 남길 수 있어요. 메모는 직접 적어도 돼요."
-    : `${slotName(s)} 녹음이 저장되지 않았어요. 다시 말해 주세요.`);
-};
-
-async function runTranscription(s, blob, filename, nativeName) {
-  s.status = "busy"; s.busyText = "말한 내용을 글로 바꾸는 중…"; s.busySince = Date.now(); s.waitUntil = 0; s.lastError = "";
-  renderAll();
-  try {
-    const text = await transcribeBlob(blob, filename, s.pid);
-    delete audioRetry[s.id];
-    if (nativeName) native?.deleteAudio(nativeName); // 글로 바뀌었으니 이제 지운다
-    const t = Number.isInteger(s.voiceTarget) ? s.tools[s.voiceTarget] : null;
-    if (t) { // 평가 '기타'에 말로 남긴 것: 메모·AI 기록으로 보내지 않고 그 칸에만 넣는다
-      t.note = [t.note, text.trim()].filter(Boolean).join(" ");
-      s.voiceTarget = null; settle(s); save(); renderAll();
-      toast(`${t.name} 기타에 넣었어요`);
-      return;
-    }
-    s.transcript += `${s.transcript ? "\n" : ""}[치료사 구술 메모]\n${text.trim()}`;
-    settle(s); save(); renderAll();
-    await autoRecord(s);
-    return;
-  } catch (e) {
-    audioRetry[s.id] = { blob, filename, nativeName }; // 다시 시도할 수 있게 둔다. 휴대폰 파일도 지우지 않고 남겨 둔다.
-    s.lastError = nativeName ? `${e.message} 녹음은 폰에 보관돼서 '다시 변환'이나 앱을 다시 열면 이어서 바꿔요.` : e.message;
-    settle(s);
-    toast(s.lastError);
-  }
-  save(); renderAll();
-}
-
-// 음성을 기다리다 시간이 지나면 "처리 중"을 풀어 준다
 setInterval(() => {
-  const list = db.days[today()]?.sessions || [];
-  for (const s of list) {
-    if (s.status === "busy" && s.waitUntil && Date.now() > s.waitUntil && recording?.id !== s.id) {
-      settle(s); s.lastError = "녹음 파일이 오지 않았어요. 다시 말해 주세요.";
-      save(); renderAll(); toast(`${slotName(s)} 녹음이 저장되지 않았어요`);
-    }
-  }
   const el = document.getElementById("busyEl");
   if (el) { const s = findSession(sheetFor); if (s?.busySince) el.textContent = `${Math.floor((Date.now() - s.busySince) / 1000)}초`; }
 }, 1000);
@@ -2043,7 +1855,6 @@ function renderAll() {
   if (tab === "today") renderToday();
   if (tab === "report") renderReports();
   if (tab === "notes") renderNotes();
-  renderRecbar();
   if ($("#sheet").open && sheetFor) renderSheet();
 }
 
@@ -2235,7 +2046,6 @@ function renderToday() {
         <div class="slot-main"><div class="slot-name">${esc(`${s.time} ${nm(s)}`)}${s.kind && s.kind !== "정규" ? ` <span class="pill teal" style="padding:2px 7px">${s.kind}</span>` : ""}${s.role && s.role !== role() && ROLE[s.role] ? ` <span class="pill" style="padding:2px 7px">${esc(ROLE[s.role].short)}</span>` : ""}${s.status !== "absent" && sameTime(s) > 1 ? ` <span class="pill info" style="padding:2px 7px">같은 시간 ${sameTime(s)}명</span>` : ""}${!s.finalized && isDue(patientOf(s)) ? ' <span class="pill warn" style="padding:2px 7px">재평가</span>' : ""}${patientOf(s)?.evalLater && noEvalYet(patientOf(s)) ? ' <span class="pill warn" style="padding:2px 7px">초기 평가 없음</span>' : ""}${studentOn() && s.review ? ` <span class="pill ${REVIEW[s.review.status][1]}" style="padding:2px 7px">${REVIEW[s.review.status][0]}</span>` : ""}</div><div class="slot-sub">${esc(slotSub(s))}</div></div>
         ${label && !["empty", "final"].includes(s.status) ? `<span class="pill ${cls}">${s.status === "recording" ? '<span class="dot"></span>' : s.status === "busy" ? '<span class="spin" style="width:12px;height:12px;border-width:2px"></span>' : ""}${label}${q ? ` ${q}` : ""}</span>` : ""}
         ${s.status === "final" ? `<button class="start-btn" style="background:var(--primary);color:#fff" data-copyone="${s.id}" aria-label="기록 완료 · 복사">✓ 복사</button>` : ""}
-        ${s.status === "recording" ? `<button class="start-btn stop" data-stop="${s.id}">■ 끝</button>` : ""}
         ${s.status === "absent" && isCenter() && s.pid && makeupOwed(s.pid) ? `<button class="start-btn" style="background:var(--primary);color:#fff" data-mk="${s.pid}">보강 잡기</button>` : ""}
         ${s.status === "absent" ? `<button class="x-btn" data-absent="${s.id}" aria-label="결석 취소">↺</button>` : ""}
       </div>
@@ -2304,25 +2114,6 @@ function renderNotes() {
   }).join("");
 }
 
-let timerHandle = null;
-function renderRecbar() {
-  const bar = $("#recbar"); const fab = $("#fab");
-  if (!recording) {
-    bar.classList.remove("show"); fab.classList.remove("on");
-    fab.innerHTML = icon("mic"); clearInterval(timerHandle); timerHandle = null;
-    return;
-  }
-  bar.classList.add("show"); fab.classList.add("on"); fab.innerHTML = icon("stop");
-  const s = findSession(recording.id) || todaySession(recording.id);
-  $("#recWho").textContent = `${s.time} ${nm(s, true)} · 말로 남기기`;
-  $("#recHint").textContent = `말하면 이 ${who()}의 치료기록에 입력돼요 · 이름은 말하지 마세요`;
-  const tick = () => {
-    if (!recording) return;
-    const sec = Math.floor((Date.now() - recording.startedAt) / 1000);
-    $("#recTimer").textContent = `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
-  };
-  tick(); if (!timerHandle) timerHandle = setInterval(tick, 1000);
-}
 
 // ---------- 세션 화면 (전체 화면): 치료기록 / SOAP / 평가 ----------
 // 이 앱의 중심은 매 회기 치료기록이다. 탭 몇 번(수가·시간·중재·보조 수준)과 짧은 메모로 끝내고 바로 복사한다.
@@ -2584,7 +2375,7 @@ function renderReports() {
   // 처음 열면: 평가 탭에 넣은 점수가 날짜와 함께 보고서에 저절로 들어간다는 것부터 알려 준다 (알겠어요를 누를 때까지)
   const guide = db.settings.rpGuideSeen ? "" : `<div class="card row" style="gap:10px;margin-bottom:12px;background:var(--primary-soft);box-shadow:none;border-color:transparent;align-items:flex-start">
     <img class="tip-face" src="./design/mascot.webp" alt=""><span class="spacer small"><b>처음이세요?</b><br>세션의 <b>평가</b> 탭에 점수를 넣으면, 보고서에 <b>평가 날짜와 함께 자동으로 채워져요.</b><br>
-      ${who()}를 고르고 ① 넣을 회기 → ② 자동으로 채운 내용 확인 → ③ 소견·목표는 단어를 눌러 쓰면 돼요.${PERSONAL ? "" : "<br>AI Rehab노트는 말로 한꺼번에 남기면 AI가 칸별로 나눠 줘요."}</span>
+      ${who()}를 고르고 ① 넣을 회기 → ② 자동으로 채운 내용 확인 → ③ 소견·목표는 단어를 눌러 쓰면 돼요.</span>
     <button class="btn" data-rpguide style="height:36px;padding:0 12px;font-size:13px;flex:none">알겠어요</button></div>`;
   $("#reportList").innerHTML = guide + (todo.length ? `<div class="card todo-card"><b>📋 써야 할 보고서 ${todo.length}건</b>
       ${todo.map(([p, t, why]) => `<div class="row todo-row"><span class="spacer"><b>${esc(nm(p))}</b> <span class="muted small">${why}</span></span>
@@ -2858,7 +2649,6 @@ function chipRow(list, key, on, label = (v) => v) {
 function renderSheet() { renderSheetInner(); if (PHOTO_ROLES.has(role())) paintPhotos(); }
 function renderSheetInner() {
   const s = findSession(sheetFor); if (!s) return;
-  const isRec = recording?.id === s.id;
   const isBusy = s.status === "busy";
   const [label, cls] = STATUS[s.status] || ["", ""];
   const r = ROLE[role()];
@@ -2905,7 +2695,7 @@ function renderSheetInner() {
         ${s.transcript?.trim() ? `<label class="field" style="margin:10px 0 0">말로 남긴 메모<textarea data-f="transcript" rows="3">${esc(s.transcript)}</textarea></label>` : ""}</div>
       ${isBusy ? `<div class="note-tip info" style="margin:0 0 10px"><span class="spin"></span><span class="spacer">${esc(s.busyText)}</span><b id="busyEl"></b></div>` : ""}
       ${s.lastError ? `<div class="note-tip err" style="margin:0 0 10px"><span class="spacer">⚠ ${esc(s.lastError)}</span>
-        ${audioRetry[s.id] ? `<button class="btn" style="height:32px;padding:0 10px;font-size:13px" data-x="retry">${icon("retry", 15)}다시 변환</button>` : ""}</div>` : ""}
+</div>` : ""}
       <div class="card" style="border-color:${s.status === "questions" ? "var(--rec)" : "var(--primary)"}">
         <div class="row"><b>치료기록</b><span class="muted small">${s.status === "questions" ? `<b style="color:var(--rec)">아래 질문에 답해 주세요</b>` : "복사용 글"}</span><span class="spacer"></span>
           <button class="sec-copy" data-x="copyRecord" aria-label="치료기록 복사">${icon("copy", 16)}</button></div>
@@ -3286,9 +3076,6 @@ $("#sheet").addEventListener("click", (e) => {
   if (b.dataset.sec) { e.preventDefault(); if (s.draft) copy(sectionText(s, b.dataset.sec), `${b.dataset.sec} 항목을 복사했어요`); return; } // summary 안 버튼: 접힘 토글 막기
   const x = b.dataset.x;
   if (x === "close") { $("#sheet").close(); return; }
-  if (x === "rec") recording?.id === s.id ? stopRecording() : startRecording(s);
-  if (x === "toolMic") { const i = +b.dataset.ti; recording?.id === s.id && s.voiceTarget === i ? stopRecording() : startRecording(s, i); }
-  if (x === "retry") { const a = audioRetry[s.id]; if (a) runTranscription(s, a.blob, a.filename, a.nativeName); }
   if (x === "custom") {
     const name = $("#customTool").value.trim(); if (!name) return;
     s.tools.push({ name, max: Number($("#customMax").value) || null, unit: "", score: "", areas: areasFromTpl(name) });
@@ -3383,37 +3170,6 @@ $("#sheet").addEventListener("toggle", (e) => { // toggle은 버블링되지 않
   infoOpen = el.open; renderSheet();
 }, true);
 
-// ---------- 말로 남길 환자 고르기 (가운데 버튼) ----------
-function openPicker() {
-  const list = sorted().filter((s) => s.status !== "absent" && !s.finalized && s.status !== "busy");
-  const cur = list.find((s) => s.id === currentSlot()?.id);
-  const ordered = cur ? [cur, ...list.filter((s) => s.id !== cur.id)] : list;
-  $("#picker").innerHTML = `<div class="grab"></div><div class="sheet-body">
-    <h2 style="margin:6px 0 2px;letter-spacing:-0.03em">누구 기록을 말로 남길까요?</h2>
-    <p class="muted small" style="margin:0 0 10px">치료가 끝난 뒤 30초 · ${ROLE[role()].hint.slice(0, 3).join(" · ")}</p>
-    <div style="max-height:52vh;overflow:auto">
-      ${ordered.map((s) => {
-        const [label, cls] = STATUS[s.status] || ["", ""];
-        return `<button class="pick-row" data-pick="${s.id}"><div class="avatar">${esc(s.label?.slice(0, 2) || "+")}</div>
-          <div class="spacer"><div style="font-weight:700">${esc(`${s.time} ${nm(s)}`)}${s.id === cur?.id ? ' <span class="pill info" style="padding:2px 7px">지금</span>' : ""}</div>
-          <div class="muted small">${esc(slotSub(s))}</div></div>${label && s.status !== "empty" ? `<span class="pill ${cls}">${label}</span>` : ""}</button>`;
-      }).join("")}
-    </div>
-    <button class="btn block" data-pnew style="margin-top:12px">${icon("plus", 18)}지금 시각(${hhmm(nowMinutes())})으로 새 칸 만들기</button>
-  </div>`;
-  if (!$("#picker").open) $("#picker").showModal();
-}
-$("#picker").addEventListener("click", (e) => {
-  if (e.target === $("#picker")) { $("#picker").close(); return; }
-  const b = e.target.closest("button"); if (!b) return;
-  let s = null;
-  if (b.dataset.pick) s = findSession(b.dataset.pick);
-  if (b.dataset.pnew !== undefined) { s = newSlot(hhmm(nowMinutes())); dayData().sessions.push(s); save(); }
-  if (!s) return;
-  $("#picker").close();
-  startRecording(s);
-});
-
 // ---------- 목록·확인·정리 ----------
 $("#slots").addEventListener("click", (e) => {
   const b = e.target.closest("button");
@@ -3429,7 +3185,6 @@ $("#slots").addEventListener("click", (e) => {
     return;
   }
   if (b?.dataset.mkopen !== undefined) { b.dataset.mkopen ? openMakeup(b.dataset.mkopen) : openWeek(); return; }
-  if (b?.dataset.stop) { stopRecording(); return; }
   if (b?.dataset.absent) { toggleAbsent(findSession(b.dataset.absent)); return; }
   if (b?.dataset.instlogin !== undefined) { openSettings(); setTimeout(() => $("#instBox")?.scrollIntoView({ block: "start" }), 80); return; }
   if (b?.dataset.slotconsent) { // 시간 아래 '동의서' 버튼: 환자 정보의 동의 칸을 바로 연다
@@ -3569,12 +3324,6 @@ function switchTab(t) {
 }
 document.querySelectorAll(".tab[data-tab]").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
 $("#tabSettings").onclick = () => openSettings();
-$("#fab").onclick = () => {
-  if (PERSONAL) { toast("말로 남기기는 AI Rehab노트(기관판)에서 쓸 수 있어요"); return; }
-  if (recording) { stopRecording(); return; }
-  if (currentDay !== today()) { toast("녹음은 오늘 일정에서만 할 수 있어요"); return; }
-  openPicker();
-};
 $("#day").value = currentDay;
 $("#day").onchange = (e) => { currentDay = e.target.value || today(); renderAll(); };
 const goDay = (d) => { currentDay = d; $("#day").value = d; renderAll(); };
@@ -4466,7 +4215,7 @@ function removeSample(p) {
 const guideName = () => ({ SI: "감각통합치료" }[role()] || ROLE[role()].name);
 // ---------- 입원·중간·퇴원 보고서 ----------
 // 회기를 눌러 고르면 그날의 평가 점수·보조 수준·한 치료가 보고서에 자동으로 들어간다. 두 회기 이상 고르면 처음과 마지막을 비교한다.
-// 폰 안에서 규칙대로 만들 뿐 AI를 쓰지 않는다. 판단이 필요한 소견·계획은 치료사가 쓴다(말로 쓰기 가능).
+// 폰 안에서 규칙대로 만들 뿐 AI를 쓰지 않는다. 판단이 필요한 소견·계획은 치료사가 쓴다.
 // 기관판에서 동의한 환자만 아래 'AI로 문장 다듬기'를 쓸 수 있다.
 const REPORT_WORD = () => (isCenter() ? { 초기: "초기 평가", 중간: "중간 평가", 종결: "종결" } : { 초기: "입원", 중간: "중간", 종결: "퇴원" });
 const reportName = (t) => `${REPORT_WORD()[t]} 보고서`;
@@ -4603,8 +4352,7 @@ function reportFull(p, t) {
   const wroteGoal = reportParts(t).some(([k, title]) => title === "목표" && n[k]?.trim());
   return `${reportAuto(p, t, wroteGoal)}${note ? `\n\n${note}` : ""}`;
 }
-// 병원판의 차별점: 평가를 마치고 말로 쭉 남기면, AI가 보고서 칸(주호소·소견·문제점·목표·계획 등)에 나눠 넣는다.
-let rpSortBusy = false, rpDraftBusy = false, rpRec = null; // rpRec: 보고서용 녹음 { pid, type, kind, mr... }
+let rpSortBusy = false, rpDraftBusy = false;
 /** 적은 정보로도 전문가처럼: 기록에서 모은 사실 + 선생님이 쓴 칸을 주고, 칸마다 더할 줄을 받는다 */
 async function draftReport(p) {
   const t = chartType; const n = rpNotes(p, t); const parts = reportParts(t);
@@ -4629,47 +4377,15 @@ ${v}` : v; filled++; } }
   } catch (err) { toast(err.message); }
   rpDraftBusy = false; if (cardFor === p.id) renderCard();
 }
-function rpVoiceBox(p, t, on) {
-  if (!aiOn()) return `<div style="margin:12px 0 0">${aiLockBtn("🎤 말로 한꺼번에 받아쓰기")}${aiLockBtn("AI 전문가 초안")}</div>`;
+function rpVoiceBox(p, t) {
+  if (!aiOn()) return `<div style="margin:12px 0 0">${aiLockBtn("AI 전문가 초안")}</div>`;
   const said = rpNotes(p, t).__dict || "";
   return `<div class="rp-voice" data-tour="rp-draft"><button class="btn primary block" data-c="rpDraft" ${rpDraftBusy ? "disabled" : ""}>${rpDraftBusy ? `<span class="spin"></span>AI가 ${REPORT_WORD()[t]} 보고서 초안을 쓰는 중…` : `${aiIco(18)}AI로 빈 칸 채우기 · 전문가 초안`}</button>
     <p class="muted small" style="margin:6px 0 12px">평가 점수·보조 수준·목표만 있어도 소견·문제점·목표·계획을 채워요. 이미 쓴 문장은 그대로 두고 더할 줄만 넣어요.</p>
-    <div class="row"><b class="spacer">🎤 말로 한꺼번에 → 칸별로 저절로</b>
-      <button class="btn ${on ? "danger" : "primary"}" data-c="rpDictMic" style="height:36px;padding:0 14px;font-size:13.5px;flex:none">${icon(on ? "stop" : "mic", 16)}${on ? "말하기 끝" : "말하기"}</button></div>
-    ${on ? `<div class="small muted" id="rpPartial" style="margin-top:4px">듣고 있어요… 주호소부터 계획까지 <b>천천히, 또박또박</b> 말해 주세요. 끝을 누르면 칸별로 나눠 넣어요.</div>`
-      : `<p class="muted small" style="margin:4px 0 0">조용한 곳에서 <b>천천히, 또박또박</b>. 말하기 끝을 누르면 AI가 칸별로 나눠 넣어요. (AI 처리 동의한 ${who()}만)</p>`}
-    ${rpRec?.busy && rpRec.pid === p.id ? `<div class="small muted" style="margin-top:4px"><span class="spin"></span>말한 내용을 글로 바꾸는 중…</div>` : ""}
     ${rpSortBusy ? `<div class="small muted" style="margin-top:4px"><span class="spin"></span>칸별로 나누는 중…</div>` : ""}
     ${said.trim() && !rpSortBusy ? `<textarea data-rpk="__dict" rows="3" maxlength="6000" style="margin-top:8px">${esc(said)}</textarea>
       <button class="btn block" data-c="rpSort" style="margin-top:8px">${aiIco(16)}이 내용을 칸별로 나누기</button>
       <p class="muted small" style="margin:6px 0 0">자동으로 나누지 못한 내용이에요. 고친 뒤 눌러 주세요.</p>` : ""}</div>`;
-}
-async function startReportRec(p) {
-  if (recording) { toast("회기 녹음을 먼저 끝내 주세요"); return; }
-  const id = `rp_${p.id}`;
-  try {
-    rpRec = native ? (native.startRecording(id, "보고서 말하기"), { kind: "native" }) : await startMediaRecorder();
-    Object.assign(rpRec, { id, pid: p.id, type: chartType });
-  } catch (e) { rpRec = null; toast(e.message); }
-  renderCard();
-}
-function stopReportRec() {
-  const r = rpRec; if (!r) return;
-  rpRec = { ...r, busy: true }; renderCard();
-  if (r.kind === "native") { native.stopRecording(); return; } // 파일이 오면 otOnAudioFile에서 받아 적는다
-  r.mr.onstop = async () => { r.stream.getTracks().forEach((x) => x.stop()); await reportTranscribe(r, new Blob(r.chunks, { type: r.mr.mimeType }), "memo.webm"); };
-  r.mr.stop();
-}
-async function reportTranscribe(r, blob, filename, nativeName) {
-  const p = db.patients.find((x) => x.id === r.pid);
-  try {
-    const text = await transcribeBlob(blob, filename, r.pid);
-    if (nativeName) native?.deleteAudio(nativeName);
-    if (p && text.trim()) { const n = rpNotes(p, r.type); n.__dict = n.__dict?.trim() ? `${n.__dict.trimEnd()}
-${text.trim()}` : text.trim(); save(); }
-  } catch (err) { toast(err.message); }
-  rpRec = null; if (p && cardFor === p.id) renderCard();
-  if (p && rpNotes(p, r.type).__dict?.trim()) { const keep = chartType; chartType = r.type; await sortReport(p); chartType = keep; if (cardFor === p.id) renderCard(); } // 글로 바뀌면 바로 칸별로
 }
 async function sortReport(p) {
   const t = chartType; const n = rpNotes(p, t); const said = (n.__dict || "").trim();
@@ -4687,12 +4403,11 @@ async function sortReport(p) {
   rpSortBusy = false; if (cardFor === p.id) renderCard();
 }
 /** ③ 선생님이 쓰는 칸: 항목을 고르고, 단어를 눌러 문장을 쌓는다 */
-function rpWriter(p, t, micOn) {
+function rpWriter(p, t) {
   const parts = reportParts(t); const n = rpNotes(p, t);
   if (!parts.some(([k]) => k === rpPart)) rpPart = parts[0][0];
   const [k, title, mode] = parts.find(([x]) => x === rpPart); const target = `rp|${p.id}|${t}|${k}`;
-  const lt = listenTarget?.pid === p.id ? listenTarget.part : null;
-  return `${rpVoiceBox(p, t, lt === "__dict" || (rpRec?.pid === p.id && !rpRec.busy))}
+  return `${rpVoiceBox(p, t)}
     <div class="small muted" style="margin-top:14px"><span class="step">3</span>선생님이 쓰는 칸 · 단어를 누르면 문장이 쌓여요</div>
     <div class="rp-parts">${parts.map(([x, tt]) => `<button class="chip ${x === rpPart ? "on" : ""}" data-rppart="${x}">${n[x]?.trim() ? "✓ " : ""}${tt}</button>`).join("")}</div>
     <div class="row" style="margin-top:8px"><b class="spacer">${title}</b></div>
@@ -4701,7 +4416,6 @@ function rpWriter(p, t, micOn) {
 }
 function docCard(p) {
   const t = chartType; const ev = evalDays(p);
-  const micOn = listenTarget?.pid === p.id;
   const hint = { 초기: isCenter() ? "예: 보호자 주호소, 관찰 소견, 문제점, 치료 계획" : "예: 주호소, 관찰 소견, 문제점, 치료 계획(주 5회, 2주 후 재평가)",
     중간: "예: 그동안 달라진 점, 남은 문제, 목표 수정, 향후 계획",
     종결: isCenter() ? "예: 종결 사유, 가정에서 이어 갈 활동, 기관에 전할 점" : "예: 퇴원 후 계획(자택·요양·외래), 가정 프로그램, 보조도구" }[t];
@@ -4716,7 +4430,7 @@ function docCard(p) {
     <div class="row" style="margin-top:12px"><span class="small muted spacer"><span class="step">2</span>자동으로 채운 내용</span>
       <button class="sec-copy" data-c="rpAutoCopy" aria-label="자동으로 채운 내용 복사">${icon("copy", 16)}</button></div>
     <pre class="rp-auto">${esc(reportAuto(p, t))}</pre>
-    ${rpWriter(p, t, micOn)}
+    ${rpWriter(p, t)}
     <div class="row" style="gap:8px;margin-top:10px">
       <button class="btn primary" data-c="rpCopy" style="flex:1.4">${icon("copy", 16)}보고서 복사</button>
       <button class="btn" data-c="rpShare" style="flex:1">공유</button></div>
@@ -4911,9 +4625,6 @@ $("#dlgPatient").addEventListener("click", async (e) => {
   if (b.dataset.revl) { const [which, sid] = b.dataset.revl.split("|"); evalChoice(p, chartType)[which] = sid; save(); renderCard(); return; }
   if (b.dataset.c === "rpSort") { await sortReport(p); return; }
   if (b.dataset.c === "rpDraft") { await draftReport(p); return; }
-  if (b.dataset.c === "rpDictMic" && (rpRec || cloudVoice({ pid: p.id }))) { rpRec ? stopReportRec() : await startReportRec(p); return; }
-  if (b.dataset.c === "rpDictMic") { listenTarget?.pid === p.id && listenTarget.part === "__dict" ? stopListen() : startListen({ pid: p.id, type: chartType, part: "__dict" }) && renderCard(); return; }
-  if (b.dataset.c === "rpMic") { listenTarget?.pid === p.id ? stopListen() : startListen({ pid: p.id, type: chartType, part: rpPart }) && renderCard(); return; }
   if (b.dataset.c === "rpSuggest") { db.settings.dropSuggest = !db.settings.dropSuggest; save(); renderCard(); return; }
   if (b.dataset.c === "rpCopy") {
     copy(rpOut(p), `${reportName(chartType)}를 복사했어요`);
@@ -5117,7 +4828,7 @@ $("#dlgGroup").addEventListener("close", () => { group = null; });
 // 진료 기록은 계속 이 폰에만 둔다. 서버에는 기관 소속, 환자별 무작위 번호(토큰), 동의 기록(방법·시각·안내문 판), 감사 기록만 남는다.
 // 기관이 '환자별 동의'를 고르면 동의 기록이 있는 환자에게만 AI를 쓰고, AI 중계 서버도 같은 것을 다시 확인한다.
 const SB_URL = "https://orlabcbhnarulribebvy.supabase.co";
-const NOTICE_VER = "v4"; // v4(0.51): 이름은 기기 안에만 저장한다는 문장, 항목별 체크. v3(0.37): 치료 목표·논문 찾기(웹 검색) 추가. v2(0.32): 기록 저장 항목, 제목 변경
+const NOTICE_VER = "v5"; // v5(0.54): 음성 메모 항목 삭제(음성 기능 없앰). v4(0.51): 이름은 기기 안에만 저장한다는 문장, 항목별 체크. v3(0.37): 치료 목표·논문 찾기(웹 검색) 추가. v2(0.32): 기록 저장 항목, 제목 변경
 const PC_PAGE = "otdasol.github.io/rehab-note/pc";
 const CONFIRM_PAGE = "https://otdasol.github.io/rehab-note/confirmed"; // 가입 확인 링크를 누른 뒤 보이는 안내 페이지 (Supabase 허용 주소에 등록해야 적용) // PC 받기함 주소 (pc.html). 정식 도메인 정하면 바꾼다
 const JOBS = ["OT", "PT", "SI", "SLP", "PLAY", "ART", "COG"];
@@ -5315,7 +5026,7 @@ function noticeHtml(o) {
     <ul style="padding-left:20px;margin:0">
       <li><b>기록 저장</b>: 담당 치료사가 치료 내용과 평가 점수를 치료사의 기록 앱에 적어 보관해요. <b>이름은 치료사 기기 안에만 저장되고 밖으로 나가지 않으며, 연락처·주민번호·등록번호는 적지 않아요.</b> 기록은 치료사 기기 안에 암호화되어 저장돼요.</li>
       <li><b>글 정리 도움</b>: 치료사가 기록·평가 차트를 정리할 때 자동 글 정리 도구(AI)의 도움을 받을 수 있어요. 쓸지 말지는 치료사가 정하고, 최종 기록은 치료사가 확인하고 써요. 치료는 늘 치료사가 직접 해요.</li>
-      <li><b>보내는 내용</b>: 치료 내용 메모, 평가 점수, 진단명, 치료 목표, 치료가 끝난 뒤 치료사가 말로 남긴 메모. 치료기법 논문을 찾을 때는 진단명·목표·중재 이름만 보내고, 이를 바탕으로 웹 검색이 이루어져요. <b>이름·연락처·주민번호·등록번호는 보내지 않아요.</b></li>
+      <li><b>보내는 내용</b>: 치료 내용 메모, 평가 점수, 진단명, 치료 목표. 치료기법 논문을 찾을 때는 진단명·목표·중재 이름만 보내고, 이를 바탕으로 웹 검색이 이루어져요. <b>이름·연락처·주민번호·등록번호는 보내지 않아요.</b></li>
       <li><b>받는 곳(국외)</b>: 글 정리는 Anthropic(미국), 말을 글로 바꾸는 일은 OpenAI(미국)가 해요. 정리 기능을 쓸 때마다 암호화된 인터넷 통신으로 보내져요.</li>
       <li><b>보관</b>: 중간 서버는 내용을 저장하지 않아요. 처리 회사는 각 회사 정책에 따라 일정 기간 보관한 뒤 지우며, 기본적으로 AI 학습에 쓰지 않아요.</li>
       <li><b>거부·철회</b>: 동의하지 않아도 <b>치료는 똑같이 받으세요.</b> 치료사가 도구 없이 직접 기록해요. 언제든 담당 치료사에게 말하면 철회할 수 있고, 그때부터는 보내지 않아요.</li>
@@ -5632,8 +5343,7 @@ function ensureConsent() {
   $("#dlgConsent").innerHTML = `<div class="grab"></div><div class="sheet-body">
     <h2 style="margin:6px 0 10px;letter-spacing:-0.03em">AI 기능을 쓰기 전에</h2>
     <ul class="small" style="margin:0 0 12px;padding-left:18px;line-height:1.6">
-      <li>AI 버튼을 누를 때만, 그 회기의 일지·메모·음성 메모가 Rehab노트 중계 서버(서울)를 거쳐 <b>AI 회사로 보내져 처리</b>돼요. 글 정리는 Anthropic(Claude), 음성→글은 OpenAI이며 두 회사 모두 <b>미국</b>에 있어요.</li>
-      <li>음성 메모는 <b>회기가 끝난 뒤 선생님이 혼자 치료·평가 내용을 정리하며 말하는 메모</b>예요. 치료 중 환자와의 대화를 녹음하는 기능이 아니에요.</li>
+      <li>AI 버튼을 누를 때만, 그 회기의 일지·메모가 Rehab노트 중계 서버(서울)를 거쳐 <b>AI 회사로 보내져 처리</b>돼요. 글 정리는 Anthropic(Claude)이며 <b>미국</b>에 있어요.</li>
       <li>중계 서버는 내용을 저장하지 않아요. 기기 번호(무작위)와 날짜별 사용 횟수만 30일 보관해요.</li>
       <li>AI 회사는 각 회사 정책에 따라 처리하며, API로 보낸 내용은 기본적으로 AI 학습에 쓰이지 않아요.</li>
       <li><b>환자 이름은 이 기기 안에만 저장되고 서버·AI로 보내지 않아요.</b> 글에 적힌 이름은 보내기 전에 '대상자'로 바꿔요. 등록번호·연락처는 적지 마세요(전화번호·주민번호·긴 숫자는 자동으로 가려요).</li>
@@ -6530,7 +6240,7 @@ window.otBack = () => {
   if ($("#dlgDoc").open) { $("#dlgDoc").close(); return "handled"; }
   if ($("#dlgConsent").open) { $("#dlgConsent").close(); finishConsent(); return "handled"; }
   if ($("#dlgChart").open) { $("#dlgChart").close(); chartJob = null; return "handled"; }
-  for (const id of ["#dlgGo", "#dlgNotice", "#dlgAdmin", "#picker", "#dlgMakeup", "#dlgSlot", "#dlgSettings", "#dlgHandout", "#dlgPatient", "#dlgGroup"]) if ($(id).open) { $(id).close(); return "handled"; }
+  for (const id of ["#dlgGo", "#dlgNotice", "#dlgAdmin", "#dlgMakeup", "#dlgSlot", "#dlgSettings", "#dlgHandout", "#dlgPatient", "#dlgGroup"]) if ($(id).open) { $(id).close(); return "handled"; }
   if ($("#dlgWeek").open) {
     if (weekEdit) { weekEdit = null; renderWeek(); } else $("#dlgWeek").close();
     return "handled";
@@ -6682,7 +6392,7 @@ const TOUR = [
   { at: "acc-fee", go: tGo.rec, fill: [TD.fee], d: "<b>치료기록</b> 화면이에요. <b>수가</b>를 누르면 치료 시간(20분)이 같이 들어가요." },
   { at: "acc-items", go: tGo.rec, fill: [TD.item(0)], d: "<b>새로 한 치료</b>에서 '식사 훈련'을 누르고 보조 수준(min A)을 골랐어요. 누르기만 하면 기본 문장이 만들어져요." },
   { at: "acc-items", go: tGo.rec, fill: [TD.item(1)], d: "'상지 기능 훈련'도 하나 더. 문장을 바꾸고 싶을 때만 '상세'를 열면 돼요." },
-  { at: "note", go: tGo.rec, type: [["#noteInput", TV.memo]], fill: [TD.memo], d: "치료가 끝나면 오른쪽 아래 <b>마이크</b>를 누르고 한 문장만 말하세요. 말한 내용이 이 <b>특이사항</b> 칸에 받아써져요." },
+  { at: "note", go: tGo.rec, type: [["#noteInput", TV.memo]], fill: [TD.memo], d: "치료가 끝나면 달라진 점을 이 <b>특이사항</b> 칸에 한 줄 적어요. 횟수·보조 수준 같은 숫자를 적어 두면 기록이 정확해져요." },
   { at: "complete", go: tGo.rec, d: "이제 맨 아래 <b>기록 완료</b>를 한 번 누르면 끝이에요. AI가 문장으로 정리해 줘요. 실제로는 AI가 10~20초 걸려요." },
   { at: "rec-text", go: tGo.rec, ai: 1, fill: [TD.rec], d: "<b>치료기록</b>이 문장으로 정리됐어요. 오른쪽 위 복사 버튼으로 복사해서 병원 차트에 붙이면 돼요." },
   { at: "coach", go: tGo.rec, ai: 1, fill: [TD.idea], d: "기록 아래 <b>코치 노트</b>를 열면, 다음 회기에 뭘 할지 근거 이론과 함께 제안해 줘요." },
@@ -6822,7 +6532,6 @@ let guideAt = 0;
 function guideSteps() {
   return [
     { sel: "#slots", t: "오늘 일정", d: `${who()} 칸을 누르면 기록이 시작돼요. ${isCenter() ? "활동" : "수가와 치료"}를 탭으로 고르면 글이 돼요.` },
-    PERSONAL ? null : { sel: "#fab", t: "말로 남기기", d: "치료가 끝난 뒤 혼자 정리하며 말하면 AI가 치료기록으로 만들어 줘요." },
     { sel: '.tab[data-tab="notes"]', t: "하루 마감", d: "퇴근 전 여기서 오늘 기록을 한 번에 확인하고 복사해요." },
   ].filter(Boolean);
 }
@@ -6854,7 +6563,6 @@ save();
 renderAll();
 showSplash();
 instCheck(true); // 해지된 폰이면 켜자마자 기관 기록을 정리한다
-native?.resendAudio?.(); // 지난번에 글로 못 바꾼 녹음이 폰에 남아 있으면 다시 받아서 이어서 바꾼다
 setInterval(() => { checkNewDay(); if (tab === "today" && !$("#sheet").open) renderToday(); }, 60000); // '지금' 선 갱신
 </script>
 </body>

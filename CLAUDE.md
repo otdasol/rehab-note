@@ -13,7 +13,7 @@
 
 ## 1. 목적
 
-- 치료사가 폰으로 회기 기록·평가·SOAP·**입원/중간/퇴원 보고서**를 빨리 쓰게 돕는 앱. 병원판 차별점은 **음성**(말로 한꺼번에 → AI가 칸별 정리)과 **완성품 흐름**(기록 완료 한 번에 정리→SOAP).
+- 치료사가 폰으로 회기 기록·평가·SOAP·**입원/중간/퇴원 보고서**를 빨리 쓰게 돕는 앱. 병원판 차별점은 **완성품 흐름**(기록 완료 한 번에 정리→SOAP).
 - **주 판매 대상은 물리치료사·병원 구독.** PT 기능은 OT와 같은 수준, 새 기능은 PT를 먼저 생각한다.
 - AI는 치료사가 성장하게 돕는 방향: 중재마다 **이론·원리 한 줄**(`theory`), 없는 사실은 `[확인 필요: …]`, 추론은 `(제안)`.
 - "AI 버튼을 남발하지 말고 완성품 만들기 식으로. 마이크도 최소화." "설정에 숨겨진 기능처럼 보이면 안 된다."
@@ -28,13 +28,13 @@
 
 - "개인판에서는 개인정보보호위반이나 동의없이는 법에 위반될만한 사항이 절대 있어서는 안돼." 개인판에 네트워크·AI·마이크를 넣지 않는다. 새 AI 기능은 병원판에만. (개인판 '하루 1회 AI' 안은 검토 중 — 사용자가 결정하기 전에는 구현하지 않는다. `PROJECT_HANDOFF.md` 2절.)
 - 판 구분은 `ot-note.html`의 `const EDITION` 한 줄. 빌드(`android/app/build.gradle.kts`의 `webUi`)가 이 줄을 바꾸고, 개인판은 `RELAY_URL`·`RELAY_KEY`·`SB_URL`을 비우고 `cdn.jsdelivr.net` 줄을 지운다. JS에서 `PERSONAL`이면 `inst()`·`instOrg()`는 null, `aiOn()`은 false. **새 외부 자원(CDN·서버)을 쓰면 이 필터를 같이 손본다.**
-- `android/app/src/personal/AndroidManifest.xml`이 INTERNET·RECORD_AUDIO·알림·녹음 서비스 권한을 제거한다(남는 건 생체인증). 개인판 `Ocr.kt`는 stub.
+- `android/app/src/personal/AndroidManifest.xml`이 INTERNET 권한을 제거한다(마이크·알림·녹음 서비스 권한은 0.54부터 두 판 모두 없음, 남는 건 생체인증). 개인판 `Ocr.kt`는 stub.
 - **AI가 꺼진 모든 상태에서 AI 버튼은 숨기지 않고 '보이되 비활성'으로 표시한다**(2026-11-04 사용자 지시): `aiLockBtn()`/`data-ailock` — 토스트가 상태별로 다름(개인판 "기관판에서 쓸 수 있어요" / 병원판 미로그인 "기관 로그인하면 · 설정 › 기관판" / 관리자 꺼둠 안내). 호출·네트워크는 전혀 없음. 마이크 FAB는 개인판만 잠금(병원판 미로그인은 폰 내 음성 인식 동작). AI 버튼 아이콘은 spark 대신 `aiIco()`(AI Rehab노트 로고). 새 AI 버튼은 `aiOn() ? 활성 : aiLockBtn(…)` 패턴으로.
 - 개인정보처리방침: 병원판 `privacy.html`, 개인판 `privacy-personal.html`. 데이터 흐름이 바뀌면 방침도 같은 커밋에서 고친다.
 
 ## 3. 기술 구조
 
-- `ot-note.html` 한 파일: `<style>` → HTML(`#view-*`, 회기 시트 `#sheet`, `dialog`들) → `<script type="module">`. 안드로이드 WebView에 넣고 Kotlin 브리지 `OTNative`(음성·녹음·생체·OCR·Vault `seal/open`·파일 선택)로 연결. 웹판은 같은 파일 그대로(`?edition=hospital`).
+- `ot-note.html` 한 파일: `<style>` → HTML(`#view-*`, 회기 시트 `#sheet`, `dialog`들) → `<script type="module">`. 안드로이드 WebView에 넣고 Kotlin 브리지 `OTNative`(생체·OCR·Vault `seal/open`·파일 선택)로 연결. 웹판은 같은 파일 그대로(`?edition=hospital`).
 - 데이터: 기기 IndexedDB `rehabnote` / 스토어 `kv` / 키 `otnote.v1`(실패 시 localStorage). 안드로이드는 저장 글 전체를 Vault(키스토어 AES-GCM, `enc1:`)로 감싼다. 사진은 `photo:<id>` 키. 주요 저장 필드(0.32~): `settings.feeMine`(수가별 내 기본 시간 — 치료사가 고친 값)·`settings.recLen`(치료기록 길이 full/short, 기본 full)·`log.swal.feed`(직접 식이 훈련)·`settings.toolAreas`(평가 영역 틀, **더하기 전용 — 지우지 않는다**)·`myPhrases`(내 문장)·`guideSeen`·`copyTold`, 회기 `log.done`(치료 항목→보조 수준), `tools[].areas[{n,v}]`(영역별 점수), 환자 `cc`(주호소)·`onset`(발병일)·`pmh`(과거력)·`admit`(입원일)·`role`(직무 — 직무를 바꾸면 그 직무의 환자만 보임, 없으면 전 직무 공용인 옛 환자).
 - 주요 표(상수): 직무 `ROLE`·`ROLE_ORDER`·`CENTER_ROLES`, 수가 `FEES`, 치료 항목 `LOG_ITEMS`, 평가 `CATALOGS`, 관절 `JOINTS`·`JOINT_SETS`, PT 상세 `PTD`, 문장 `PHRASES`, 보고서 단어 `PB_DOMAINS`·`FOCUS`, 아동 꼬리표 `ACT_TAGS`, ADL `ADL_LEVELS_ITEMS`, 말풍선 `TIPS`. 직무를 추가하면 이 표 전부 + 온보딩 카드 + 설정 `data-r` + 서버 `ROLE_RULES/ROLE_NAME/MENTOR/OBS`에 같이 넣는다.
 - 치료기록 글(0.43~): `composeRecord` → 자세히면 `composeFull`(■ 치료 내용 / 수행 수준·반응 / 주의·특이사항, 빈 묶음은 뺌 — '목표 대비'·'다음 회기'는 AI record op가 `detail:"full"`일 때만 씀), 간단이면 예전 몇 줄. 항목별 기본 문장은 `BASE_SENT[직무]`(교수 검수 대상, 없는 항목은 "○○ 시행함"). 연하는 큰 버튼 3개(`data-swalp`) + '상세' 접기. 보조 수준은 지난 회기 값을 기본으로 넣는다.
@@ -46,7 +46,7 @@
 ## 4. 설계 원칙·기존 기능 보호
 
 - **환자 이름은 기기 안에만, 서버·AI·PC 전송 금지. 등록번호·주민번호·연락처·주소는 받지 않는다**(0.51, 2026-12-03 지시문 2절). 병원판에서 기관이 '환자 이름 사용'(`show_names`)을 켜고 앱 잠금이 켜졌을 때만 적는다(`namesOn`). 개인판은 이름 없음. 이름은 `nameOf(p)`/`setName(p, v)`로만 읽고 쓴다 — 안드로이드는 `p.name`(Vault가 저장 전체를 잠금), 웹판은 PIN에서 만든 키로 잠근 `settings.namesEnc`(`openNames`·`sealNames`, PIN을 잊으면 이름만 못 엶). 화면 표시는 `nm(x, full)` 하나: 여러 명이 보이는 목록은 가운데 가림(김O수, `maskName`), 환자 한 명 화면·환자용 보고서 그림은 전체, 설정 `nameFull`이면 목록도 전체. 서버·AI·PC·파일 이름에는 숨은 자동 표시 `label`(A·B…)만 — `slotName`·`sessionText`·AI 입력 글은 계속 `label`을 쓴다. `relay`는 보내기 직전 본문 전체를 `scrubDeep`(이름·성 뺀 이름 → "대상자")으로 거르고, `copy`는 PC 받기함 사본을 항상 `scrubNames`, 클립보드는 설정 `copyName`을 켰을 때만 `withNames`. **새 화면에 환자를 보여 줄 때는 `p.label`을 직접 찍지 말고 `nm()`을, 새 전송 경로는 `relay`를 거치게 한다.**
-- 환자 세션 녹음 금지. 음성은 치료 끝난 뒤 치료사가 남기는 메모(회기 메모 1곳 + 보고서 받아쓰기 1곳만).
+- **음성 기능은 없다(0.54, 2026-12-03 사용자 결정 — "말로 하는 거 안 쓸 것 같아")**: 마이크 버튼·녹음 띠·폰 안 음성 인식·서버 받아쓰기(`stt` 호출)·보고서 '말하기'를 앱에서 모두 없앴고, 안드로이드 매니페스트의 마이크·알림·녹음 서비스 권한도 뺐다. 되살리지 않는다(추후 다시 넣는다면 국내 처리 — AWS 서울·클로바 — 를 전제로 사용자 결정부터). 남은 것: 서버 `stt` op(호출만 없음), Kotlin `RecordingService`·`AudioInbox`·브리지 메서드(권한이 없어 동작하지 않는 죽은 코드 — SDK 있는 PC에서 지우기), 옛 기록의 `s.transcript`('말로 남긴 메모' 칸은 값이 있을 때만 보임), `cloudVoice()`는 이름만 남은 'AI로 보내도 되는지' 검사.
 - 차트 사진은 폰 안 OCR → 이름·번호 지움 → 치료사 확인 → 지운 글만 서버로. 사진 파일은 나가지 않는다. 작품 사진은 기록·AI·PC·복사에 안 들어간다.
 - 평가도구는 치료실에 실제 있는 것만, 이름과 점수·치료사 해석만(저작권). 설문지·연구용·의사가 매기는 척도는 뺀다.
 - 앱이 직접 보내는 외부 전송·"EMR에 붙여 넣으세요" 문구 없음. 복사 알림은 "복사했어요". 보고서 '공유'는 폰의 공유 창까지만 열고(두 번 눌러 확인 문구), 결과물(코치 노트·케이스 상담·논문·안내문)에는 복사 버튼을 둔다.
