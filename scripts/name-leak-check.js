@@ -33,13 +33,13 @@ async function nameLeakCheck(name = "김영수") {
   await kv(JSON.stringify(db));
   // 3) AI 기능·PC 받기함을 한 번씩
   return boot(async (d, w, click) => {
-    const ran = {};
+    const ran = {}; const go = async (k) => { await click('#slots .slot-card:not(.empty)', 300); return click(`#dlgGo [data-k="${k}"]`, 500); }; // 홈 칸 → 팝업 → 고른 화면
     const home = d.querySelector("#slots .slot-name")?.textContent.trim().slice(0, 12);
-    await click('#slots [data-go][data-k="record"]', 500);
+    await go("record");
     ran.copyPc = await click('#sheet [data-x="copySession"]', 2000);
     ran.ideas = await click('#sheet [data-x="aiIdeas"]'); ran.record = await click('#sheet [data-x="complete"]', 1500);
-    await click('#slots [data-go][data-k="soap"]', 500); ran.soap = await click('#sheet [data-x="aiSoap"]'); await click('#sheet [data-x="close"]', 300);
-    await click('#slots [data-go][data-k="info"]', 500); const full = d.querySelector('#dlgPatient [data-pf="name"]')?.value;
+    await go("soap"); ran.soap = await click('#sheet [data-x="aiSoap"]'); await click('#sheet [data-x="close"]', 300);
+    await go("info"); const full = d.querySelector('#dlgPatient [data-pf="name"]')?.value;
     for (const c of ["aiGoals", "aiSupervise", "aiPapers"]) ran[c] = await click(`#dlgPatient [data-c="${c}"]`);
     for (const k of ["compare", "care"]) ran["handout_" + k] = await click(`#dlgPatient [data-hoai="${k}"]`);
     const all = w.REQ.join("\n"); const store = await kv();
