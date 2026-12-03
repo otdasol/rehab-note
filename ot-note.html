@@ -4054,54 +4054,122 @@ $("#dlgHandout").addEventListener("close", () => { // 고치던 중에 닫아도
 // 이름은 기관이 허용하고 잠금이 켜진 폰 화면·그림에만 들어간다(namesOn). 앱이 직접 보내지 않고 저장·인쇄·공유 창까지만.
 let prView = null; // { pid, kind: "mid" | "end", ok: Set(확인한 쪽), editing }
 const PR_CSS = `
-.pr-page { position: relative; margin: 0 0 6px; min-height: 420px; padding-bottom: 44px; font-family: system-ui, -apple-system, "Noto Sans KR", sans-serif; }
-.pr-page h1 { font-size: 26px; } .pr-page h2 { margin-top: 4px; font-size: 21px; }
-.pr-page p, .pr-page li { font-size: 17px; }
-.pr-no { position: absolute; right: 18px; bottom: 14px; font-size: 13px; color: #6E7F84; }
-.pr-org { position: absolute; left: 20px; bottom: 14px; font-size: 13px; font-weight: 700; color: #0E7C7B; }
-.pr-cover { padding: 56px 0 30px; text-align: center; }
-.pr-cover .pr-logo { width: 84px; height: 84px; margin: 0 auto 22px; border-radius: 22px; border: 2px dashed #B9C7CA; display: grid; place-items: center; font-size: 12px; color: #6E7F84; }
-.pr-cover h1 { font-size: 30px; line-height: 1.3; } .pr-cover p { color: #3B4D52; }
-.pr-tx { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #F3F7F7; margin: 8px 0; font-size: 17px; }
-.pr-tx span { color: #0E7C7B; font-weight: 700; flex: none; }
+.pr-page { position: relative; margin: 0 0 6px; min-height: 420px; padding: 0 0 62px; overflow: hidden; font-family: system-ui, -apple-system, "Noto Sans KR", sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pr-band { padding: 20px 18px 14px; background: linear-gradient(135deg, #DDF1EF, #EAF1FB); }
+.pr-band h1 { margin: 4px 0 6px; font-size: 28px; line-height: 1.25; color: #0B3F47; }
+.pr-band h2 { margin: 4px 0 0; font-size: 22px; color: #0B3F47; display: flex; align-items: center; gap: 8px; }
+.pr-band p { margin: 0; font-size: 14.5px; color: #3B4D52; }
+.pr-kick { font-size: 13px; font-weight: 800; color: #0E7C7B; }
+.pr-ico { width: 28px; height: 28px; flex: none; padding: 5px; box-sizing: border-box; border-radius: 9px; background: #0E7C7B; color: #fff; }
+.pr-body { padding: 14px 18px 0; }
+.pr-body p, .pr-body li { font-size: 16.5px; }
+.pr-h { margin: 18px 0 8px; font-size: 18px; font-weight: 800; color: #0B5D63; }
+.pr-info { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5px; border: 1.5px solid #D5E3E3; border-radius: 14px; overflow: hidden; background: #D5E3E3; }
+.pr-info > div { background: #fff; padding: 9px 12px; } .pr-info .wide { grid-column: 1 / -1; }
+.pr-info span { display: block; font-size: 12.5px; font-weight: 700; color: #6E7F84; } .pr-info b { font-size: 17px; }
+.pr-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pr-kpi { padding: 12px 8px; border-radius: 14px; background: #F1F7F7; text-align: center; break-inside: avoid; }
+.pr-kpi span { display: block; font-size: 13.5px; font-weight: 700; color: #3B4D52; }
+.pr-kpi b { display: block; margin: 4px 0 6px; font-size: 25px; letter-spacing: -0.02em; color: #0B3F47; } .pr-kpi b small { font-size: 13px; font-weight: 600; color: #6E7F84; }
+.pr-pill { display: inline-block; padding: 3px 10px; border-radius: 99px; background: #E8EEEE; color: #3B4D52; font-size: 13px; font-weight: 800; font-style: normal; white-space: nowrap; }
+.pr-pill.up { background: #DDF3E7; color: #0A7048; } .pr-pill.down { background: #FFF1D6; color: #8A5A00; }
+.pr-chart { margin: 10px 0; padding: 12px 12px 8px; border: 1.5px solid #D5E3E3; border-radius: 14px; break-inside: avoid; }
+.pr-chart-top { display: flex; justify-content: space-between; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
+.pr-chart-top b { font-size: 17px; } .pr-chart-top small { font-size: 12.5px; color: #6E7F84; }
+.pr-chart svg { display: block; width: 100%; height: auto; margin-top: 6px; } .pr-chart p { margin: 6px 0 2px; font-size: 15px; color: #3B4D52; }
+.pr-one { font-size: 26px; font-weight: 800; color: #0B3F47; }
+.pr-check { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; font-size: 16.5px; }
+.pr-ck { flex: none; width: 22px; height: 22px; margin-top: 2px; border-radius: 50%; background: #0A8754; color: #fff; font-style: normal; font-size: 14px; font-weight: 800; text-align: center; line-height: 22px; }
+.pr-box { flex: none; width: 19px; height: 19px; margin-top: 3px; border: 2px solid #6E7F84; border-radius: 5px; }
+.pr-goal { margin: 10px 0; padding: 12px; border: 1.5px solid #D5E3E3; border-radius: 14px; break-inside: avoid; }
+.pr-goal b { font-size: 17px; } .pr-goal p { margin: 6px 0 0; font-size: 15px; color: #3B4D52; }
+.pr-steps { display: flex; align-items: center; gap: 4px; margin-top: 8px; } .pr-steps i { flex: 1; height: 10px; border-radius: 6px; background: #E2EAEA; } .pr-steps i.on { background: #0E7C7B; } .pr-steps .pr-pill { flex: none; height: auto; margin-left: 6px; }
+.pr-say { padding: 14px; border-radius: 14px; background: #EEF4FB; font-size: 16.5px; }
+.pr-write { min-height: 102px; padding: 0 12px; line-height: 34px; background: repeating-linear-gradient(#fff, #fff 32.5px, #B9C7CA 32.5px, #B9C7CA 34px); border-radius: 0; }
+.pr-tx { margin: 12px 0; break-inside: avoid; } .pr-tx-top { display: flex; justify-content: space-between; gap: 10px; font-size: 16.5px; } .pr-tx-top span { flex: none; color: #0E7C7B; font-weight: 800; }
+.pr-tx .ho-bar { margin-top: 4px; } .pr-tx .ho-bar i { background: #0E7C7B; }
+.pr-home { display: flex; gap: 12px; margin: 10px 0; padding: 12px; border: 1.5px solid #D5E3E3; border-radius: 14px; break-inside: avoid; }
+.pr-num { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #0E7C7B; color: #fff; font-style: normal; font-weight: 800; text-align: center; line-height: 30px; }
+.pr-home b { font-size: 17px; } .pr-home p { margin: 4px 0 0; font-size: 15.5px; }
 .pr-week { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
 .pr-week th, .pr-week td { border: 1.5px solid #B9C7CA; padding: 8px 4px; text-align: center; height: 34px; }
 .pr-week th { background: #F3F7F7; color: #0B5D63; } .pr-week td:first-child { text-align: left; padding-left: 8px; font-weight: 700; }
-.pr-sample { position: absolute; right: 16px; top: 14px; padding: 2px 10px; border-radius: 99px; background: #FFF0F0; color: #C2363B; font-size: 12.5px; font-weight: 800; }`;
+.pr-foot { position: absolute; left: 18px; right: 18px; bottom: 12px; padding-top: 8px; border-top: 1px solid #E2EAEA; display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; color: #6E7F84; }
+.pr-foot b { flex: none; color: #3B4D52; }
+.pr-sample { position: absolute; right: 14px; top: 12px; padding: 2px 10px; border-radius: 99px; background: #FFF0F0; color: #C2363B; font-size: 12.5px; font-weight: 800; }`;
+const PR_ICO = { chart: "M4 20V11M10 20V5M16 20v-6M21 20H3", goal: "M6 21V4h11l-2.5 4L17 12H6", tx: "M5 12l4 4L19 7", care: "M12 9v5M12 17h.01M4 20h16L12 4z", home: "M4 11l8-7 8 7M6 10v10h12V10", next: "M8 7h11M8 12h11M8 17h11M4 7h.01M4 12h.01M4 17h.01" };
+const prIco = (k) => `<svg class="pr-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${PR_ICO[k]}"/></svg>`;
+/** 점수 흐름 꺾은선(기록한 총점 그대로). 만점이 있으면 0~만점, 없으면 기록 범위로 그린다. 점이 많으면 처음 1개 + 최근 7개 */
+function prChart(pts, max) {
+  const P = pts.length > 8 ? [pts[0], ...pts.slice(-7)] : pts; const v = P.map((x) => parseFloat(x.v));
+  const d = Math.max(...v) - Math.min(...v) || 1; const lo = max ? 0 : Math.min(...v) - d * 0.3, hi = max ? Math.max(max, ...v) : Math.max(...v) + d * 0.3;
+  const W = 300, H = 120, L = 20, T = 26, B = 22; const X = (i) => (L + (i * (W - 2 * L)) / (v.length - 1)).toFixed(1), Y = (n) => T + (1 - (n - lo) / (hi - lo)) * (H - T - B);
+  const xy = v.map((n, i) => `${X(i)},${Y(n).toFixed(1)}`).join(" "); const lab = (i) => v.length <= 5 || i === 0 || i === v.length - 1;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="점수 흐름">${[0, 0.5, 1].map((t) => `<line x1="${L}" x2="${W - L}" y1="${T + t * (H - T - B)}" y2="${T + t * (H - T - B)}" stroke="#E2EAEA"/>`).join("")}
+    <polygon points="${L},${H - B} ${xy} ${W - L},${H - B}" fill="#0E7C7B" fill-opacity=".12"/><polyline points="${xy}" fill="none" stroke="#0E7C7B" stroke-width="2.5" stroke-linejoin="round"/>
+    ${v.map((n, i) => `<circle cx="${X(i)}" cy="${Y(n).toFixed(1)}" r="4" fill="#fff" stroke="#0E7C7B" stroke-width="2.5"/>${lab(i) ? `<text x="${X(i)}" y="${(Y(n) - 9).toFixed(1)}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0B3F47">${esc(P[i].v)}</text><text x="${X(i)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="#6E7F84">${md(P[i].day)}</text>` : ""}`).join("")}</svg>`;
+}
 function prPages(p, kind) {
   const done = sessionsOf(p).filter(({ s }) => s.finalized);
   const g = db.settings.guide || {}; const org = instOrg()?.name || "";
   const whoName = (namesOn() && p.name) || `${p.label}${who()}`;
-  const rows = scoreRows(p); const twice = rows.some((x) => x.b);
+  const rows = scoreRows(p); const twice = rows.some((x) => x.b); const trends = scoreTrends(p);
   const cmp = p.handout?.compare, care = p.handout?.care;
+  const notes = Object.fromEntries((cmp?.score_notes || []).map((x) => [x.tool, x.note]));
   const goals = cmp?.goals?.length ? cmp.goals.slice(0, 3).map((x) => ({ text: x.goal, tag: x.result, note: x.note }))
     : (p.goals || []).slice(0, 3).map((x) => ({ text: x.text, tag: x.done ? "이루었어요" : "하는 중이에요", note: "" }));
   const cnt = {};
   for (const { s } of done) for (const n of new Set([...s.log.items, ...(s.log.acts || []).map((a) => a.name)])) cnt[n] = (cnt[n] || 0) + 1;
   const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const bar = (v, max) => `<i style="width:${Math.max(4, Math.min(100, (parseFloat(v) / max) * 100))}%"></i>`;
-  const period = `${md(done[0]?.day || p.since)} ~ ${md(p.dischargedAt || done.at(-1)?.day || today())} · ${done.length}회 치료`;
-  const pages = [["cover", `<div class="pr-cover"><div class="pr-logo">기관 로고</div><div class="ho-kicker">${esc(org || guideName())}</div>
-      <h1>${esc(whoName)}님<br>치료 보고서</h1><p>${esc(guideName())} · ${esc(period)}</p><p>${kind === "end" ? `${endWord()} 안내` : "중간 안내"} · ${md(today())}</p></div>`]];
-  if (rows.length) pages.push(["score", `<h2>${twice ? "처음과 지금" : "지금 상태 안내"}</h2>${cmp?.summary ? `<p>${esc(cmp.summary)}</p>` : ""}
-      ${rows.slice(0, 6).map((x) => `<div class="ho-score ${x.dir}"><div class="ho-score-top"><b>${esc(x.name)}</b><span>${x.b ? `처음 <em>${esc(x.a.v)}</em> → 지금 <strong>${esc(x.b.v)}</strong>` : `<strong>${esc(x.a.v)}</strong>`}${x.max ? ` / ${x.max}` : ` ${esc(x.unit)}`}${x.dir === "up" ? ` <span class="ho-up">▲ 좋아졌어요</span>` : ""}</span></div>
-        ${x.max ? `<div class="ho-bars"><div class="ho-bar before">${bar(x.a.v, x.max)}</div>${x.b ? `<div class="ho-bar after">${bar(x.b.v, x.max)}</div>` : ""}</div>` : ""}</div>`).join("")}
-      <p style="font-size:14.5px;color:#3B4D52">점수의 뜻은 담당 선생님이 설명해 드려요.${twice ? "" : " 다음 평가 뒤에 처음과 비교해 드려요."}</p>`]);
-  if (goals.length) pages.push(["goal", `<h2>함께 정한 목표</h2>${goals.map((x) => `<div class="ho-goal"><span class="ho-badge ${x.tag === "이루었어요" ? "done" : x.tag === "거의 다 왔어요" ? "near" : ""}">${esc(x.tag)}</span><div><b>${esc(x.text)}</b>${x.note ? `<br>${esc(x.note)}` : ""}</div></div>`).join("")}`]);
-  if (top.length) pages.push(["tx", `<h2>이렇게 치료했어요</h2><p>${esc(period)}</p>${top.map(([n, c]) => `<div class="pr-tx"><b>${esc(n)}</b><span>${c}회</span></div>`).join("")}
-      ${cmp?.changes?.length ? `<h2 style="margin-top:18px">생활에서 달라진 점</h2>${cmp.changes.slice(0, 3).map((c) => `<div class="ho-change"><b>${esc(c.area)}</b><div class="ho-ba"><div><span>처음</span>${esc(c.before)}</div><div class="now"><span>지금</span>${esc(c.after)}</div></div></div>`).join("")}` : ""}`]);
+  const first = done[0]?.day || p.since, last = p.dischargedAt || done.at(-1)?.day || today();
+  const period = `${md(first)} ~ ${md(last)}`; const weeks = Math.max(1, Math.round((new Date(last) - new Date(first)) / 6048e5));
+  const title = kind === "end" ? `${endWord()} 보고서` : "치료 경과 보고서";
+  const band = (ico, t) => `<div class="pr-band"><div class="pr-kick">${esc(org || guideName())} · ${title}</div><h2>${prIco(ico)}${t}</h2></div><div class="pr-body">`;
+  const pill = (x) => { // 변화량은 기록한 숫자의 차이만. 좋아진 방향을 아는 도구만 '좋아졌어요'를 붙인다
+    if (!x.b) return `<i class="pr-pill">첫 평가</i>`;
+    const d = Math.round((parseFloat(x.b.v) - parseFloat(x.a.v)) * 10) / 10; if (!d) return `<i class="pr-pill">비슷해요</i>`;
+    return `<i class="pr-pill ${x.dir === "same" ? "" : x.dir}">${d > 0 ? "▲" : "▼"} ${Math.abs(d)}${x.dir === "up" ? " · 좋아졌어요" : x.dir === "down" ? " · 살펴볼 점" : ""}</i>`;
+  };
+  const of = (x) => (x.max ? `/ ${x.max}` : esc(x.unit));
+  const kp = [...rows.filter((x) => x.b), ...rows.filter((x) => !x.b)].slice(0, 3);
+  const as = done.map(({ s }) => ASSIST_PLAIN[s.log.assist]).filter(Boolean);
+  const pages = [["sum", `<div class="pr-band"><div class="pr-kick">${esc(org || guideName())}</div><h1>${title}</h1><p>${period} · 총 ${done.length}회 · ${esc(guideName())}</p></div><div class="pr-body">
+      <div class="pr-info"><div><span>${who()}</span><b>${esc(whoName)}님</b></div><div><span>치료</span><b>${esc(guideName())}</b></div><div><span>치료 기간</span><b>${period}</b></div><div><span>작성일</span><b>${today().replaceAll("-", ".")}</b></div>
+        ${p.cc ? `<div class="wide"><span>처음 말씀하신 어려움</span><b>${esc(p.cc)}</b></div>` : ""}</div>
+      <div class="pr-h">한눈에 보기</div><div class="pr-kpis">${kp.map((x) => `<div class="pr-kpi"><span>${esc(x.name)}</span><b>${x.b ? `${esc(x.a.v)} → ${esc(x.b.v)}` : esc(x.a.v)}<small> ${of(x)}</small></b>${pill(x)}</div>`).join("")}
+        <div class="pr-kpi"><span>치료 횟수</span><b>${done.length}<small> 회</small></b><i class="pr-pill">약 ${weeks}주 동안</i></div></div>
+      ${cmp?.headline || cmp?.summary ? `<div class="pr-h">지금 상태</div><div class="pr-say">${cmp.headline ? `<b>${esc(cmp.headline)}</b><br>` : ""}${esc(cmp.summary || "")}</div>` : ""}</div>`]];
+  if (rows.length) pages.push(["chart", `${band("chart", twice ? "점수로 본 변화" : "지금 점수")}
+      ${rows.slice(0, 4).map((x) => { const pts = trends[x.name].points.filter((q) => !isNaN(parseFloat(q.v)));
+        return `<div class="pr-chart"><div class="pr-chart-top"><div><b>${esc(x.name)}</b> <small>${[x.max ? `${x.max}점 만점` : esc(x.unit), x.better].filter(Boolean).join(" · ")}</small></div>${pill(x)}</div>
+        ${pts.length > 1 ? prChart(pts, +x.max || 0) : `<div class="pr-one">${esc(x.a.v)} <small style="font-size:14px;color:#6E7F84">${of(x)}</small></div>`}${notes[x.name] ? `<p>${esc(notes[x.name])}</p>` : ""}</div>`; }).join("")}
+      <p style="font-size:14.5px;color:#3B4D52">점수의 뜻은 담당 선생님이 설명해 드려요.${twice ? "" : " 다음 평가 뒤에 처음과 비교해 드려요."}</p></div>`]);
+  if (goals.length) pages.push(["goal2", `${band("goal", "함께 정한 목표")}
+      ${goals.map((x) => { const n = x.tag === "이루었어요" ? 3 : x.tag === "거의 다 왔어요" ? 2 : 1;
+        return `<div class="pr-goal"><b>${esc(x.text)}</b><div class="pr-steps">${[1, 2, 3].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}<span class="pr-pill ${n === 3 ? "up" : ""}">${esc(x.tag)}</span></div>${x.note ? `<p>${esc(x.note)}</p>` : ""}</div>`; }).join("")}
+      <div class="pr-h">담당 치료사 한마디</div><div class="pr-say ${cmp?.cheer ? "" : "pr-write"}">${esc(cmp?.cheer || "")}</div></div>`]);
+  if (top.length) pages.push(["tx2", `${band("tx", "이렇게 치료했어요")}<p>${period}, 약 ${weeks}주 동안 ${done.length}회 치료했어요.</p>
+      ${top.map(([n, c]) => `<div class="pr-tx"><div class="pr-tx-top"><b>${esc(n)}</b><span>${c}회</span></div><div class="ho-bar"><i style="width:${Math.max(6, (c / top[0][1]) * 100)}%"></i></div></div>`).join("")}
+      ${as.length > 1 && as[0] !== as.at(-1) ? `<div class="pr-h">도움이 필요한 정도</div><div class="ho-ba"><div><span>처음</span>${as[0]}</div><div class="now"><span>지금</span>${as.at(-1)}</div></div>` : ""}
+      ${cmp?.changes?.length ? `<div class="pr-h">생활에서 달라진 점</div>${cmp.changes.slice(0, 3).map((c) => `<div class="ho-change"><b>${esc(c.area)}</b><div class="ho-ba"><div><span>처음</span>${esc(c.before)}</div><div class="now"><span>지금</span>${esc(c.after)}</div></div></div>`).join("")}` : ""}</div>`]);
   if (kind === "end") {
-    if (care?.sections?.length || care?.warning_signs?.length) pages.push(["care", `<h2>${endWord()} 후 안내</h2>${care.summary ? `<p>${esc(care.summary)}</p>` : ""}
-      ${(care.sections || []).map((x) => `<p style="margin-top:12px"><b>${esc(x.title)}</b></p><ul>${x.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`).join("")}
-      ${care.warning_signs?.length ? `<div class="ho-warn"><h2>${isCenter() ? "이럴 때는 상담하세요" : "이럴 때는 바로 연락하세요"}</h2><ul>${care.warning_signs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}`]);
+    if (care?.sections?.length || care?.warning_signs?.length) pages.push(["care2", `${band("care", `${endWord()} 후 안내`)}${care.summary ? `<p>${esc(care.summary)}</p>` : ""}
+      ${(care.sections || []).map((x) => `<div class="pr-h">${esc(x.title)}</div>${x.items.map((i) => `<div class="pr-check"><i class="pr-ck">✓</i><div>${esc(i)}</div></div>`).join("")}`).join("")}
+      ${care.warning_signs?.length ? `<div class="ho-warn"><h2>${isCenter() ? "이럴 때는 상담하세요" : "이럴 때는 바로 연락하세요"}</h2><ul>${care.warning_signs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}</div>`]);
     const hp = (care?.home_program || []).slice(0, 3);
-    if (hp.length) pages.push(["home", `<h2>집에서 하는 ${isCenter() ? "놀이·활동" : "운동"} ${hp.length}가지</h2><ol class="ho-prog">${hp.map((x) => `<li><b>${esc(x.name)}</b> <span class="ho-amt">${esc(x.amount)}</span><br>${esc(x.how)}</li>`).join("")}</ol>
+    if (hp.length) pages.push(["home2", `${band("home", `집에서 하는 ${isCenter() ? "놀이·활동" : "운동"} ${hp.length}가지`)}
+      ${hp.map((x, i) => `<div class="pr-home"><i class="pr-num">${i + 1}</i><div><b>${esc(x.name)}</b> <span class="pr-pill up">${esc(x.amount)}</span><p>${esc(x.how)}</p></div></div>`).join("")}
       <table class="pr-week"><tr><th>한 날에 ○</th>${["월", "화", "수", "목", "금", "토", "일"].map((d) => `<th>${d}</th>`).join("")}</tr>
-      ${hp.map((x) => `<tr><td>${esc(x.name)}</td>${"<td></td>".repeat(7)}</tr>`).join("")}</table>`]);
-    if (g.place || g.contact) pages.push(["contact", `<h2>궁금한 점이 있으면</h2>${g.place ? `<p><b>${esc(g.place)}</b></p>` : ""}${g.contact ? `<p>문의: ${esc(g.contact)}</p>` : ""}<p style="color:#3B4D52">이 보고서는 치료 경과를 쉽게 설명해 드리기 위한 안내 자료예요. 진단·처방은 담당 의사와 상의해 주세요.</p>`]);
+      ${hp.map((x) => `<tr><td>${esc(x.name)}</td>${"<td></td>".repeat(7)}</tr>`).join("")}</table></div>`]);
   }
+  pages.push(["next", `${band("next", "다음에 오실 때")}<p>아래 내용을 살펴 두셨다가 담당 선생님께 알려 주세요.</p>
+      ${["지난 한 주 동안 몸 상태가 달라진 점", `집에서 해 본 ${isCenter() ? "놀이·활동" : "운동"}과 횟수`, "하기 어려웠거나 불편했던 동작", "궁금한 점"].map((x) => `<div class="pr-check"><i class="pr-box"></i><div>${x}</div></div>`).join("")}
+      ${cmp?.keep_doing?.length ? `<div class="pr-h">집에서도 이어 가세요</div>${cmp.keep_doing.slice(0, 4).map((x) => `<div class="pr-check"><i class="pr-ck">✓</i><div>${esc(x)}</div></div>`).join("")}` : ""}
+      <div class="pr-h">메모</div><div class="pr-say pr-write"></div>
+      ${g.place || g.contact ? `<div class="pr-h">궁금한 점이 있으면</div>${g.place ? `<p><b>${esc(g.place)}</b></p>` : ""}${g.contact ? `<p>문의: ${esc(g.contact)}</p>` : ""}` : ""}
+      <p style="font-size:14.5px;color:#3B4D52">진단·처방은 담당 의사와 상의해 주세요.</p></div>`]);
   const ed = p.patientReport?.[kind] || {};
-  return pages.map(([k, html], i) => ({ k, html: `${p.sample ? `<div class="pr-sample">견본 · 가상 자료</div>` : ""}<div class="pr-in">${ed[k] || html}</div>${org ? `<div class="pr-org">${esc(org)}</div>` : ""}<div class="pr-no">${i + 1} / ${pages.length}</div>` }));
+  return pages.map(([k, html], i) => ({ k, html: `${p.sample ? `<div class="pr-sample">견본 · 가상 자료</div>` : ""}<div class="pr-in">${ed[k] || html}</div><div class="pr-foot"><span>${org ? `${esc(org)} · ` : ""}치료 경과를 쉽게 설명하는 안내 자료예요. 진단서·소견서가 아니에요.</span><b>${i + 1} / ${pages.length}</b></div>` }));
 }
 function openPatientReport(p, kind) { prView = { pid: p.id, kind, ok: new Set(), editing: false }; renderPatientReport(); if (!$("#dlgHandout").open) $("#dlgHandout").showModal(); $("#dlgHandout").scrollTo({ top: 0 }); }
 function renderPatientReport() {
@@ -4172,11 +4240,13 @@ function addSample() {
     p = { id: uid(), label: "견본", sample: true, role: role(), active: true, since: addDays(today(), -28), dx: "가상 사례", alias: "가상 자료", precaution: "", slots: [], notes: [], evals: [], consents: [],
       cc: kid ? "혼자 숟가락질이 어려워요" : "혼자 옷 입기가 어려워요",
       goals: [{ type: "단기", text: kid ? "2주 안에 숟가락으로 5번 스스로 떠먹기" : "2주 안에 지켜보는 가운데 윗옷 혼자 입기", done: true }, { type: "장기", text: kid ? "한 끼를 스스로 먹기" : "아침 준비를 혼자 마치기", done: false }],
-      handout: { care: { day: today(), summary: "그동안 연습한 것을 집에서도 이어 가시면 좋아요. (견본 문구)", sections: [{ title: "생활에서 지켜 주세요", items: ["서두르지 않고 한 단계씩 해요", "잘한 점을 먼저 말해 주세요"] }],
+      handout: { compare: { day: today(), headline: "처음보다 스스로 하는 일이 늘었어요. (견본 문구)", summary: "도움을 받는 양이 줄고, 연습한 동작을 혼자 해 보는 횟수가 늘었어요.", score_notes: [],
+          changes: [{ area: "스스로 하기", before: "절반쯤 도와드려야 했어요", after: "옆에서 지켜보면 혼자 해요" }], goals: [], keep_doing: ["하루에 한 번, 연습한 동작을 스스로 해 보기", "어려우면 쉬었다가 다시 하기"], cheer: "꾸준히 나와 주셔서 변화가 보여요. 지금처럼 천천히 이어 가요. (견본 문구)" },
+        care: { day: today(), summary: "그동안 연습한 것을 집에서도 이어 가시면 좋아요. (견본 문구)", sections: [{ title: "생활에서 지켜 주세요", items: ["서두르지 않고 한 단계씩 해요", "잘한 점을 먼저 말해 주세요"] }],
         home_program: [{ name: "앉아서 팔 뻗기", amount: "하루 10번", how: "의자에 바르게 앉아 앞의 물건을 천천히 잡아요." }, { name: "단추 끼우기 연습", amount: "하루 5분", how: "큰 단추부터 시작해요." }, { name: "일어서기 연습", amount: "하루 10번", how: "식탁을 잡고 천천히 일어났다 앉아요." }],
         warning_signs: ["갑자기 힘이 빠지거나 어지러울 때", "통증이 심해질 때"] } } };
     db.patients.push(p);
-    [[-28, 0.4], [-14, null], [-1, 0.65]].forEach(([d, sc], i) => { const day = addDays(today(), d); if (!db.days[day]) db.days[day] = { sessions: buildSlots(day) };
+    [[-28, 0.4], [-14, 0.5], [-1, 0.65]].forEach(([d, sc], i) => { const day = addDays(today(), d); if (!db.days[day]) db.days[day] = { sessions: buildSlots(day) };
       const s = { ...newSlot("15:00"), pid: p.id, label: p.label, dx: p.dx, status: "final", finalized: true, sample: true };
       Object.assign(s.log, { items, minutes: "30", assist: kid ? ["부분 신체 촉구", "언어 촉구", "독립"][i] : ["mod A", "min A", "SBA"][i], note: "견본 기록이에요." });
       if (sc) s.tools.push({ name: it.name, max: it.max, unit: it.unit || "", score: String(Math.round(it.max * sc)), note: "", text: false, norm: "", areas: [] });
