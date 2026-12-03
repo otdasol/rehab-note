@@ -1,9 +1,9 @@
 // 환자 이름 누출 검사 (CLAUDE.md 4절 · 지시문 2026-12-03 2-2) — 이름은 기기 밖으로 나가지 않아야 한다.
 // 쓰는 법: serve.ps1로 띄우고 http://localhost:8791/ot-note.html?edition=hospital 을 연 브라우저 콘솔(또는 javascript_tool)에
 //   이 파일을 붙여 넣고 `await nameLeakCheck()`. 돌려받은 hits·pcHits·storePlain이 모두 0/false여야 한다.
-// 하는 일: 견본 환자를 만들어 실제 환자(이름 박다솔, 글 곳곳에 이름을 섞음)로 바꾼 뒤, 가짜 서버로 AI 기능과 PC 받기함을 한 번씩 눌러
-//   가로챈 요청 본문 전체에서 "다솔"을 센다. PC 받기함은 암호화 직전 평문을 본다. IndexedDB를 덮어쓰므로 시험용 브라우저에서만.
-async function nameLeakCheck(name = "박다솔") {
+// 하는 일: 견본 환자를 만들어 실제 환자(이름 김영수, 글 곳곳에 이름을 섞음)로 바꾼 뒤, 가짜 서버로 AI 기능과 PC 받기함을 한 번씩 눌러
+//   가로챈 요청 본문 전체에서 "영수"을 센다. PC 받기함은 암호화 직전 평문을 본다. IndexedDB를 덮어쓰므로 시험용 브라우저에서만.
+async function nameLeakCheck(name = "김영수") {
   const given = [...name].slice(1).join("");
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const kv = (v) => new Promise((res) => { const o = indexedDB.open("rehabnote", 1); o.onupgradeneeded = () => o.result.createObjectStore("kv");
