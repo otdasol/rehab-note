@@ -4128,7 +4128,7 @@ function prKeepEdits() { // 고친 쪽만 남긴다(안 고친 쪽은 기록이 
 }
 /** 쪽 하나를 PNG로: 외부 라이브러리 없이 SVG foreignObject로 감싸 캔버스에 그린다. 못 그리는 기기(일부 iOS)에서는 null */
 async function prPng(el) {
-  const w = el.offsetWidth, h = el.offsetHeight, k = 3;
+  const w = el.offsetWidth, h = Math.max(el.offsetHeight, Math.round(w * 1.414)), k = 3; // A4 세로 비율(1:1.414)보다 짧은 쪽은 아래를 채운다
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * k}" height="${h * k}" viewBox="0 0 ${w} ${h}"><foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px"><style>${HO_CSS}${PR_CSS}.ho{box-shadow:none;border-radius:0;box-sizing:border-box;width:${w}px;min-height:${h}px;margin:0}</style>${new XMLSerializer().serializeToString(el)}</div></foreignObject></svg>`;
   try {
     const img = new Image(); img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`; await img.decode();

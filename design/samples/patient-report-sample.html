@@ -1,0 +1,54 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>환자·보호자용 치료 보고서 견본 (가상 자료)</title>
+<style>body{margin:0;padding:16px;background:#F3F1EC}.wrap{max-width:420px;margin:0 auto;display:grid;gap:16px}.pr-page{box-sizing:border-box;min-height:594px}@media print{body{background:#fff;padding:0}.pr-page{break-after:page;box-shadow:none}}
+
+.ho { background: #fff; color: #1d2b2f; border-radius: 18px; padding: 22px 20px; font-size: 16px; line-height: 1.65; word-break: keep-all; box-shadow: 0 6px 20px rgba(14,124,123,.08); }
+.ho.editing { outline: 2px dashed #0E7C7B; outline-offset: 4px; }
+.ho h1 { margin: 2px 0 2px; font-size: 24px; letter-spacing: -0.03em; color: #0B5D63; }
+.ho h2 { margin: 22px 0 8px; font-size: 18px; color: #0B5D63; letter-spacing: -0.02em; }
+.ho p { margin: 6px 0; } .ho ul, .ho ol { margin: 6px 0; padding-left: 22px; } .ho li { margin: 4px 0; }
+.ho-head { display: flex; gap: 12px; align-items: center; padding-bottom: 12px; border-bottom: 2px solid #E2EAEA; }
+.ho-head img { width: 52px; height: 52px; border-radius: 14px; }
+.ho-kicker { font-size: 13px; font-weight: 700; color: #0E7C7B; } .ho-meta { font-size: 13px; color: #6E7F84; }
+.ho-lead { font-size: 19px; font-weight: 800; color: #0B5D63; margin-top: 14px !important; }
+.ho-score { padding: 10px 12px; border-radius: 12px; background: #F3F7F7; margin: 8px 0; break-inside: avoid; }
+.ho-score-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ho-score em { font-style: normal; color: #6E7F84; } .ho-score strong { font-size: 19px; color: #0B5D63; }
+.ho-up { font-size: 13px; font-weight: 700; color: #0A8754; }
+.ho-bars { display: grid; gap: 4px; margin: 6px 0 2px; }
+.ho-bar { height: 10px; border-radius: 6px; background: #E2EAEA; overflow: hidden; } .ho-bar i { display: block; height: 100%; border-radius: 6px; }
+.ho-bar.before i { background: #B9C7CA; } .ho-bar.after i { background: #0E7C7B; }
+.ho-score p { font-size: 14.5px; color: #3B4D52; }
+.ho-change { margin: 8px 0; break-inside: avoid; } .ho-ba { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.ho-ba > div { padding: 8px 10px; border-radius: 10px; background: #F3F7F7; font-size: 14.5px; } .ho-ba .now { background: #E1F5EB; }
+.ho-ba span { display: block; font-size: 12px; font-weight: 700; color: #6E7F84; } .ho-ba .now span { color: #0A8754; }
+.ho-goal { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; font-size: 15px; break-inside: avoid; }
+.ho-badge { flex: none; padding: 3px 9px; border-radius: 99px; background: #F0F4F4; font-size: 12.5px; font-weight: 800; color: #3B4D52; }
+.ho-badge.done { background: #E1F5EB; color: #0A8754; } .ho-badge.near { background: #E6F4F3; color: #0E7C7B; }
+.ho-cheer { margin-top: 18px; padding: 14px 16px; border-radius: 14px; background: #FFF7E8; color: #7A4B00; font-weight: 700; }
+.ho-prog .ho-amt { font-size: 13px; font-weight: 700; color: #0E7C7B; }
+.ho-warn { margin-top: 18px; padding: 4px 14px 10px; border-radius: 14px; background: #FFF0F0; border: 1.5px solid #F5B5B7; break-inside: avoid; }
+.ho-warn h2 { color: #C2363B; margin-top: 10px; }
+.ho-note { color: #3B4D52; } .ho-foot { margin-top: 22px; padding-top: 10px; border-top: 1px solid #E2EAEA; font-size: 13px; color: #6E7F84; }
+
+.pr-page { position: relative; margin: 0 0 6px; min-height: 420px; padding-bottom: 44px; font-family: system-ui, -apple-system, "Noto Sans KR", sans-serif; }
+.pr-page h1 { font-size: 26px; } .pr-page h2 { margin-top: 4px; font-size: 21px; }
+.pr-page p, .pr-page li { font-size: 17px; }
+.pr-no { position: absolute; right: 18px; bottom: 14px; font-size: 13px; color: #6E7F84; }
+.pr-org { position: absolute; left: 20px; bottom: 14px; font-size: 13px; font-weight: 700; color: #0E7C7B; }
+.pr-cover { padding: 56px 0 30px; text-align: center; }
+.pr-cover .pr-logo { width: 84px; height: 84px; margin: 0 auto 22px; border-radius: 22px; border: 2px dashed #B9C7CA; display: grid; place-items: center; font-size: 12px; color: #6E7F84; }
+.pr-cover h1 { font-size: 30px; line-height: 1.3; } .pr-cover p { color: #3B4D52; }
+.pr-tx { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #F3F7F7; margin: 8px 0; font-size: 17px; }
+.pr-tx span { color: #0E7C7B; font-weight: 700; flex: none; }
+.pr-week { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+.pr-week th, .pr-week td { border: 1.5px solid #B9C7CA; padding: 8px 4px; text-align: center; height: 34px; }
+.pr-week th { background: #F3F7F7; color: #0B5D63; } .pr-week td:first-child { text-align: left; padding-left: 8px; font-weight: 700; }
+.pr-sample { position: absolute; right: 16px; top: 14px; padding: 2px 10px; border-radius: 99px; background: #FFF0F0; color: #C2363B; font-size: 12.5px; font-weight: 800; }</style><div class="wrap">
+<section class="ho pr-page"><div class="pr-sample">견본 · 가상 자료</div><div class="pr-in"><div class="pr-cover"><div class="pr-logo">기관 로고</div><div class="ho-kicker">○○재활병원</div><h1>견본환자님<br>치료 보고서</h1><p>작업치료 · 11/5 ~ 12/2 · 3회 치료</p><p>퇴원 안내 · 12/3</p></div></div><div class="pr-org">○○재활병원</div><div class="pr-no">1 / 7</div></section>
+<section class="ho pr-page"><div class="pr-sample">견본 · 가상 자료</div><div class="pr-in"><h2>처음과 지금</h2><div class="ho-score up"><div class="ho-score-top"><b>평가 점수(예)</b><span>처음 <em>12</em> → 지금 <strong>20</strong> / 30 <span class="ho-up">▲ 좋아졌어요</span></span></div><div class="ho-bars"><div class="ho-bar before"><i style="width:40%"></i></div><div class="ho-bar after"><i style="width:66%"></i></div></div></div><p style="font-size:14.5px;color:#3B4D52">점수의 뜻은 담당 선생님이 설명해 드려요.</p></div><div class="pr-org">○○재활병원</div><div class="pr-no">2 / 7</div></section>
+<section class="ho pr-page"><div class="pr-sample">견본 · 가상 자료</div><div class="pr-in"><h2>함께 정한 목표</h2><div class="ho-goal"><span class="ho-badge done">이루었어요</span><div><b>2주 안에 지켜보는 가운데 윗옷 혼자 입기</b></div></div><div class="ho-goal"><span class="ho-badge">하는 중이에요</span><div><b>아침 준비를 혼자 마치기</b></div></div></div><div class="pr-org">○○재활병원</div><div class="pr-no">3 / 7</div></section>
+<section class="ho pr-page"><div class="pr-sample">견본 · 가상 자료</div><div class="pr-in"><h2>이렇게 치료했어요</h2><p>11/5 ~ 12/2 · 3회 치료</p><div class="pr-tx"><b>식사 훈련</b><span>3회</span></div><div class="pr-tx"><b>옷 입기 훈련</b><span>3회</span></div><div class="pr-tx"><b>위생·몸단장 훈련</b><span>3회</span></div></div><div class="pr-org">○○재활병원</div><div class="pr-no">4 / 7</div></section>
+<section class="ho pr-page"><div class="pr-sample">견본 · 가상 자료</div><div class="pr-in"><h2>퇴원 후 안내</h2><p>그동안 연습한 것을 집에서도 이어 가시면 좋아요. (견본 문구)</p><p style="margin-top:12px"><b>생활에서 지켜 주세요</b></p><ul><li>서두르지 않고 한 단계씩 해요</li><li>잘한 점을 먼저 말해 주세요</li></ul><div class="ho-warn"><h2>이럴 때는 바로 연락하세요</h2><ul><li>갑자기 힘이 빠지거나 어지러울 때</li><li>통증이 심해질 때</li></ul></div></div><div class="pr-org">○○재활병원</div><div class="pr-no">5 / 7</div></section>
+<section class="ho pr-page"><div class="pr-sample">견본 · 가상 자료</div><div class="pr-in"><h2>집에서 하는 운동 3가지</h2><ol class="ho-prog"><li><b>앉아서 팔 뻗기</b> <span class="ho-amt">하루 10번</span><br>의자에 바르게 앉아 앞의 물건을 천천히 잡아요.</li><li><b>단추 끼우기 연습</b> <span class="ho-amt">하루 5분</span><br>큰 단추부터 시작해요.</li><li><b>일어서기 연습</b> <span class="ho-amt">하루 10번</span><br>식탁을 잡고 천천히 일어났다 앉아요.</li></ol><table class="pr-week"><tr><th>한 날에 ○</th><th>월</th><th>화</th><th>수</th><th>목</th><th>금</th><th>토</th><th>일</th></tr><tr><td>앉아서 팔 뻗기</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>단추 끼우기 연습</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>일어서기 연습</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></table></div><div class="pr-org">○○재활병원</div><div class="pr-no">6 / 7</div></section>
+<section class="ho pr-page"><div class="pr-sample">견본 · 가상 자료</div><div class="pr-in"><h2>궁금한 점이 있으면</h2><p><b>○○재활병원 작업치료실</b></p><p>문의: (기관 연락처 자리)</p><p style="color:#3B4D52">이 보고서는 치료 경과를 쉽게 설명해 드리기 위한 안내 자료예요. 진단·처방은 담당 의사와 상의해 주세요.</p></div><div class="pr-org">○○재활병원</div><div class="pr-no">7 / 7</div></section>
+</div></html>
