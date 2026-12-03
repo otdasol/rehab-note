@@ -2749,7 +2749,7 @@ function renderSheetInner() {
         const unitWord = t.unit === "초" ? "초" : t.unit;
         const pv = prevScore(s, t.name);
         return `<div class="tool-box" data-tour="tool-${i}"><div class="cart-line" style="border:0;padding-bottom:4px"><span class="spacer" style="font-weight:700">${esc(t.name)}</span>
-          ${t.text ? "" : `<input data-i="${i}" ${dis} inputmode="${t.unit === "등급" ? "text" : "decimal"}" value="${esc(t.score)}" placeholder="${t.unit === "등급" ? "등급" : baseName(t.name) === "10MWT" ? "m/s 또는 초" : isMeasure(t) ? "측정값" : "총점"}"${t.unit === "등급" && t.name.startsWith("MMT ") ? ` list="mmtGrades"` : ""}><span class="unit">${t.max ? `/${t.max}` : esc(t.unit)}</span>`}
+          ${t.text ? "" : `<input data-i="${i}" ${dis} inputmode="${t.unit === "등급" ? "text" : "decimal"}" value="${esc(t.score)}" placeholder="${t.unit === "등급" ? "등급" : baseName(t.name) === "10MWT" ? "m/s 또는 초" : isMeasure(t) ? "측정값" : "총점"}"${t.unit === "등급" && t.name.startsWith("MMT ") ? ` list="mmtGrades"` : ""}><span class="unit">${t.max ? `/${t.max}` : baseName(t.name) === "10MWT" && parseFloat(t.score) >= 3 ? "초" : esc(t.unit)}</span>`}
           ${locked ? "" : `<button data-del="${i}" class="muted" aria-label="빼기" style="font-size:20px;width:28px">×</button>`}</div>
         ${pv ? `<p class="prev-score">지난 ${md(pv.day)}: ${esc(pv.t.score)}${t.max ? `/${t.max}` : esc(t.unit || "")}</p>` : ""}
         ${isMeasure(t) ? `<details class="tool-normwrap" ${t.norm ? "open" : ""}><summary class="muted small" style="cursor:pointer;margin-top:4px">정상 기준값 넣기 (선택)</summary>
@@ -4183,12 +4183,12 @@ $("#dlgHandout").addEventListener("close", () => { if (prView?.editing) prKeepEd
 // ---------- 견본 환자: 가상 자료로 화면을 둘러본다. AI·서버로는 보내지 않는다(relay에서 막음) ----------
 function addSample() {
   let p = db.patients.find((x) => x.sample);
-  if (p && p.sampleV !== 5) { removeSample(p); p = null; } // 옛 견본은 새 내용으로 다시 만든다
-  if (!p && TOUR_OK()) { tourBuild(); p = db.patients.find((x) => x.sample); save(); }
+  if (p && p.sampleV !== 6) { removeSample(p); p = null; } // 옛 견본은 새 내용으로 다시 만든다
+  if (!p && TOUR_OK()) { tourBuild(); p = db.patients.find((x) => x.sample); save(); renderAll(); }
   if (!p) {
     const kid = isKid(); const items = LOG_ITEMS[role()].slice(0, 3);
     const its = catalog().flatMap((g) => g.items).filter((x) => x.max && !x.table && !x.text).slice(0, 5); if (!its.length) its.push({ name: "수행 점수", max: 10 });
-    p = { id: uid(), label: "견본", sample: true, sampleV: 5, role: role(), active: true, since: addDays(today(), -28), dx: "가상 사례", alias: "가상 자료", precaution: "", slots: [], notes: [], evals: [], consents: [],
+    p = { id: uid(), label: "견본", sample: true, sampleV: 6, role: role(), active: true, since: addDays(today(), -28), dx: "가상 사례", alias: "가상 자료", precaution: "", slots: [], notes: [], evals: [], consents: [],
       cc: kid ? "혼자 숟가락질이 어려워요" : "혼자 옷 입기가 어려워요",
       goals: [{ type: "단기", text: kid ? "2주 안에 숟가락으로 5번 스스로 떠먹기" : "2주 안에 지켜보는 가운데 윗옷 혼자 입기", done: true }, { type: "장기", text: kid ? "한 끼를 스스로 먹기" : "아침 준비를 혼자 마치기", done: false }],
       handout: { compare: { day: today(), headline: "처음보다 스스로 하는 일이 늘었어요. (견본 문구)", summary: "도움을 받는 양이 줄고, 연습한 동작을 혼자 해 보는 횟수가 늘었어요.", score_notes: [],
@@ -6287,12 +6287,15 @@ $("#splash").onclick = () => { if (db.settings.role) leaveSplash(); };
 // ---------- 첫 로그인 튜토리얼 (2026-12-03 지시문) ----------
 // 가상 환자 김영수의 입원→치료→재평가→퇴원을 '다음'만 눌러 따라간다. 자료는 메모리에서만 돌고(save·relay가 막힘) 끝나면 실제 자료로 되돌린다.
 // 강조 대상은 data-tour 속성으로만 잡는다. AI 결과는 아래 TV에 적어 둔 글을 그대로 보여 준다(서버를 부르지 않는다).
-const TOUR_OK = () => !PERSONAL && role() === "OT"; // shortcut: 시나리오가 작업치료뿐, PT·센터는 결과 글 검수 뒤 추가
+const TOUR_OK = () => !PERSONAL && !!TVS[role()]; // shortcut: 시나리오가 작업치료·물리치료뿐, 다른 직무는 결과 글 검수 뒤 TVS에 추가
 // 가상 환자 자료 — 튜토리얼과 '견본 환자로 둘러보기'가 같이 쓴다(정의는 여기 한 곳). 임상 내용은 교수 검수 대상, 새로 지어내지 않는다.
-const TV = {
+const TVS = { OT: {
   name: "김영수", dx: "Rt. hemiplegia (Lt. MCA infarction)", cc: "오른손으로 숟가락질이 안 돼요. 혼자 밥 먹고 싶어요", pmh: "고혈압, 당뇨", precaution: "혈압약 복용 중, Rt. 어깨 아탈구 주의, 낙상 주의",
   goals: [["단기", "굵은 손잡이 숟가락으로 한 끼의 80%를 SBA로 섭취한다"], ["단기", "앉은 자세에서 앞트임 상의를 min A로 입는다"], ["장기", "일반 숟가락으로 한 끼를 독립적으로 섭취한다"], ["장기", "K-MBI 80점 이상"]],
-  tools: [["K-MMSE", 30, ""], ["K-MBI", 100, ""], ["MFT (Rt)", 32, ""], ["악력 (Rt)", "", "kg"]],
+  tools: [["K-MMSE", 30, ""], ["K-MBI", 100, ""], ["MFT (Rt)", 32, ""], ["악력 (Rt)", "", "kg"]], noteAt: 1,
+  toolSay: ["를 눌렀어요. 원내 평가지로 평가한 뒤 <b>총점만</b> 옮겨 적으면 돼요.", ". 점수 아래 칸에는 치료사 해석을 한 줄 적어 둘 수 있어요.", "도 같은 방법으로 넣어요.", "처럼 재는 값은 단위(kg)와 함께 적혀요. 평가는 이걸로 끝이에요."],
+  fee: [/일상생활동작/, "20"], items: ["식사 훈련", "상지 기능 훈련"], // 수가(이름·분) · 누르는 치료 항목 둘
+  past: [[15, "min A", "언어 촉구 3회, 어깨 거상 10회 중 6회"], [11, "SBA", "실제 식판으로 연습함. 언어 촉구 2회"]], reNote: "언어 촉구 1회, 어깨 거상 10회 중 4회", endNote: "굵은 숟가락으로 혼자 식사함",
   scores: [[24, 62, 18, 8], [25, 71, 22, 11], [26, 78, 25, 14]], // 입원 · 3주 뒤 재평가 · 퇴원(가상 값)
   evalNote: "우세손 상지 기능 저하로 식사·옷 입기에 보조 필요",
   memo: "두꺼운 손잡이 숟가락으로 콩 옮기기 10회 민에이, 오른손 떨림 있음, 식사 때 언어 촉구 4회, 숟가락 들 때 어깨 올라감",
@@ -6314,11 +6317,40 @@ const TV = {
     changes: [{ name: "팔꿈치 지지를 유지한 채 접시를 가깝게 두기", rationale: "지지를 조금씩 줄여 가며 진행.", how: "팔꿈치를 테이블에 지지하고 접시를 가깝게 둔 뒤, 지지를 단계적으로 줄임.", measure: "회기마다 어깨 거상 횟수 기록", evidence_basis: "이론·임상 경험" },
       { name: "거울을 보며 어깨 높이 확인", rationale: "스스로 확인한 뒤 거울 없이 수행.", how: "거울을 보며 스스로 어깨 높이를 확인하게 한 뒤 거울 없이 10회.", measure: "촉구 횟수 기록, 2주 뒤 비교", evidence_basis: "이론·임상 경험" }],
     caution: "Rt. 어깨 아탈구 주의. 팔을 당기는 보조는 피함." },
-};
+}, PT: { // 물리치료 — 2026-12-03 초안(사용자 승인), 임상 글은 검수 대상
+  name: "김영수", dx: "Rt. hemiplegia (Lt. MCA infarction)", cc: "지팡이 없이 화장실까지 혼자 걷고 싶어요", pmh: "고혈압, 당뇨", precaution: "혈압약 복용 중, Rt. 어깨 아탈구 주의, 낙상 주의",
+  goals: [["단기", "사발 지팡이로 실내 20 m를 SBA로 걷는다"], ["단기", "침대에서 휠체어로 SBA로 옮겨 앉는다"], ["장기", "지팡이 없이 실내 50 m를 독립적으로 걷는다"], ["장기", "BBS 45점 이상"]],
+  tools: [["BBS", 56, ""], ["TUG", "", "초"], ["10MWT", "", "m/s"], ["FAC", 5, ""]], noteAt: 0,
+  toolSay: ["를 눌렀어요. 원내 평가지로 평가한 뒤 <b>총점만</b> 옮겨 적어요. 점수 아래 칸에는 치료사 해석을 한 줄 적어 둘 수 있어요.", "처럼 재는 값은 단위(초)와 함께 적혀요.", "는 걸린 시간(초)을 적으면 속도로 바꿔 보여 줘요.", "까지 넣으면 평가는 끝이에요."],
+  scores: [[28, 34, 30, 2], [36, 24, 21, 3], [44, 16, 14, 4]],
+  evalNote: "우측 하지 체중 지지 부족으로 서기 균형과 보행에 보조 필요",
+  fee: [/보행치료/, "30"], items: ["보행 훈련", "균형 훈련"],
+  past: [[15, "min A", "언어 촉구 2회, 무릎 꺾임 10보 중 3회"], [11, "SBA", "사발 지팡이로 15 m 걸음. 언어 촉구 1회"]], reNote: "사발 지팡이 20 m SBA, 무릎 꺾임 없음, 언어 촉구 1회", endNote: "지팡이 없이 실내 30 m 걸음",
+  memo: "평행봉 보행 3회 왕복 민에이, 우측 입각기 무릎 꺾임 2회, 사발 지팡이 10미터, 언어 촉구 3회, 혈압 138에 86",
+  rec: "■ 치료 내용\n- 보행 훈련: 평행봉 내 보행 3회 왕복, 사발 지팡이로 10 m 보행 시행함. min A.\n- 균형 훈련: 선 자세에서 좌우 체중 이동 과제 시행함.\n\n■ 수행 수준·반응\n- 우측 입각기에 무릎 꺾임 2회 관찰됨. 언어 촉구 3회 필요함.\n- 운동 후 혈압 138/86 mmHg, 어지럼 호소 없음.\n\n■ 주의·특이사항\n- 혈압약 복용 중, 낙상 주의하며 진행함.\n\n■ 다음 회기\n- 우측 하지 체중 지지 연습 뒤 사발 지팡이 보행 거리 늘릴 예정.",
+  idea: { title: "우측 하지 체중 지지 뒤 걷기", why: "", theory: "과제 지향 접근 · 걷기는 걷기 자체를 반복해 연습할 때 가장 잘 늘어난다",
+    how: "평행봉 안에서 우측 다리에 체중을 싣고 5초 버티기 10회. 이어서 사발 지팡이로 10 m 걷기 3회. 무릎이 꺾이면 \"무릎 펴고\" 한마디. 10회 중 7~8회 성공하게 지지 정도를 조절.", easier: "", harder: "",
+    record_example: "우측 체중 지지 5초 10회, 사발 지팡이 10 m 보행 3회 시행함. 무릎 꺾임 [ ]회, 언어 촉구 [ ]회." },
+  soap: { S: "\"전보다 다리에 힘이 들어가요\"라고 하심.",
+    O: "9회기. 사발 지팡이로 실내 20 m를 SBA로 보행함. 우측 입각기 무릎 꺾임 없음, 언어 촉구 1회. 침대-휠체어 이동 CGA. 재평가: BBS 36/56, TUG 24초, 10MWT 21초, FAC 3.",
+    A: "BBS 28→36, TUG 34→24초로 향상됨. 보행 보조 수준 min A→SBA로 감소해 단기 목표(20 m SBA)에 도달함. 우측 유각기 발끌림이 남아 보행 속도와 낙상 위험에 영향을 줌.",
+    P: "주 5회 지속. 사발 지팡이 보행 거리 늘리기와 계단 훈련 추가, 보호자에게 이동 시 보호 방법 교육. 2주 뒤 재평가." },
+  report: { opinion: "BBS 28→36, TUG 34→24초, 10MWT 30→21초, FAC 2→3으로 향상됨. 보행 min A→SBA, 언어 촉구 3회→1회.",
+    problem: "① 우측 하지 체중 지지 부족 ② 유각기 발끌림에 따른 낙상 위험 ③ 침대-휠체어 이동 시 보조 필요",
+    achieve: "단기 \"사발 지팡이 실내 20 m SBA\" 달성. 장기 목표 유지.",
+    plan: "과제 지향 보행 훈련(거리·속도 늘리기), 우측 하지 근력 강화 운동, 계단 훈련. 주 5회, 2주 뒤 재평가." },
+  svNote: "발끌림이 계속 남음",
+  sv: { summary: "발끌림이 줄고 있으나 남아 있음.",
+    hypotheses: [{ cause: "유각기에 발목을 드는 힘이 부족해 골반을 들어 올려 보상하는 것으로 보임.", evidence: "발끌림이 10보 중 6→4→3회로 줄었으나 남아 있음.", check: "회기마다 10보 중 발끌림 횟수를 기록해 2주 뒤 비교." }],
+    changes: [{ name: "앉은 자세 발목 들기 뒤 걷기", rationale: "", how: "발목 들기 10회 2세트 뒤 바로 10 m 보행.", measure: "회기마다 발끌림 횟수 기록", evidence_basis: "이론·임상 경험" },
+      { name: "바닥 표시선 넘어 걷기", rationale: "", how: "30 cm 간격 표시선을 넘으며 걷기 10 m 3회.", measure: "촉구 횟수 기록, 2주 뒤 비교", evidence_basis: "이론·임상 경험" }],
+    caution: "낙상 주의. Rt. 어깨 아탈구 있어 팔을 당기는 보조는 피함." },
+} };
+let TV = TVS.OT;
 const tourP = () => db.patients.find((p) => p.tour);
 const tourS = () => (db.days[today()]?.sessions || []).find((s) => s.pid === tourP()?.id);
-const tvTools = (i) => TV.tools.map(([name, max, unit], j) => ({ name, max, unit, score: String(TV.scores[i][j]), note: i === 0 && j === 1 ? TV.evalNote : "", text: false, norm: "", areas: [] }));
-const tvLog = (s, assist, note) => Object.assign(s.log, { items: ["식사 훈련", "상지 기능 훈련"], done: { "식사 훈련": assist }, assist, note, minutes: "20" });
+const tvTools = (i) => TV.tools.map(([name, max, unit], j) => ({ name, max, unit, score: String(TV.scores[i][j]), note: i === 0 && j === TV.noteAt ? TV.evalNote : "", text: false, norm: "", areas: [] }));
+const tvLog = (s, assist, note) => Object.assign(s.log, { items: [...TV.items], done: { [TV.items[0]]: assist }, assist, note, minutes: TV.fee[1] });
 /** 오늘 칸을 n일 전으로 옮긴다(날짜가 지난 것처럼). 오늘에는 새 빈 칸이 다시 생긴다. */
 function tvShift(n) {
   const p = tourP(), s = tourS(), day = addDays(today(), -n); if (!s) return;
@@ -6331,31 +6363,32 @@ const tvPast = (n, assist, note) => { const p = tourP(), day = addDays(today(), 
 // 단계별 자료 변화(순서대로 모두 돌리면 완성된 견본 환자가 된다)
 const TD = {
   patient() { const wd = weekday(today());
-    const p = { id: uid(), label: freeLabels(1)[0] || "견본", sample: true, tour: true, sampleV: 5, vname: "", role: role(), active: true, since: today(), dx: "", alias: "", precaution: "", slots: [{ wd, time: "10:00" }], notes: [], evals: [], consents: [], goals: [] };
+    const p = { id: uid(), label: freeLabels(1)[0] || "견본", sample: true, tour: true, sampleV: 6, vname: "", role: role(), active: true, since: today(), dx: "", alias: "", precaution: "", slots: [{ wd, time: "10:00" }], notes: [], evals: [], consents: [], goals: [] };
     db.patients.push(p); if (!db.days[today()]) db.days[today()] = { sessions: buildSlots(today()) }; syncFixed(p.id); },
   info() { const p = tourP(), wd = weekday(today());
     Object.assign(p, { vname: TV.name, dx: TV.dx, cc: TV.cc, pmh: TV.pmh, precaution: TV.precaution, onset: addDays(today(), -27), admit: today(), slots: sortWd([...new Set([1, 3, 5, wd])]).map((w) => ({ wd: w, time: "10:00" })) }); propagate(p); },
   goal(i) { tourP().goals.push({ type: TV.goals[i][0], text: TV.goals[i][1], done: false }); },
   eval1() { tourS().tools = tvTools(0); },
-  fee() { const f = FEES.OT.find((x) => /일상생활동작/.test(x.name)); const l = tourS().log; l.fees = [f.id]; l.feeMin = { [f.id]: "20" }; l.minutes = "20"; secOpen.fee = true; },
+  fee() { const f = FEES[role()].find((x) => TV.fee[0].test(x.name)); const l = tourS().log; l.fees = [f.id]; l.feeMin = { [f.id]: TV.fee[1] }; l.minutes = TV.fee[1]; secOpen.fee = true; },
   items() { const s = tourS(); tvLog(s, "min A", s.log.note || ""); },
   memo() { tourS().log.note = TV.memo; secOpen.items = false; },
   rec() { const s = tourS(); s.rec = { text: TV.rec, questions: [], answers: {} }; s.status = "final"; s.finalized = true; },
   idea() { tourS().ideas = { items: [TV.idea], caution: "", tip: "", at: Date.now() }; },
-  jump() { const p = tourP(); tvShift(21); tvPast(15, "min A", "언어 촉구 3회, 어깨 거상 10회 중 6회"); tvPast(11, "SBA", "실제 식판으로 연습함. 언어 촉구 2회");
+  jump() { const p = tourP(); tvShift(21); for (const a of TV.past) tvPast(...a);
     Object.assign(p, { since: addDays(today(), -22), admit: addDays(today(), -22), onset: addDays(today(), -49) }); },
-  reEval() { const s = tourS(); s.tools = tvTools(1); tvLog(s, "SBA", "언어 촉구 1회, 어깨 거상 10회 중 4회"); },
+  reEval() { const s = tourS(); s.tools = tvTools(1); tvLog(s, "SBA", TV.reNote); },
   soap() { const s = tourS(); s.draft = { soap: { ...TV.soap }, interventions: [], assessments: [], session_info: { session_number: "", duration: "" }, condition: "", events: [], questions: [] }; s.status = "final"; s.finalized = true; secOpen.soapA = true; },
   report() { Object.assign(rpNotes(tourP(), "중간"), TV.report); },
   sv() { const p = tourP(); p.svNote = TV.svNote; p.supervision = { ...TV.sv, day: today() }; },
   pf: (k) => () => { const p = tourP(); if (k === "name") p.vname = TV.name; else p[k] = TV[k]; if (k === "dx") Object.assign(p, { onset: addDays(today(), -27), admit: today() }); propagate(p); },
   tool: (n, i) => () => { const s = tourS(), t = tvTools(n)[i]; if (s.tools[i]) Object.assign(s.tools[i], { score: t.score, note: t.note }); else s.tools.push(t); secOpen.evalPick = false; },
   item: (i) => () => { const s = tourS(); tvLog(s, "min A", s.log.note || ""); s.log.items = s.log.items.slice(0, i + 1); secOpen.fee = false; secOpen.items = true; },
-  reBlank() { const s = tourS(); s.tools = tvTools(1).map((t) => ({ ...t, score: "", note: "" })); tvLog(s, "SBA", "언어 촉구 1회, 어깨 거상 10회 중 4회"); },
-  end() { tvShift(8); const s = tourS(); s.tools = tvTools(2); tvLog(s, "SBA", "굵은 숟가락으로 혼자 식사함"); s.status = "final"; s.finalized = true; },
+  reBlank() { const s = tourS(); s.tools = tvTools(1).map((t) => ({ ...t, score: "", note: "" })); tvLog(s, "SBA", TV.reNote); },
+  end() { tvShift(8); const s = tourS(); s.tools = tvTools(2); tvLog(s, "SBA", TV.endNote); s.status = "final"; s.finalized = true; },
 };
-/** 완성된 견본 환자(작업치료)를 지금 자료에 만든다 — '견본 환자로 둘러보기'와 튜토리얼 마지막의 '남겨 두기'가 쓴다 */
+/** 완성된 견본 환자(지금 직무의 시나리오)를 지금 자료에 만든다 — '견본 환자로 둘러보기'와 튜토리얼 마지막의 '남겨 두기'가 쓴다 */
 function tourBuild() {
+  tourUse();
   for (const k of ["patient", "info"]) TD[k](); TV.goals.forEach((_, i) => TD.goal(i));
   for (const k of ["eval1", "fee", "items", "memo", "rec", "idea", "jump", "reEval", "soap", "report", "sv", "end"]) TD[k]();
   delete tourP().tour;
@@ -6374,7 +6407,10 @@ function tourPop(s, view) { for (const id of ["#dlgHandout", "#dlgPatient", "#dl
 const gk = (k) => `#dlgGo [data-k="${k}"]`, tab2 = (k) => `#sheet [data-tab2="${k}"]`;
 // 쪽(page)처럼 넘기는 튜토리얼: '다음' 한 번 = 한 칸이 채워지고 강조가 그 칸으로 옮겨 간다. 앱을 실제로 쓰는 게 아니라 채워지는 모습을 보여 준다.
 // at(강조할 data-tour 또는 CSS 선택자) · go(그 화면) · pre(화면을 열기 전 자료) · type(타자 치듯 채울 칸) · fill(자료 변화) · ai(0.8초 'AI가 정리하는 중') · d(말풍선 — 어디를 누르고 무슨 기능인지)
-const TOUR = [
+/** 지금 직무의 시나리오로 바꾸고 쪽 목록을 다시 짠다(쪽 글이 TV를 읽으므로 시작할 때마다) */
+function tourUse() { TV = TVS[role()] || TVS.OT; TOUR = tourPages(); }
+let TOUR = [];
+const tourPages = () => [
   { card: 1, t: "2분만 따라와 보세요", d: "오늘 입원한 김영수 님(가상)의 기록이 퇴원까지 어떻게 채워지는지 보여 드릴게요. 오른쪽 <b>다음</b>만 누르면 돼요." },
   { at: "slot", go: tGo.home, d: "여기가 <b>오늘 일정</b>이에요. 빈 시간 칸을 누르면 그 시간에 환자를 넣을 수 있어요. 10시 칸에 새 환자를 넣어 볼게요." },
   { at: '#dlgGo [data-gx="new"]', go: tGo.pick, d: "칸을 누르면 이 창이 떠요. 이름을 적고 <b>새 환자로 시작</b>을 누르면 환자 정보 화면으로 이어져요." },
@@ -6388,11 +6424,11 @@ const TOUR = [
   { at: "slot", go: tGo.home, d: "환자 정보를 저장하면 홈으로 돌아와요. 이제 <b>김영수 님 칸</b>을 눌러요." },
   { at: gk("eval"), go: tGo.menu, d: "칸을 누르면 할 일을 고르는 창이 떠요. 먼저 <b>평가</b>를 눌러요." },
   { at: "eval-pick", go: tGo.ev, d: "<b>평가</b> 화면이 열렸어요. 영역을 고르고 <b>도구 이름을 누르면</b> 점수 칸이 생겨요." },
-  ...TV.tools.map(([name], i) => ({ at: `tool-${i}`, go: tGo.ev, fill: [TD.tool(0, i)], d: [`<b>${name}</b>를 눌렀어요. 원내 평가지로 평가한 뒤 <b>총점만</b> 옮겨 적으면 돼요.`, `<b>${name}</b>. 점수 아래 칸에는 치료사 해석을 한 줄 적어 둘 수 있어요.`, `<b>${name}</b>도 같은 방법으로 넣어요.`, `<b>${name}</b>처럼 재는 값은 단위(kg)와 함께 적혀요. 평가는 이걸로 끝이에요.`][i] })),
+  ...TV.tools.map(([name], i) => ({ at: `tool-${i}`, go: tGo.ev, fill: [TD.tool(0, i)], d: `<b>${name}</b>${TV.toolSay[i]}` })),
   { at: tab2("record"), go: tGo.ev, d: "평가를 다 적었으면 위의 <b>치료기록</b> 탭을 눌러요. 이 탭으로 치료기록·평가·SOAP을 오갈 수 있어요." },
-  { at: "acc-fee", go: tGo.rec, fill: [TD.fee], d: "<b>치료기록</b> 화면이에요. <b>수가</b>를 누르면 치료 시간(20분)이 같이 들어가요." },
-  { at: "acc-items", go: tGo.rec, fill: [TD.item(0)], d: "<b>새로 한 치료</b>에서 '식사 훈련'을 누르고 보조 수준(min A)을 골랐어요. 누르기만 하면 기본 문장이 만들어져요." },
-  { at: "acc-items", go: tGo.rec, fill: [TD.item(1)], d: "'상지 기능 훈련'도 하나 더. 문장을 바꾸고 싶을 때만 '상세'를 열면 돼요." },
+  { at: "acc-fee", go: tGo.rec, fill: [TD.fee], d: `<b>치료기록</b> 화면이에요. <b>수가</b>를 누르면 치료 시간(${TV.fee[1]}분)이 같이 들어가요.` },
+  { at: "acc-items", go: tGo.rec, fill: [TD.item(0)], d: `<b>새로 한 치료</b>에서 '${TV.items[0]}'을 누르고 보조 수준(min A)을 골랐어요. 누르기만 하면 기본 문장이 만들어져요.` },
+  { at: "acc-items", go: tGo.rec, fill: [TD.item(1)], d: `'${TV.items[1]}'도 하나 더. 문장을 바꾸고 싶을 때만 '상세'를 열면 돼요.` },
   { at: "note", go: tGo.rec, type: [["#noteInput", TV.memo]], fill: [TD.memo], d: "치료가 끝나면 달라진 점을 이 <b>특이사항</b> 칸에 한 줄 적어요. 횟수·보조 수준 같은 숫자를 적어 두면 기록이 정확해져요." },
   { at: "complete", go: tGo.rec, d: "이제 맨 아래 <b>기록 완료</b>를 한 번 누르면 끝이에요. AI가 문장으로 정리해 줘요. 실제로는 AI가 10~20초 걸려요." },
   { at: "rec-text", go: tGo.rec, ai: 1, fill: [TD.rec], d: "<b>치료기록</b>이 문장으로 정리됐어요. 오른쪽 위 복사 버튼으로 복사해서 병원 차트에 붙이면 돼요." },
@@ -6426,6 +6462,7 @@ const tourG = $("#tour");
 tourG.addEventListener("cancel", (e) => e.preventDefault()); // Esc로 닫히지 않게
 function tourStart() {
   if (tour || !TOUR_OK()) return;
+  tourUse();
   document.documentElement.classList.add("touring");
   tourShut(); tipHide();
   tour = { i: 0, done: new Set(), keep: { patients: db.patients, days: db.days, day: currentDay, sec: secOpen } }; // 실제 자료는 따로 들고 있다가 끝나면 되돌린다
