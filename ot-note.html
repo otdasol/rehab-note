@@ -99,6 +99,10 @@
   .avatar { width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; font-weight: 800; flex: none; background: var(--primary-soft); color: var(--primary); }
   .slot-card.empty .avatar { background: var(--surface-2); color: var(--muted); }
   .slot-main { flex: 1; min-width: 0; }
+  .slot-card { flex-wrap: wrap; }
+  .slot-go { flex-basis: 100%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 2px; }
+  .slot-go button { height: 30px; border-radius: 9px; font-size: 12.5px; font-weight: 700; letter-spacing: -0.03em; white-space: nowrap; background: var(--surface-2); color: var(--ink-2); }
+  .slot-go button[data-k="record"] { color: var(--rec-area); } .slot-go button[data-k="eval"] { color: var(--eval); } .slot-go button[data-k="soap"] { color: var(--soap); } .slot-go button[data-k="report"] { color: var(--report); }
   .slot-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .alias { font-weight: 600; font-size: 12.5px; color: var(--muted); }
   .sticky-bar { position: sticky; bottom: 0; z-index: 3; display: flex; gap: 8px; margin: 4px -18px 0; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(14px); border-top: 1px solid var(--line); }
@@ -338,7 +342,7 @@
 
   /* 하단 탭 + 녹음 버튼 (떠 있는 캡슐) */
   .tabbar { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 10; padding: 0 16px; pointer-events: none; }
-  .tabbar .inner { pointer-events: auto; max-width: 420px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); align-items: center; height: 68px; padding: 0 6px; border-radius: 26px; background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(20px); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(11,15,25,.14); }
+  .tabbar .inner { pointer-events: auto; max-width: 420px; margin: 0 auto; display: grid; grid-template-columns: repeat(2, 1fr); align-items: center; height: 68px; padding: 0 6px; border-radius: 26px; background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(20px); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(11,15,25,.14); }
   .tab { display: grid; justify-items: center; gap: 2px; font-size: 13px; font-weight: 700; color: var(--muted); padding: 6px 0; position: relative; }
   /* 설정 > 글자 크게: 화면 전체를 한 단계 키운다 */
   html.big { zoom: 1.12; }
@@ -599,7 +603,7 @@
 <nav class="tabbar">
   <div class="inner">
     <button class="tab on" data-tab="today"><svg class="icon"><use href="#i-cal"/></svg>오늘</button>
-    <button class="tab" data-tab="report"><svg class="icon"><use href="#i-chart"/></svg>보고서</button>
+    <button class="tab" data-tab="report" hidden><svg class="icon"><use href="#i-chart"/></svg>보고서</button>
     <button class="tab" data-tab="notes"><svg class="icon"><use href="#i-doc"/></svg>마감</button>
     <button class="tab" id="tabSettings" hidden><svg class="icon"><use href="#i-gear"/></svg>설정</button> <!-- 설정은 위쪽 톱니 버튼으로 -->
   </div>
@@ -1673,6 +1677,7 @@ async function draftIdeas(s, more) {
     sessionContext(s),
     `오늘 회기 치료기록:\n${recordText(s) || "(아직 없음 · 치료 전 준비)"}`,
     `초점 영역: ${s.ideasFocus || "자동"}`,
+    schedLine(patientOf(s)),
     seen.length ? `이미 받은 아이디어(제외): ${seen.join(", ")}` : "",
     "치료 아이디어를 제안하세요.",
   ].filter(Boolean).join("\n\n") }, false, s.pid);
@@ -2143,11 +2148,13 @@ function renderToday() {
         ${s.status === "recording" ? `<button class="start-btn stop" data-stop="${s.id}">■ 끝</button>` : ""}
         ${s.status === "absent" && isCenter() && s.pid && makeupOwed(s.pid) ? `<button class="start-btn" style="background:var(--primary);color:#fff" data-mk="${s.pid}">보강 잡기</button>` : ""}
         ${s.status === "absent" ? `<button class="x-btn" data-absent="${s.id}" aria-label="결석 취소">↺</button>` : ""}
+        ${s.pid && s.status !== "absent" ? `<div class="slot-go">${[["info", "정보"], ["record", "기록"], ["eval", "평가"], ["soap", "SOAP"], ["report", "보고서"]].map(([k, t]) => `<button data-go="${s.id}" data-k="${k}">${t}</button>`).join("")}</div>` : ""}
       </div>
     </div>`;
   }
   if (lateEmpty.length) html += `<button class="btn ghost block evening-toggle" data-evening>${db.settings.eveningOpen ? "🌙 저녁 시간 접기" : `🌙 저녁 시간 펼치기 (${workHours().end} 이후)`}</button>`;
   $("#slots").innerHTML = html;
+  $("#roleArt").hidden = list.some((s) => s.label); // 큰 워터마크 그림은 일정이 빈 날에만 (칸 글자를 가렸다)
 }
 
 /** 동의가 아직 없는 환자: 오늘 일정 시간 아래 '동의서' 버튼 (기관이 환자별 동의 기준일 때만) */
@@ -2638,7 +2645,7 @@ const FOCUS = {
 };
 function ideaHtml(s, it, i) {
   const added = s.log.items.includes(it.title);
-  return `<details class="idea" ${i === 0 ? "open" : ""}>
+  return `<details class="idea">
     <summary><b>${esc(it.title)}</b>${it.approach ? ` <span class="pill teal" style="padding:2px 8px">${esc(it.approach)}</span>` : ""}
       <p class="small" style="margin:4px 0 0;color:var(--ink-2)">${esc(it.why)}</p></summary>
     ${it.theory ? `<p class="small" style="margin:8px 0 0;color:var(--ink-2)"><b>이론</b> ${esc(it.theory)}</p>` : ""}
@@ -2913,17 +2920,22 @@ function renderSheetInner() {
       <span style="width:40px"></span>
     </div></div>
     <div class="full-body">
-      ${p ? `<button class="btn block" data-x="card" style="margin-bottom:10px;font-weight:800;background:var(--primary);border-color:var(--primary);color:#fff;flex-wrap:wrap;height:auto;min-height:48px;padding:8px 12px;row-gap:1px">${isDue(p) ? '<span class="pill warn">재평가 시기</span>' : ""}${who()} 정보 먼저 보기 <span class="small" style="font-weight:600;opacity:.85;flex-basis:100%;text-align:center">진단·동의·목표 · 평가 차트${isCenter() ? " · 보고서" : ""}</span></button>` : ""}
-      <details class="card info-card" data-info ${infoOpen ? "open" : ""}>
-        <summary class="row">
+      ${p ? `<div class="card row" style="gap:10px;margin-bottom:8px;padding:12px 14px">
+          <div class="avatar ${avClass(s.label)}" style="width:44px;height:44px;border-radius:14px;font-size:17px;flex:none">${esc(s.label.slice(0, 2))}</div>
+          <div class="spacer" style="min-width:0"><div class="info-name">${esc(`${s.label}${who()}`)}${pname(s)}${isDue(p) ? ' <span class="pill warn">재평가 시기</span>' : ""}</div>
+            <div class="muted small info-sub">${esc([s.dx, history(s).length ? `${sessionNumber(s)}회기` : "첫 회기", p.active ? weekSummary(p) : `${md(p.dischargedAt)} ${endWord()}`].filter(Boolean).join(" · "))}</div></div>
+          <button class="btn" data-x="card" style="height:38px;padding:0 12px;font-size:13.5px;flex:none;background:var(--primary);color:#fff">${who()} 정보 ›</button></div>` : ""}
+      <details class="card info-card" data-info ${infoOpen ? "open" : ""} ${p ? 'style="padding:10px 14px"' : ""}>
+        <summary class="row">${p ? `<span class="muted small spacer">오늘 칸 수정 · 시간·표시·고정 요일</span><span class="info-more">${infoOpen ? "접기" : "열기 ▾"}</span>` : `
           <div class="avatar ${avClass(s.label)}" style="width:46px;height:46px;border-radius:14px;font-size:18px;flex:none">${esc(s.label?.slice(0, 2) || "?")}</div>
           <div class="spacer" style="min-width:0"><div class="info-name">${s.label ? esc(`${s.label}${who()}`) : `<span class="muted">${who()} 표시를 넣어 주세요</span>`}</div>
-            <div class="muted small info-sub">${esc([s.dx, history(s).length ? `${sessionNumber(s)}회기` : "첫 회기", p?.active ? weekSummary(p) : p ? `${md(p.dischargedAt)} ${endWord()}` : ""].filter(Boolean).join(" · "))}</div></div>
-          <span class="info-more">${infoOpen ? "접기" : `${who()} 정보 ›`}</span>
+            <div class="muted small info-sub">${esc([s.dx, history(s).length ? `${sessionNumber(s)}회기` : "첫 회기"].filter(Boolean).join(" · "))}</div></div>
+          <span class="info-more">${infoOpen ? "접기" : "열기 ▾"}</span>`}
         </summary>
         <input data-f="label" value="${esc(s.label)}" placeholder="${who()} 표시 입력" style="margin-top:12px;font-weight:800">
         <div class="chips" style="margin-top:10px">${labels.map((x) => `<button class="chip ${s.label === x ? "on" : ""}" data-label="${x}">${x}</button>`).join("")}</div>
         <div class="row" style="margin-top:12px"><input data-f="time" value="${esc(s.time)}" type="time" style="width:140px;flex:none"><input data-f="dx" value="${esc(s.dx)}" placeholder="진단명 (선택)"></div>
+        ${p ? `<p class="muted small" style="margin:8px 0 0">진단·주의사항·메모·차트 사진은 <b>${who()} 정보</b>에서 고쳐요.</p>` : `
         ${aiOn() ? `<button class="btn block" data-x="chartPhoto" style="margin-top:8px" ${isBusy ? "disabled" : ""}>📷 차트 사진으로 진단명·주호소 채우기</button>
         <p class="muted small" style="margin:6px 0 0">사진은 폰 안에서만 글로 바뀌고 밖으로 나가지 않아요. 이름·등록번호는 지운 뒤 AI가 칸별로 나눠요.</p>` : aiLockBtn("📷 차트 사진으로 진단명·주호소 채우기")}
         <p class="muted small" style="margin:8px 0 0">${icon("lock", 13)} 이름·등록번호는 적지 마세요</p>
@@ -2931,6 +2943,7 @@ function renderSheetInner() {
           <input data-f="alias" value="${esc(s.alias)}" placeholder="${isKid() ? "예: 노란 가방, 엄마와 옴" : "예: 창가 자리, 초록 모자"}"></label>
         <label class="field" style="margin:0">주의사항${PERSONAL ? " · 보고서에 함께 들어가요" : " · AI가 아이디어를 낼 때 반드시 지켜요"}
           <input data-f="precaution" value="${esc(s.precaution)}" placeholder="${isKid() ? "예: 큰 소리에 놀람, 견과류 알레르기" : "예: Rt. THR 후 고관절 90° 이상 굴곡 금지"}"></label>
+`}
       ${p?.active ? `<div class="info-week">
         <div class="row"><b>매주 고정</b><span class="muted small spacer" style="text-align:right">${esc(weekSummary(p))}</span>
           ${!s.finalized && !hasLog(s) ? `<button class="btn" data-x="dropToday" style="height:32px;padding:0 10px;font-size:13px">오늘만 빼기</button>` : ""}
@@ -3315,12 +3328,17 @@ $("#picker").addEventListener("click", (e) => {
 $("#slots").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (b?.dataset.copyone) { copy(sessionText(findSession(b.dataset.copyone))); return; }
+  if (b?.dataset.go) { // 홈 칸의 바로가기: 정보·기록·평가·SOAP·보고서
+    const s = findSession(b.dataset.go); const p = patientOf(s); const k = b.dataset.k;
+    if (k === "info") { if (p) openCard(p.id); } else if (k === "report") { if (p) openCard(p.id, chartFor(p, s), "report"); } else openSheet(s.id, k);
+    return;
+  }
   if (b?.dataset.weekhint !== undefined) { openWeek(); return; }
   if (b?.dataset.pendday) { currentDay = b.dataset.pendday; $("#day").value = currentDay; renderAll(); window.scrollTo({ top: 0 }); return; }
   if (b?.dataset.evening !== undefined) { db.settings.eveningOpen = !db.settings.eveningOpen; save(); renderToday(); return; }
   if (b?.dataset.mk) { openMakeup(b.dataset.mk); return; }
   if (b?.dataset.chartp) {
-    const sv = b.dataset.ct === "sv"; openCard(b.dataset.chartp, sv ? null : b.dataset.ct);
+    const sv = b.dataset.ct === "sv"; openCard(b.dataset.chartp, sv ? null : b.dataset.ct, sv ? "info" : "report");
     if (sv) $("#svCard")?.scrollIntoView({ block: "start" });
     return;
   }
@@ -3422,8 +3440,11 @@ function draftOf(p) {
 }
 function editorHtml(d) {
   return `<div class="card week-edit">
-    <input data-wf="label" value="${esc(d.label)}" placeholder="${who()} 표시 (예: A, 창가 B)" style="font-weight:800">
-    ${namesOn() ? `<input data-wf="name" value="${esc(d.name)}" placeholder="이름 (이 폰에서만 보여요)" maxlength="30" style="margin-top:8px">`
+    ${namesOn() ? `<input data-wf="name" value="${esc(d.name)}" placeholder="이름 (이 폰에서만 보여요)" maxlength="30" style="font-weight:800">
+      <input data-wf="label" value="${esc(d.label)}" placeholder="기록·AI에 쓰는 표시 (비우면 A, B… 자동)" style="margin-top:8px">
+      <p class="muted small" style="margin:6px 0 0">이름은 이 폰 화면에만 보여요. 기록 글·AI·복사본에는 표시(A, B…)만 들어가요.</p>`
+      : `<input data-wf="label" value="${esc(d.label)}" placeholder="${who()} 표시 (예: A, 창가 B)" style="font-weight:800">`}
+    ${namesOn() ? ""
       : instOrg()?.show_names ? `<p class="muted small" style="margin:8px 0 0">이름을 적으려면 설정에서 <b>앱 잠금</b>을 먼저 켜 주세요.</p>` : ""}
     <input data-wf="dx" value="${esc(d.dx)}" placeholder="진단명 (선택)" style="margin-top:8px">
     ${isCenter() ? `<p class="muted small" style="margin:10px 0 0">결제 유형</p><div class="chips" style="margin-top:6px;gap:6px">${PAY_TYPES.map((t) => `<button class="chip ${d.pay === t ? "on" : ""}" data-wpay="${t}" style="height:32px;padding:0 11px;font-size:13px">${t}</button>`).join("")}</div>
@@ -3474,7 +3495,8 @@ function renderWeek() {
     </div>`;
 }
 function savePatient(d) {
-  const label = d.label.trim();
+  const usedL = new Set(activePatients().map((p) => p.label));
+  const label = d.label.trim() || (namesOn() && (d.name || "").trim() ? [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find((c) => !usedL.has(c)) || `P${db.patients.length + 1}` : "");
   if (!label) { toast(`${who()} 표시를 적어 주세요`); return false; }
   if (activePatients().some((p) => p.label === label && p.id !== d.id)) { toast(`이미 ${josa(label + who(), "이", "가")} 있어요. 다른 표시를 써 주세요.`); return false; }
   let p = db.patients.find((x) => x.id === d.id);
@@ -3748,6 +3770,7 @@ function superviseInput(p) {
   return [
     `대상자: ${p.label}${who()} · 진단명: ${p.dx || "(미입력)"}`,
     `치료 시작: ${done[0]?.day || p.since} · 기록한 회기 ${done.length}회 · 주 ${p.slots.length}회`,
+    schedLine(p),
     p.precaution ? `주의사항: ${p.precaution}` : "",
     goalText(p) ? `목표:\n${goalText(p)}` : "목표: 없음",
     trendText(p) ? `평가 점수 변화:\n${trendText(p)}` : "평가 점수: 없음",
@@ -3763,8 +3786,8 @@ function supervisionHtml(sv) {
   return `<div class="sv-body">
     <p class="sv-sum">${esc(sv.summary)}</p>
     ${sv.hypotheses?.length ? `<b class="sv-h">왜 정체됐을까 (가설)</b>${sv.hypotheses.map((h) => `<div class="sv-item"><b>${esc(h.cause)}</b><br><span class="muted">기록 근거:</span> ${esc(h.evidence)}<br><span class="muted">확인해 볼 것:</span> ${esc(h.check)}</div>`).join("")}` : ""}
-    ${sv.changes?.length ? `<b class="sv-h">이렇게 바꿔 보세요</b>${sv.changes.map((c) => `<div class="sv-item"><b>${esc(c.name)}</b> <span class="pill ${lv[c.evidence_level] ?? ""}" style="padding:2px 8px">근거 ${esc(c.evidence_level)}</span>
-      <br>${c.theory ? `<span class="muted">이론:</span> ${esc(c.theory)}<br>` : ""}${esc(c.rationale)}<br><span class="muted">방법:</span> ${esc(c.how)}<br><span class="muted">효과 확인:</span> ${esc(c.measure)}<br><span class="muted small">근거 종류: ${esc(c.evidence_basis)}</span></div>`).join("")}` : ""}
+    ${sv.changes?.length ? `<b class="sv-h">이렇게 바꿔 보세요</b>${sv.changes.map((c) => `<div class="sv-item"><b>${esc(c.name)}</b>${c.evidence_level && c.evidence_level !== "전문가 합의" ? ` <span class="pill ${lv[c.evidence_level] ?? ""}" style="padding:2px 8px">근거 ${esc(c.evidence_level)}</span>` : ""}
+      <br>${c.theory ? `<span class="muted">이론:</span> ${esc(c.theory)}<br>` : ""}${esc(c.rationale)}<br><span class="muted">방법:</span> ${esc(c.how)}<br><span class="muted">효과 확인:</span> ${esc(c.measure)}<br><span class="muted small">${esc(/^근거 종류/.test(c.evidence_basis || "") ? c.evidence_basis : `근거 종류: ${c.evidence_basis || "이론·임상 경험"}`)}</span></div>`).join("")}` : ""}
     ${sv.reassess ? `<p class="small" style="margin:10px 0 0"><b>재평가</b> ${esc(sv.reassess)}</p>` : ""}
     ${sv.teaching_point ? `<p class="small sv-teach">🎓 ${esc(sv.teaching_point)}</p>` : ""}
     ${sv.caution ? `<p class="small" style="margin:8px 0 0;color:var(--warn)">⚠ ${esc(sv.caution)}</p>` : ""}
@@ -3772,6 +3795,14 @@ function supervisionHtml(sv) {
 }
 /** AI 목표 제안 입력: 슈퍼비전 입력과 같은 근거 묶음, 요청만 다르다 */
 function goalsInput(p) { return superviseInput(p).replace(/슈퍼비전을 해 주세요\.\s*$/, "치료 목표를 제안해 주세요."); }
+/** 복사·공유용 보고서 글: 치료사가 고르면 "(제안)" 표시를 뺀다 (화면의 초안에는 그대로 남는다) */
+function rpOut(p) { const t = reportFull(p, chartType); return db.settings.dropSuggest ? t.replace(/ *\(제안\)/g, "") : t; }
+/** AI가 수가·일정에 안 맞는 양("주 5회")을 제안하지 않게 실제 일정을 알려 준다 */
+function schedLine(p) {
+  if (!p?.slots?.length) return "";
+  const m = sessionsOf(p).filter(({ s }) => s.finalized && s.log.minutes).at(-1)?.s.log.minutes;
+  return `치료 일정: 주 ${p.slots.length}회${m ? ` · 회기 약 ${m}분` : ""}`;
+}
 /** 논문 찾기 입력: 진단명·목표·중재 이름만 (기록 원문·라벨은 보내지 않는다) */
 function papersInput(p) {
   const done = sessionsOf(p).filter(({ s }) => s.finalized);
@@ -3780,6 +3811,7 @@ function papersInput(p) {
     `대상자: ${isKid() ? "아동" : "성인"} · 진단명: ${p.dx || "(미입력)"}`,
     goalText(p) ? `치료 목표:\n${goalText(p)}` : "치료 목표: 없음",
     used.length ? `지금까지 한 중재: ${used.join(", ")}` : "지금까지 한 중재: 기록 없음",
+    schedLine(p),
     "이 대상자에게 새로 적용할 치료기법 논문을 찾아 주세요.",
   ].filter(Boolean).join("\n");
 }
@@ -3789,8 +3821,11 @@ function papersCard(p) {
   if (!p.active) return "";
   if (!aiOn()) return `<div class="card"><div class="row"><b class="acc-title">📄 이 ${who()}에게 맞는 논문</b><span class="spacer"></span><span class="muted small">새 치료기법 찾기</span></div>${aiLockBtn("논문 1편 찾기")}</div>`;
   const items = p.papers?.items || [];
-  return `<details class="card" id="papersCard" ${papersBusy || items.length ? "open" : ""}><summary class="acc-sum row"><b class="acc-title">📄 이 ${who()}에게 맞는 논문</b><span class="spacer acc-sumtext muted small">누를 때마다 1편 · 10줄 요약</span><span class="acc-arrow">▾</span></summary>
-    <p class="muted small" style="margin:8px 0 0">내 ${who()}와 비슷한 대상자를 다룬 최근 5년 치료 논문을 한 편씩 찾아 10줄로 요약해요. 진단명·목표·중재 이름만 보내요(기록 원문 없음) · 하루 10번.</p>
+  const nEv = evalDays(p).length; const nDone = sessionsOf(p).filter(({ s }) => s.finalized).length; const nGoal = (p.goals || []).length;
+  if (!items.length && (nEv < 1 || nDone < 1 || nGoal < 1)) return `<div class="card"><div class="row"><b class="acc-title">📄 이 ${who()}에게 맞는 논문</b><span class="spacer"></span><span class="muted small">🔒 아직 잠김</span></div>
+    <p class="muted small" style="margin:8px 0 0">평가 1회 · 완료한 기록 1회 · 목표 1개가 있으면 찾을 수 있어요 (지금 평가 ${nEv}회 · 기록 ${nDone}회 · 목표 ${nGoal}개).</p></div>`;
+  return `<details class="card" id="papersCard" ${papersBusy || items.length ? "open" : ""}><summary class="acc-sum row"><b class="acc-title">📄 이 ${who()}에게 맞는 논문</b><span class="spacer acc-sumtext muted small">누를 때마다 1편 · 5줄 요약</span><span class="acc-arrow">▾</span></summary>
+    <p class="muted small" style="margin:8px 0 0">내 ${who()}와 비슷한 대상자를 다룬 최근 5년 치료 논문을 한 편씩 찾아 5줄(누구에게·무엇을·결과·적용·한계)로 요약해요. 진단명·목표·중재 이름만 보내요(기록 원문 없음) · 하루 10번.</p>
     <button class="btn block" data-c="aiPapers" style="margin-top:8px" ${papersBusy ? "disabled" : ""}>${papersBusy ? '<span class="spin"></span>해외 논문을 찾는 중… (20~40초)' : `${aiIco(16)}${items.length ? `다음 논문 찾기 (${items.length}편째 소개됨)` : "논문 1편 찾기"}`}</button>
     ${items.map((x, i) => `<div class="sv-item" style="margin-top:10px"><b>${esc(x.technique || x.title)}</b> <span class="muted small">${esc([x.year, x.journal].filter(Boolean).join(" · "))}</span><br>
       <span class="muted small">${esc([x.title, x.authors].filter(Boolean).join(" — "))}</span><br>
@@ -3805,13 +3840,16 @@ function papersCard(p) {
 function normPaper(x) {
   if (!x || !x.url) return null;
   return { title: x.title || "", authors: x.authors || "", year: x.year || "", journal: x.journal || "", url: x.url, technique: x.technique || x.title || "",
-    three: Array.isArray(x.three) && x.three.length ? x.three.slice(0, 10) : [x.finding, x.how_to_apply, x.caution].filter(Boolean).slice(0, 10) };
+    three: Array.isArray(x.three) && x.three.length ? x.three.slice(0, 5) : [x.finding, x.how_to_apply, x.caution].filter(Boolean).slice(0, 5) };
 }
 function superviseCard(p) {
   const pl = plateauOf(p); const sv = p.supervision;
   if (!aiOn()) return `<div class="card sv-card ${pl && p.active ? "warn" : ""}"><div class="row"><b>${pl && p.active ? "📉 정체 구간이에요" : "🎓 케이스 상담"}</b><span class="spacer"></span><span class="muted small">정체·고민될 때</span></div>
     ${pl && p.active ? `<ul class="small sv-reasons">${pl.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${aiLockBtn("케이스 상담 받기")}</div>`;
   if (!p.active && !sv) return "";
+  const nEv = evalDays(p).length; const nDone = sessionsOf(p).filter(({ s }) => s.finalized).length;
+  if (!sv && (nEv < 1 || nDone < 3)) return `<div class="card sv-card"><div class="row"><b>🎓 케이스 상담</b><span class="spacer"></span><span class="muted small">🔒 아직 잠김</span></div>
+    <p class="muted small" style="margin:8px 0 0">평가 1회와 완료한 기록 3회가 쌓이면 상담할 수 있어요 (지금 평가 ${nEv}회 · 기록 ${nDone}회).</p></div>`;
   return `<details class="card sv-card ${pl ? "warn" : ""}" id="svCard" ${pl || sv || svBusy ? "open" : ""}><summary><b>${pl ? "📉 정체 구간이에요" : "🎓 코치 노트 · 케이스 상담"}</b> <span class="muted small">› 정체되거나 고민될 때</span></summary>
     ${pl ? `<ul class="small sv-reasons">${pl.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted small" style="margin:8px 0 0">회기별 코치 노트가 "다음 회기 준비"라면, 여기는 기록 전체를 보고 <b>왜 안 되는지</b>와 <b>바꿀 것</b>을 짚어 줘요.</p>`}
     <label class="field" style="margin:10px 0 0">고민되는 점 (선택)
@@ -4262,6 +4300,7 @@ function docCard(p) {
     <div class="row" style="gap:8px;margin-top:10px">
       <button class="btn primary" data-c="rpCopy" style="flex:1.4">${icon("copy", 16)}보고서 복사</button>
       <button class="btn" data-c="rpShare" style="flex:1">공유</button></div>
+    ${reportFull(p, t).includes("(제안)") ? `<button class="chip ${db.settings.dropSuggest ? "on" : ""}" data-c="rpSuggest" style="height:32px;padding:0 12px;font-size:12.5px;margin-top:8px">복사·공유할 때 (제안) 표시 ${db.settings.dropSuggest ? "빼요 ✓" : "빼기"}</button>` : ""}
     ${saveBtn()}
     <p class="muted small" style="margin:8px 0 0">①②는 기록을 그대로 옮긴 거예요. 내용은 선생님이 확인하고 판단해 주세요. 공유는 폰의 공유 창만 열고, 앱이 직접 보내지 않아요.</p>
   </div>`;
@@ -4331,6 +4370,7 @@ function renderCard() {
       </div>
 
       <div class="card"><div class="row"><span class="pill teal" style="font-weight:800">기본</span><b>의뢰·초기 정보</b><span class="spacer"></span><span class="muted small">평가 전 참고</span></div>
+        ${namesOn() ? `<label class="fl">이름 · 이 폰 화면에서만 보여요</label><input data-pf="name" value="${esc(p.name || "")}" maxlength="30">` : ""}
         <label class="fl">진단명</label><input data-pf="dx" value="${esc(p.dx || "")}">
         <div class="row" style="gap:8px;align-items:flex-end">
           <div style="flex:1;min-width:0"><label class="fl">발병·수술일</label><input data-pf="onset" type="date" max="${today()}" value="${isYmd(p.onset) ? p.onset : ""}"></div>
@@ -4340,18 +4380,10 @@ function renderCard() {
         <label class="fl">주호소 (의뢰 시 호소)</label><input data-pf="cc" value="${esc(p.cc || "")}">
         <label class="fl">과거력·기저질환</label><input data-pf="pmh" value="${esc(p.pmh || "")}" placeholder="예: 고혈압, 당뇨">
         <label class="fl">주의사항</label><input data-pf="precaution" value="${esc(p.precaution || "")}" placeholder="${isKid() ? "예: 큰 소리에 놀람, 견과류 알레르기" : "예: 어깨 아탈구 주의"}">
+        <label class="fl">${who()} 메모 · 이 폰에서만 보여요</label><input data-pf="alias" value="${esc(p.alias || "")}" placeholder="${isKid() ? "예: 노란 가방, 엄마와 옴" : "예: 창가 자리, 초록 모자"}">
         ${PERSONAL ? aiLockBtn("📷 차트 사진으로 자동 입력") : aiOn() ? `<button class="btn block" data-c="chartp" style="margin-top:8px">📷 차트 사진으로 자동 입력</button>` : ""}
       </div>
-      ${consentCard(p)}
-      ${superviseCard(p)}
-      ${papersCard(p)}
-
-      <div class="card" data-area="eval"><div class="row"><span class="pill info" style="font-weight:800">평가</span><b>평가 점수 변화</b></div>
-        ${trends.length ? trends.map(([n, t]) => `<div class="trend"><div class="spacer"><div style="font-weight:700">${esc(n)}</div>
-          <div class="muted small">${t.points.map((x) => `${esc(x.v)}<span style="opacity:.6">(${md(x.day)})</span>`).join(" → ")}${t.max ? ` / ${t.max}` : esc(t.unit || "")}</div>${judgeHtml(mcidJudge(p, n))}</div>${sparkline(t.points, t.max)}</div>`).join("")
-          + (trends.some(([n]) => mcidOf(n)) ? `<p class="muted small" style="margin:8px 0 0">기준값은 연구마다 다르고 주로 뇌졸중 연구 값이에요(통증·척추는 근골격계). 판단을 돕는 참고로 써 주세요.</p>` : "")
-          : `<p class="muted small" style="margin:8px 0 0">세션의 평가 탭에서 점수를 넣으면 여기에 변화가 쌓여요.</p>`}
-      </div>
+      ${!PERSONAL && instOrg()?.ai_basis === "per_patient_consent" && p.active && !activeConsent(p) ? `<button class="note-tip warn" data-c="toConsent" style="width:100%;text-align:left;margin:0 0 10px">AI 처리 동의 기록이 없어요 · 눌러서 동의 기록하기 ↓</button>` : ""}
 
       <div class="card" data-area="coach"><div class="row"><span class="pill warn" style="font-weight:800">목표</span><b>치료 목표</b><span class="spacer"></span><span class="muted small">${PERSONAL ? "보고서에 들어가요" : "AI가 기록·SOAP에 반영해요"}</span></div>
         ${goals.map((g, i) => `<div class="goal ${g.done ? "done" : ""}"><button class="goal-check" data-gdone="${i}" aria-label="달성 표시">${g.done ? "✓" : ""}</button>
@@ -4372,16 +4404,26 @@ function renderCard() {
           <p class="muted small" style="margin:6px 0 0">(제안) 기록을 근거로 만든 초안이에요. 최종 목표는 치료사가 정하세요.</p></div>` : ""}
       </div>
 
+      <div class="card" data-area="eval"><div class="row"><span class="pill info" style="font-weight:800">평가</span><b>평가 점수 변화</b></div>
+        ${trends.length ? trends.map(([n, t]) => `<div class="trend"><div class="spacer"><div style="font-weight:700">${esc(n)}</div>
+          <div class="muted small">${t.points.map((x) => `${esc(x.v)}<span style="opacity:.6">(${md(x.day)})</span>`).join(" → ")}${t.max ? ` / ${t.max}` : esc(t.unit || "")}</div>${judgeHtml(mcidJudge(p, n))}</div>${sparkline(t.points, t.max)}</div>`).join("")
+          + (trends.some(([n]) => mcidOf(n)) ? `<p class="muted small" style="margin:8px 0 0">기준값은 연구마다 다르고 주로 뇌졸중 연구 값이에요(통증·척추는 근골격계). 판단을 돕는 참고로 써 주세요.</p>` : "")
+          : `<p class="muted small" style="margin:8px 0 0">세션의 평가 탭에서 점수를 넣으면 여기에 변화가 쌓여요.</p>`}
+      </div>
+
       <div class="card"><b>재평가</b>
         <p style="margin:8px 0 0">${due ? `마지막 평가 ${md(lastEvalDay(p))} · 다음 <b>${md(due)}</b> ${left <= 0 ? '<span class="pill warn">재평가 시기</span>' : `<span class="muted">(${left}일 남음)</span>`}` : "재평가 알림 꺼짐"}</p>
         <div class="chips" style="margin-top:10px">${(isCenter() ? [4, 12, 24, 0] : [2, 4, 8, 0]).map((w) => `<button class="chip ${(p.reevalWeeks ?? defWeeks()) === w ? "on" : ""}" data-rw="${w}">${w ? `${w}주마다` : "끄기"}</button>`).join("")}</div>
         <p class="muted small" style="margin:8px 0 0">평가 점수를 입력한 날부터 셉니다. 시기가 되면 오늘 일정에 '재평가' 표시가 떠요.</p>
       </div>
 
+      ${pastCard(p)}
+      ${superviseCard(p)}
+      ${papersCard(p)}
       ${isCenter() ? (aiOn() ? reportCard(p) : `<div class="card"><div class="row"><b>월간 경과 보고서</b><span class="spacer"></span><span class="muted small">보호자·센터 제출용</span></div>${aiLockBtn("월간 보고서 초안 만들기")}</div>`) : ""}
       ${aiOn() ? handoutCard(p) : `<div class="card"><div class="row"><b>👨‍👩‍👧 보호자 안내문</b><span class="spacer"></span><span class="muted small">쉬운 말로 설명</span></div>${aiLockBtn("보호자 안내문 만들기")}</div>`}
-      ${pastCard(p)}
 
+      ${consentCard(p)}
       ${saveBtn()}
       ${p.active ? `<button class="btn block" data-c="schedule" style="margin-top:10px">${icon("cal", 16)}요일·시간 수정</button>
         <div style="margin:36px 0 28px;padding-top:14px;border-top:1px solid var(--line);text-align:center"><button class="btn" data-c="discharge" style="color:var(--rec);height:36px;padding:0 16px;font-size:13.5px">${endWord()} 처리</button>
@@ -4426,6 +4468,7 @@ $("#dlgPatient").addEventListener("click", async (e) => {
   const p = db.patients.find((x) => x.id === cardFor); if (!p) return;
   if (b.dataset.gedit) { goalEdit = +b.dataset.gedit; renderCard(); const el = $("#dlgPatient [data-gtext]"); el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); return; }
   if (b.dataset.gcycle) { const g = p.goals[+b.dataset.gcycle]; const ts = goalTypes(); g.type = ts[(ts.indexOf(g.type) + 1) % ts.length]; save(); renderCard(); return; } // 종류(단기·장기…) 바꾸기
+  if (b.dataset.c === "toConsent") { $("#consentCard")?.scrollIntoView({ block: "start" }); return; }
   if (b.dataset.c === "svCopy") { if (p.supervision) copy(supervisionText(p.supervision), "케이스 상담 결과를 복사했어요"); return; }
   if (b.dataset.pcopy) { const x = p.papers?.items?.[+b.dataset.pcopy]; if (x) copy(paperText(x), "논문 요약을 복사했어요"); return; }
   if (b.dataset.c === "chartp") { // 기본 정보의 차트 사진: 오늘 이 환자 회기로 넣는다
@@ -4446,15 +4489,16 @@ $("#dlgPatient").addEventListener("click", async (e) => {
   if (b.dataset.c === "rpDictMic" && (rpRec || cloudVoice({ pid: p.id }))) { rpRec ? stopReportRec() : await startReportRec(p); return; }
   if (b.dataset.c === "rpDictMic") { listenTarget?.pid === p.id && listenTarget.part === "__dict" ? stopListen() : startListen({ pid: p.id, type: chartType, part: "__dict" }) && renderCard(); return; }
   if (b.dataset.c === "rpMic") { listenTarget?.pid === p.id ? stopListen() : startListen({ pid: p.id, type: chartType, part: rpPart }) && renderCard(); return; }
+  if (b.dataset.c === "rpSuggest") { db.settings.dropSuggest = !db.settings.dropSuggest; save(); renderCard(); return; }
   if (b.dataset.c === "rpCopy") {
-    copy(reportFull(p, chartType), `${reportName(chartType)}를 복사했어요`);
+    copy(rpOut(p), `${reportName(chartType)}를 복사했어요`);
     (p.reportDone ||= {})[chartType] = today(); save(); renderCard(); return;
   }
   if (b.dataset.c === "rpAutoCopy") { copy(reportAuto(p, chartType), "자동으로 채운 내용을 복사했어요"); return; }
   if (b.dataset.c === "rpShare") { // 폰의 공유 창까지만 연다 (앱이 직접 보내지 않는다). 처음 누르면 확인 문구, 한 번 더 누르면 열린다
     if (!b.dataset.confirm) { b.dataset.confirm = "1"; b.textContent = "공유 창 열기";
       toast(`${who()} 정보가 들어 있어요. 전달은 기관 방침에 따라 주세요. 한 번 더 누르면 공유 창이 열려요`); return; }
-    const text = reportFull(p, chartType);
+    const text = rpOut(p);
     const title = `${p.label}${who()} ${reportName(chartType)}`;
     if (native?.shareText) native.shareText(title, text);
     else if (navigator.share) navigator.share({ title, text }).catch(() => {});
@@ -4556,7 +4600,7 @@ $("#dlgPatient").addEventListener("input", (e) => {
   const p = db.patients.find((x) => x.id === cardFor);
   if (e.target.dataset.pf) { // 기본 정보(의뢰·초기): 진단명·발병일·주호소·과거력·주의
     const k = e.target.dataset.pf; p[k] = e.target.value;
-    if (k === "dx" || k === "precaution") propagate(p);
+    if (k === "dx" || k === "precaution" || k === "alias") propagate(p);
     save(); return;
   }
   if (e.target.dataset.rpk) { rpNotes(p, chartType)[e.target.dataset.rpk] = e.target.value; save();
@@ -5522,7 +5566,7 @@ function chartTodoCard() {
   if (!rows.length) return "";
   return `<div class="card todo-card"><div class="row"><b>📋 평가·보고서 할 일</b><span class="spacer"></span><span class="muted small">${rows.length}건</span></div>
     ${rows.slice(0, 5).map(([p, t, why]) => `<div class="row todo-row"><span class="spacer"><b>${esc(p.label)}${who()}</b> <span class="muted small">${why}</span></span>
-      <button class="btn" data-chartp="${p.id}" data-ct="${t}" style="height:34px;padding:0 12px;font-size:13px;flex:none">${t === "sv" ? "슈퍼비전" : "보고서"}</button></div>`).join("")}
+      <button class="btn" data-chartp="${p.id}" data-ct="${t}" style="height:34px;padding:0 12px;font-size:13px;flex:none">${t === "sv" ? "케이스 상담" : "보고서"}</button></div>`).join("")}
     ${rows.length > 5 ? `<p class="muted small" style="margin:6px 0 0">외 ${rows.length - 5}건은 ${who()} 카드에서 볼 수 있어요</p>` : ""}</div>`;
 }
 function pendingCard() {
