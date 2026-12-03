@@ -6649,16 +6649,22 @@ function tourBuild() {
 }
 const tourShut = () => { for (const id of ["#dlgGo", "#dlgHandout", "#dlgPatient", "#dlgWeek", "#sheet", "#dlgSettings"]) if ($(id).open) $(id).close(); };
 const tourHome = () => { tourShut(); if (tab !== "today") switchTab("today"); };
-const tourSheet = (t) => () => { for (const id of ["#dlgHandout", "#dlgPatient", "#dlgWeek"]) if ($(id).open) $(id).close(); const s = tourS(); if (sheetFor !== s.id || sheetTab !== t || !$("#sheet").open) openSheet(s.id, t); };
-const tourCard = (chart, mode) => () => { for (const id of ["#dlgHandout", "#sheet"]) if ($(id).open) $(id).close(); if (!$("#dlgPatient").open || cardFor !== tourP().id || cardMode !== (mode || "info")) openCard(tourP().id, chart, mode); };
+const tourSheet = (t) => () => { for (const id of ["#dlgGo", "#dlgHandout", "#dlgPatient", "#dlgWeek"]) if ($(id).open) $(id).close(); const s = tourS(); if (sheetFor !== s.id || sheetTab !== t || !$("#sheet").open) openSheet(s.id, t); };
+const tourCard = (chart, mode) => () => { for (const id of ["#dlgGo", "#dlgHandout", "#sheet"]) if ($(id).open) $(id).close(); if (!$("#dlgPatient").open || cardFor !== tourP().id || cardMode !== (mode || "info")) openCard(tourP().id, chart, mode); };
 const pf = (k) => `#dlgPatient [data-pf="${k}"]`;
 const tGo = { home: tourHome, info: tourCard(), ev: tourSheet("eval"), rec: tourSheet("record"), soap: tourSheet("soap"), rp: tourCard("중간", "report"),
-  pr: () => { if ($("#sheet").open) $("#sheet").close(); if (!$("#dlgHandout").open) openPatientReport(tourP(), "end"); } };
+  pr: () => { for (const id of ["#dlgGo", "#sheet"]) if ($(id).open) $(id).close(); if (!$("#dlgHandout").open) openPatientReport(tourP(), "end"); },
+  pick: () => tourPop(tourS() || dayData().sessions.find((x) => x.time === "10:00") || dayData().sessions[0], "pick"), menu: () => tourPop(tourS(), "menu") };
+/** 홈에서 칸을 누르면 뜨는 팝업을 그대로 보여 준다 — 어디를 눌러 그 화면으로 가는지 알려 주려고 */
+function tourPop(s, view) { for (const id of ["#dlgHandout", "#dlgPatient", "#dlgWeek", "#sheet"]) if ($(id).open) $(id).close(); if (tab !== "today") switchTab("today");
+  if (!$("#dlgGo").open || goFor?.sid !== s.id || goFor.view !== view) { goFor = { sid: s.id, view }; renderGo(); } }
+const gk = (k) => `#dlgGo [data-k="${k}"]`, tab2 = (k) => `#sheet [data-tab2="${k}"]`;
 // 쪽(page)처럼 넘기는 튜토리얼: '다음' 한 번 = 한 칸이 채워지고 강조가 그 칸으로 옮겨 간다. 앱을 실제로 쓰는 게 아니라 채워지는 모습을 보여 준다.
 // at(강조할 data-tour 또는 CSS 선택자) · go(그 화면) · pre(화면을 열기 전 자료) · type(타자 치듯 채울 칸) · fill(자료 변화) · ai(0.8초 'AI가 정리하는 중') · d(말풍선 — 어디를 누르고 무슨 기능인지)
 const TOUR = [
   { card: 1, t: "2분만 따라와 보세요", d: "오늘 입원한 김영수 님(가상)의 기록이 퇴원까지 어떻게 채워지는지 보여 드릴게요. 오른쪽 <b>다음</b>만 누르면 돼요." },
   { at: "slot", go: tGo.home, d: "여기가 <b>오늘 일정</b>이에요. 빈 시간 칸을 누르면 그 시간에 환자를 넣을 수 있어요. 10시 칸에 새 환자를 넣어 볼게요." },
+  { at: '#dlgGo [data-gx="new"]', go: tGo.pick, d: "칸을 누르면 이 창이 떠요. 이름을 적고 <b>새 환자로 시작</b>을 누르면 환자 정보 화면으로 이어져요." },
   { at: pf("name"), go: tGo.info, pre: [TD.patient], type: [[pf("name"), TV.name]], fill: [TD.pf("name")], d: "환자 추가 첫 칸은 <b>이름</b>이에요. 이름은 이 폰 안에만 저장되고 밖으로 나가지 않아요." },
   { at: pf("dx"), go: tGo.info, type: [[pf("dx"), TV.dx]], fill: [TD.pf("dx")], d: "<b>진단명</b>을 적어요. 이름과 진단명만 있어도 바로 기록을 시작할 수 있어요." },
   { at: pf("cc"), go: tGo.info, type: [[pf("cc"), TV.cc]], fill: [TD.pf("cc")], d: "<b>주호소</b>는 환자가 한 말 그대로 적어요. 목표와 보고서의 출발점이 돼요." },
@@ -6666,9 +6672,12 @@ const TOUR = [
   { at: "p-goals", go: tGo.info, fill: [() => TD.goal(0)], d: "아래 <b>치료 목표</b> 칸에 목표를 적고 '추가'를 눌러요. 먼저 단기 목표 하나." },
   { at: "p-goals", go: tGo.info, fill: [() => TD.goal(1)], d: "단기 목표를 하나 더 넣었어요. 넣은 목표는 눌러서 고칠 수 있어요." },
   { at: "p-goals", go: tGo.info, fill: [() => TD.goal(2), () => TD.goal(3)], d: "<b>장기 목표</b>도 넣었어요. 기록·SOAP·보고서가 모두 이 목표를 따라가요." },
-  { at: "eval-pick", go: tGo.ev, d: "이제 <b>평가</b>예요. 환자 칸을 누르고 '평가'를 고르면 이 화면이 열려요. 영역을 고르고 <b>도구 이름을 누르면</b> 점수 칸이 생겨요." },
+  { at: "slot", go: tGo.home, d: "환자 정보를 저장하면 홈으로 돌아와요. 이제 <b>김영수 님 칸</b>을 눌러요." },
+  { at: gk("eval"), go: tGo.menu, d: "칸을 누르면 할 일을 고르는 창이 떠요. 먼저 <b>평가</b>를 눌러요." },
+  { at: "eval-pick", go: tGo.ev, d: "<b>평가</b> 화면이 열렸어요. 영역을 고르고 <b>도구 이름을 누르면</b> 점수 칸이 생겨요." },
   ...TV.tools.map(([name], i) => ({ at: `tool-${i}`, go: tGo.ev, fill: [TD.tool(0, i)], d: [`<b>${name}</b>를 눌렀어요. 원내 평가지로 평가한 뒤 <b>총점만</b> 옮겨 적으면 돼요.`, `<b>${name}</b>. 점수 아래 칸에는 치료사 해석을 한 줄 적어 둘 수 있어요.`, `<b>${name}</b>도 같은 방법으로 넣어요.`, `<b>${name}</b>처럼 재는 값은 단위(kg)와 함께 적혀요. 평가는 이걸로 끝이에요.`][i] })),
-  { at: "acc-fee", go: tGo.rec, fill: [TD.fee], d: "다음은 <b>치료기록</b>. 환자 칸을 누르고 '치료기록'을 고르면 열려요. <b>수가</b>를 누르면 치료 시간(20분)이 같이 들어가요." },
+  { at: tab2("record"), go: tGo.ev, d: "평가를 다 적었으면 위의 <b>치료기록</b> 탭을 눌러요. 이 탭으로 치료기록·평가·SOAP을 오갈 수 있어요." },
+  { at: "acc-fee", go: tGo.rec, fill: [TD.fee], d: "<b>치료기록</b> 화면이에요. <b>수가</b>를 누르면 치료 시간(20분)이 같이 들어가요." },
   { at: "acc-items", go: tGo.rec, fill: [TD.item(0)], d: "<b>새로 한 치료</b>에서 '식사 훈련'을 누르고 보조 수준(min A)을 골랐어요. 누르기만 하면 기본 문장이 만들어져요." },
   { at: "acc-items", go: tGo.rec, fill: [TD.item(1)], d: "'상지 기능 훈련'도 하나 더. 문장을 바꾸고 싶을 때만 '상세'를 열면 돼요." },
   { at: "note", go: tGo.rec, type: [["#noteInput", TV.memo]], fill: [TD.memo], d: "치료가 끝나면 오른쪽 아래 <b>마이크</b>를 누르고 한 문장만 말하세요. 말한 내용이 이 <b>특이사항</b> 칸에 받아써져요." },
@@ -6676,16 +6685,21 @@ const TOUR = [
   { at: "rec-text", go: tGo.rec, ai: 1, fill: [TD.rec], d: "<b>치료기록</b>이 문장으로 정리됐어요. 오른쪽 위 복사 버튼으로 복사해서 병원 차트에 붙이면 돼요." },
   { at: "coach", go: tGo.rec, ai: 1, fill: [TD.idea], d: "기록 아래 <b>코치 노트</b>를 열면, 다음 회기에 뭘 할지 근거 이론과 함께 제안해 줘요." },
   { card: 1, go: tGo.home, fill: [TD.jump], t: "3주 뒤 · 9회기째", d: "그사이 기록이 쌓였어요. 이제 재평가를 해 볼게요." },
-  { at: "re-eval", go: tGo.ev, d: "재평가하는 날, 평가 화면의 <b>재평가 시작</b>을 누르면 지난번 도구가 그대로 깔려요." },
+  { at: gk("eval"), go: tGo.menu, d: "재평가하는 날도 똑같아요. 환자 칸을 누르고 <b>평가</b>를 골라요." },
+  { at: "re-eval", go: tGo.ev, d: "평가 화면의 <b>재평가 시작</b>을 누르면 지난번 도구가 그대로 깔려요." },
   { at: "tool-0", go: tGo.ev, fill: [TD.reBlank], d: "도구는 그대로, <b>점수 칸만 비어</b> 있어요. 지난 점수는 아래에 회색으로 보여요." },
   ...TV.tools.map(([name], i) => ({ at: `tool-${i}`, go: tGo.ev, fill: [TD.tool(1, i)], d: `<b>${name}</b> 새 점수를 적었어요.${i === 3 ? " 지난 점수와 나란히 비교돼요." : ""}` })),
-  { at: "ai-soap", go: tGo.soap, d: "평가한 날은 <b>SOAP</b> 탭에서 이 버튼을 눌러요. 오늘 기록과 평가 점수로 S·O·A·P 초안을 만들어요." },
+  { at: tab2("soap"), go: tGo.ev, d: "점수를 다 적었으면 위의 <b>SOAP</b> 탭을 눌러요." },
+  { at: "ai-soap", go: tGo.soap, d: "<b>SOAP</b> 화면이에요. 평가한 날은 이 버튼을 눌러요. 오늘 기록과 평가 점수로 S·O·A·P 초안을 만들어요." },
   { at: "soapA", go: tGo.soap, ai: 1, fill: [TD.soap], d: "<b>S·O·A·P</b>가 채워졌어요. 칸을 눌러 펼쳐서 읽고, 고쳐서 쓰면 돼요." },
-  { at: "rp-draft", go: tGo.rp, d: "환자 칸을 누르고 '보고서'를 고르면 <b>입원·중간·퇴원 보고서</b>가 열려요. 평가와 기록에서 자동으로 채우고, 이 버튼을 누르면 빈 칸은 AI가 초안을 써요." },
+  { at: gk("report"), go: tGo.menu, d: "보고서를 쓸 때는 홈에서 환자 칸을 누르고 <b>보고서</b>를 골라요." },
+  { at: "rp-draft", go: tGo.rp, d: "<b>입원·중간·퇴원 보고서</b> 화면이에요. 평가와 기록에서 자동으로 채우고, 이 버튼을 누르면 빈 칸은 AI가 초안을 써요." },
   { at: '#dlgPatient [data-rpk="opinion"]', go: tGo.rp, ai: 1, fill: [TD.report], d: "빈 칸에 <b>초안</b>이 들어왔어요. 내용은 꼭 읽고 고쳐 주세요. 최종 판단은 선생님이 합니다." },
-  { at: "sv", go: tGo.info, d: "치료가 막힐 때는 환자 칸 → '환자 정보'의 <b>케이스 상담</b>을 눌러요. 기록 전체를 보고 왜 안 되는지 같이 짚어 줘요." },
+  { at: gk("info"), go: tGo.menu, d: "치료가 막힐 때는 환자 칸을 누르고 <b>환자 정보</b>로 들어가요." },
+  { at: "sv", go: tGo.info, d: "환자 정보 아래쪽의 <b>케이스 상담</b>을 눌러요. 기록 전체를 보고 왜 안 되는지 같이 짚어 줘요." },
   { at: "sv", go: tGo.info, ai: 1, fill: [TD.sv, TD.end], d: "고민되는 점을 적고 상담받으면, <b>왜 정체됐는지 가설</b>과 <b>바꿔 볼 것</b>이 나와요." },
-  { at: "pr", go: tGo.pr, d: "퇴원하는 날에는 <b>환자·보호자용 보고서</b>. 평가 변화와 그래프가 들어가고, 쪽마다 확인한 뒤 이미지로 저장하거나 인쇄할 수 있어요." },
+  { at: '#dlgPatient [data-c="prEnd"]', go: tGo.info, d: "퇴원하는 날에는 같은 화면의 치료 보고서에서 <b>퇴원용 보기</b>를 눌러요." },
+  { at: "pr", go: tGo.pr, d: "<b>환자·보호자용 보고서</b>가 열렸어요. 평가 변화와 그래프가 들어가고, 쪽마다 확인한 뒤 이미지로 저장하거나 인쇄할 수 있어요." },
   { card: 1, go: tGo.home, last: 1, t: "이제 선생님 환자로 시작해 보세요", d: "① 환자 칸을 누르고 고르기<br>② 수가·치료 누르고 기록 완료<br>③ 평가만 넣으면 SOAP·보고서·치료 보고서까지" },
 ];
 const tourCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -6695,8 +6709,12 @@ function homeHello() {
   if (TOUR_OK() && instOrg() && inst()?.session && lockOn() && !db.settings.tutorialDone) { tourStart(); return; }
   if (!db.settings.guideSeen) showGuide(); else tipShow("home");
 }
+const tourG = $("#tour");
+// 튜토리얼 층이 화면에서 떨어져 나가면(다른 곳에서 dialog를 다시 그림) 바로 다시 붙인다
+const tourWatch = new MutationObserver(() => { if (tour && !tour.busy && !tourG.isConnected) tourPaint(); });
 function tourStart() {
   if (tour || !TOUR_OK()) return;
+  tourWatch.observe(document.body, { childList: true, subtree: true });
   tourShut(); tipHide();
   tour = { i: 0, done: new Set(), keep: { patients: db.patients, days: db.days, day: currentDay, sec: secOpen } }; // 실제 자료는 따로 들고 있다가 끝나면 되돌린다
   db.patients = []; db.days = {}; secOpen = {}; currentDay = today(); if (tab !== "today") switchTab("today"); renderAll();
@@ -6705,7 +6723,7 @@ function tourStart() {
 function tourEnd(keep) {
   if (!tour) return;
   tourShut(); const k = tour.keep; db.patients = k.patients; db.days = k.days; currentDay = k.day; secOpen = k.sec; tour = null;
-  try { $("#tour").hidePopover(); } catch { /* 이미 닫힘 */ }
+  tourWatch.disconnect(); try { tourG.hidePopover(); } catch { /* 이미 닫힘 */ } document.body.appendChild(tourG);
   db.settings.tutorialDone = today(); save(); renderAll();
   if (keep) addSample(); else toast("설정에서 튜토리얼을 다시 볼 수 있어요");
 }
@@ -6721,13 +6739,14 @@ function tourTarget(at) {
 }
 /** 지금 단계의 강조와 말풍선을 그린다. msg가 있으면 말풍선 글만 바꾼다(AI가 정리하는 중…). */
 function tourPaint(msg) {
-  const st = TOUR[tour.i], g = $("#tour");
+  const st = TOUR[tour.i], g = tourG;
   if (!msg) st.go?.();
-  const layer = [...document.querySelectorAll("dialog[open]")].map((x) => x.id).join(); // 새 dialog가 열렸으면 그 위로 다시 올린다
-  if (!g.matches(":popover-open") || g.dataset.layer !== layer) { try { g.hidePopover(); } catch { /* 닫혀 있음 */ } g.showPopover(); g.dataset.layer = layer; }
+  // 열린 dialog(showModal) 밖의 층은 브라우저가 누를 수 없게 만든다 → 맨 위 dialog 안으로 옮겨 그 위에 다시 띄운다. dialog가 다시 그려지면(innerHTML) 떨어져 나가므로 그때도 다시 붙인다.
+  const el = st.card ? null : tourTarget(st.at);
+  const host = (el || document.elementFromPoint(innerWidth / 2, innerHeight / 2))?.closest("dialog[open]") || document.body;
+  if (g.parentNode !== host || !g.matches(":popover-open")) { host.appendChild(g); g.showPopover(); }
   if (!g.firstChild) g.innerHTML = `<div class="t-hole"></div><div class="t-top"></div><div class="t-tip"></div><button class="t-next" data-t="next">다음<i>›</i></button>`;
   const [hole, top, tip, next] = g.children;
-  const el = st.card ? null : tourTarget(st.at);
   g.classList.toggle("t-card", !el);
   const ends = tour.i === 0 || st.last;
   top.innerHTML = tour.i === 0 ? "" : `<span class="pill" style="color:#fff">가상 환자 · 연습</span><span class="spacer"></span><span>${tour.i + 1}/${TOUR.length}</span>${st.last ? "" : `<button data-t="prev">이전</button><button data-t="skip">건너뛰기</button>`}`;
@@ -6788,7 +6807,7 @@ function tourAct(a) {
 addEventListener("click", (e) => {
   if (!tour) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  const hit = [...$("#tour").querySelectorAll("[data-t]")].find((b) => { const r = b.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+  const hit = [...tourG.querySelectorAll("[data-t]")].find((b) => { const r = b.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
   if (hit) tourAct(hit.dataset.t);
 }, true);
 for (const ev of ["mousedown", "touchmove", "wheel"]) addEventListener(ev, (e) => { if (tour && e.cancelable) e.preventDefault(); }, { capture: true, passive: false }); // 아래 화면에 커서가 들어가거나 밀리지 않게
