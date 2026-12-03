@@ -32,7 +32,7 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--ink); }
-  body { font: 15px/1.5 "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; letter-spacing: -0.015em; padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+  body { word-break: keep-all; overflow-wrap: anywhere; font: 15px/1.5 "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; letter-spacing: -0.015em; padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
   button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
   input, textarea, select { font: inherit; color: var(--ink); background: var(--surface-2); border: 1px solid transparent; border-radius: 14px; padding: 12px 14px; width: 100%; outline: none; }
   input:focus, textarea:focus, select:focus { border-color: var(--primary); background: var(--surface); box-shadow: 0 0 0 4px var(--primary-soft); }
@@ -149,8 +149,10 @@
   .sec-ico { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: #fff; flex: none; }
   .sec-ico .icon { width: 15px; height: 15px; }
   /* 최초 1회 가이드: 실제 화면 위 점선 상자 + 말풍선 (마미톡식 코치마크) */
-  /* 첫 로그인 튜토리얼: 설명 대상만 밝게 뚫고 나머지는 어둡게. dialog 위에 떠야 해서 popover(top layer) */
+  /* 첫 로그인 튜토리얼: 설명 대상만 밝게 뚫고 나머지는 어둡게. 다른 창 위에서도 눌려야 해서 맨 위에 다시 띄우는 modal dialog */
   #tour { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; color: var(--ink); }
+  #tour { outline: 0; } #tour::backdrop { background: transparent; backdrop-filter: none; }
+  html.touring dialog[open] { animation: none !important; } /* 창이 미끄러져 올라오는 중에 재면 강조 자리가 어긋난다 */
   #tour .t-hole { position: absolute; border-radius: 16px; box-shadow: 0 0 0 200vmax rgba(10,20,25,.66); outline: 2.5px solid #5fd6c9; pointer-events: none; transition: top .2s, left .2s, width .2s, height .2s; }
   #tour.t-card .t-hole { top: 50% !important; left: 50% !important; width: 0 !important; height: 0 !important; outline: 0; }
   #tour .t-top { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 14px; right: 14px; display: flex; gap: 10px; align-items: center; color: #fff; font-weight: 700; font-size: 14px; }
@@ -777,7 +779,7 @@
 </dialog>
 <div class="toast" id="toast" popover="manual"></div>
 <div class="toast tip-bubble" id="tipBubble" popover="manual"></div>
-<div id="tour" popover="manual"></div>
+<dialog id="tour"></dialog>
 
 <script type="module">
 // ---------- 직무별 평가도구: 도구 이름과 점수 범위만 담고, 문항은 넣지 않는다 ----------
@@ -4196,7 +4198,7 @@ $("#dlgHandout").addEventListener("close", () => { // 고치던 중에 닫아도
 let prView = null; // { pid, kind: "mid" | "end", ok: Set(확인한 쪽), editing }
 // A4 세로 한 장(794×1123px) 문서로 짠다. 화면에서는 폭에 맞춰 줄여 보여 주고(prFit), 그림·인쇄는 원래 크기로 낸다. 그림에는 이 CSS만 들어가므로 앱의 다른 스타일에 기대지 않는다.
 const PR_CSS = `
-.pr-page { position: relative; box-sizing: border-box; width: 794px; min-height: 1123px; margin: 0; padding: 0 0 48px; overflow: hidden; background: #fff; color: #1D2B2F; font: 14px/1.55 system-ui, -apple-system, "Noto Sans KR", "Malgun Gothic", sans-serif; word-break: keep-all; text-align: left; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pr-page { word-break: keep-all; overflow-wrap: anywhere; position: relative; box-sizing: border-box; width: 794px; min-height: 1123px; margin: 0; padding: 0 0 48px; overflow: hidden; background: #fff; color: #1D2B2F; font: 14px/1.55 system-ui, -apple-system, "Noto Sans KR", "Malgun Gothic", sans-serif; word-break: keep-all; text-align: left; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .pr-page.editing { outline: 3px dashed #1D5FBF; }
 .pr-page * { box-sizing: border-box; } .pr-page b { font-weight: 800; } .pr-page p { margin: 0; } .pr-page small { font-size: 12px; font-weight: 500; color: #6E7F84; } .pr-page i { font-style: normal; }
 .pr-band { padding: 20px 30px 14px; background: linear-gradient(120deg, #DCE9FB 0%, #E6EEFC 60%, #F6F9FD 100%); }
@@ -6710,11 +6712,10 @@ function homeHello() {
   if (!db.settings.guideSeen) showGuide(); else tipShow("home");
 }
 const tourG = $("#tour");
-// 튜토리얼 층이 화면에서 떨어져 나가면(다른 곳에서 dialog를 다시 그림) 바로 다시 붙인다
-const tourWatch = new MutationObserver(() => { if (tour && !tour.busy && !tourG.isConnected) tourPaint(); });
+tourG.addEventListener("cancel", (e) => e.preventDefault()); // Esc로 닫히지 않게
 function tourStart() {
   if (tour || !TOUR_OK()) return;
-  tourWatch.observe(document.body, { childList: true, subtree: true });
+  document.documentElement.classList.add("touring");
   tourShut(); tipHide();
   tour = { i: 0, done: new Set(), keep: { patients: db.patients, days: db.days, day: currentDay, sec: secOpen } }; // 실제 자료는 따로 들고 있다가 끝나면 되돌린다
   db.patients = []; db.days = {}; secOpen = {}; currentDay = today(); if (tab !== "today") switchTab("today"); renderAll();
@@ -6723,7 +6724,7 @@ function tourStart() {
 function tourEnd(keep) {
   if (!tour) return;
   tourShut(); const k = tour.keep; db.patients = k.patients; db.days = k.days; currentDay = k.day; secOpen = k.sec; tour = null;
-  tourWatch.disconnect(); try { tourG.hidePopover(); } catch { /* 이미 닫힘 */ } document.body.appendChild(tourG);
+  if (tourG.open) tourG.close(); document.documentElement.classList.remove("touring");
   db.settings.tutorialDone = today(); save(); renderAll();
   if (keep) addSample(); else toast("설정에서 튜토리얼을 다시 볼 수 있어요");
 }
@@ -6738,13 +6739,13 @@ function tourTarget(at) {
   return [...document.querySelectorAll(/[#[]/.test(at) ? at : `[data-tour="${at}"]`)].find((e) => e.getClientRects().length) || null;
 }
 /** 지금 단계의 강조와 말풍선을 그린다. msg가 있으면 말풍선 글만 바꾼다(AI가 정리하는 중…). */
-function tourPaint(msg) {
+function tourPaint(msg, again) {
   const st = TOUR[tour.i], g = tourG;
   if (!msg) st.go?.();
-  // 열린 dialog(showModal) 밖의 층은 브라우저가 누를 수 없게 만든다 → 맨 위 dialog 안으로 옮겨 그 위에 다시 띄운다. dialog가 다시 그려지면(innerHTML) 떨어져 나가므로 그때도 다시 붙인다.
   const el = st.card ? null : tourTarget(st.at);
-  const host = (el || document.elementFromPoint(innerWidth / 2, innerHeight / 2))?.closest("dialog[open]") || document.body;
-  if (g.parentNode !== host || !g.matches(":popover-open")) { host.appendChild(g); g.showPopover(); }
+  // 맨 위에 뜬 modal dialog만 눌리므로(나머지는 브라우저가 막음) 다른 창이 새로 열릴 때마다 튜토리얼 층을 그 위로 다시 올린다
+  const layer = [...document.querySelectorAll("dialog[open]:not(#tour)")].map((x) => x.id).join();
+  if (!g.open || g.dataset.layer !== layer) { if (g.open) g.close(); g.showModal(); g.dataset.layer = layer; }
   if (!g.firstChild) g.innerHTML = `<div class="t-hole"></div><div class="t-top"></div><div class="t-tip"></div><button class="t-next" data-t="next">다음<i>›</i></button>`;
   const [hole, top, tip, next] = g.children;
   g.classList.toggle("t-card", !el);
@@ -6760,7 +6761,11 @@ function tourPaint(msg) {
   let r = null;
   if (el) { const room = innerHeight - hgt - 104, tall = el.offsetHeight > innerHeight - 2 * hgt - 120; // tall: 말풍선 자리가 안 남는 큰 대상은 위에서부터
     el.style.scrollMarginBottom = tall ? "" : `${Math.round(innerHeight * 0.3)}px`; // 대상을 가운데보다 조금 위에 둬서 말풍선·'다음'이 화면 중간에 오게
-    el.scrollIntoView({ block: tall ? "start" : "center" }); el.style.scrollMarginBottom = ""; r = el.getBoundingClientRect();
+    el.style.scrollMarginTop = tall ? "112px" : ""; // 큰 대상은 제목 줄이 화면 머리·튜토리얼 띠에 가리지 않게 조금 내려서
+    el.scrollIntoView({ block: tall ? "start" : "center" }); el.style.scrollMarginBottom = el.style.scrollMarginTop = ""; r = el.getBoundingClientRect();
+    if (!again) { const i = tour.i, y0 = r.top, h0 = r.height; setTimeout(() => { // 그림·글꼴이 늦게 떠서 자리가 밀렸으면 한 번 다시 잰다
+      if (!tour || tour.i !== i || tour.busy) return; const n = tourTarget(st.at)?.getBoundingClientRect();
+      if (n && (Math.abs(n.top - y0) > 2 || Math.abs(n.height - h0) > 2)) tourPaint(msg, true); }, 350); }
     const t = Math.max(r.top - 8, 56), b = Math.min(r.bottom + 8, tall ? t + room : innerHeight - 8);
     Object.assign(hole.style, { top: `${t}px`, left: `${Math.max(r.left - 8, 6)}px`, width: `${Math.min(r.width + 16, innerWidth - 12)}px`, height: `${Math.max(b - t, 40)}px` });
     r = { top: t, bottom: b }; }
