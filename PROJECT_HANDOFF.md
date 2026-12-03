@@ -122,6 +122,7 @@ Cowork(Claude 웹) 세션에서 해 온 개발을 Claude Code에서 그대로 �
 - edge function `ai`(`server/functions/ai/index.ts`): Anthropic API(기본) 또는 Bedrock(`AI_PROVIDER=bedrock`, 서울, 도구 호출 강제로 같은 스키마) — **Bedrock 미확인**(키 없음). STT는 OpenAI `gpt-4o-mini-transcribe`(+임상 약어 힌트)→실패 시 `whisper-1`(미국; 국내 전환 대기).
 - 모델 표 `MODELS`: basic — cheap Haiku 5.5 / write Sonnet 5.5 low / think Sonnet 5.5 low; pro — cheap Sonnet 5.5 low / write Sonnet 5.5 medium / think **Sonnet 5.5 medium**(2026-11-04 Opus 제거 — 수지타산, 운영 미배포). `planCtx`(AsyncLocalStorage)로 `instGate`가 읽은 등급을 `askJson`까지 전달.
 - 배포 상태(2026-11-04):
+  - **2026-12-03 밤: 운영 `ai` = v27, `ai-next` = v13 (커밋 `e376ba2`: 소아물리치료 PPT 직무 추가, "배포 허용" 받음, 스모크 200).**
   - **2026-12-03 저녁: 운영 `ai` = v26, `ai-next` = v12 (커밋 `282ee1d`: papers 한 줄 한 문장·cite 태그 지우기, "배포 허용" 받음).**
   - **2026-12-03: 운영 `ai` = v25, `ai-next` = v10 (커밋 `8e3bf5a`, 프롬프트만 바뀜 — SOAP 규칙·상담 2개·코치 2개·논문 5줄).** 아래는 그 전 기록.
   - 운영 `ai` = **v23**(커밋 `770e1ac`: papers 10줄·대상자 일치 우선·공개 초록 링크 강제, smoke 200, 2026-12-01 "배포 허용"). 시험 함수 `ai-next` = **v7**(같은 커밋). ※ 2026-12-01 Anthropic API 키 401로 AI 전체 중단됐었음 — 새 키로 교체(secrets `ANTHROPIC_API_KEY`), 키가 채팅에 노출돼 추후 폐기·재발급 권고함.
@@ -223,4 +224,4 @@ CLAUDE.md, PROJECT_HANDOFF.md
 - 2026-11-02 서울재활병원 소아청소년 OT 피드백: **전부 반영**(2026-11-04) — 유동 일정 수정(오늘만 빼기·결석·빈 칸에 기존 환자 추가·시간 변경), 센터 종결 흐름(`discharge`), SOAP는 케이스 스터디·발표용으로 재포지셔닝(안내문), 자주 쓰는 문장 사용자 편집(`settings.myPhrases` — 직무·칸별 '내 문장' 추가·삭제, 기기에만 저장, SOAP·보고서 단어 고르기 공용). 시간표 '격자' 전용 화면은 만들지 않기로 함(홈 시간순 리스트+주간 일정으로 충분하다고 판단).
 
 - 2026-12-03 파트별 시나리오 점검: 7개 직무(POT·SLPA·SI·SLP·PLAY·ART·COG) 가상 시나리오(`docs/scenarios-by-role.md`, 시험 자료 `scripts/scenario-seeds.js`)를 실제 화면에 넣어 보고 찾은 8가지(점수 방향·성인 기준·센터 머리말·'독립 촉구'·촉구/단서 용어·보호자용 보고서 활동별 촉구·날짜 칸 이름)를 고침. 남은 일(새 직무·도구 추가·센터 완성품)과 결정할 것은 `docs/update-plan-by-role.md`. 푸시 전.
-- 2026-12-03 소아물리치료(병원, PPT) 직무 추가(앱+서버 파일, **로컬 커밋·푸시 전**). 순서: 서버 파일 푸시 → `ai-next`에 shim 배포·`ai-smoke` 점검 → "배포 허용" 뒤 `ai` 배포 → 앱 푸시. 그 전에 앱을 올리면 소아PT의 AI 호출이 400으로 거절된다. 새 직무는 이것만 만들기로 함(나머지 후보는 만들지 않음).
+- 2026-12-03 소아물리치료(병원, PPT) 직무 추가(서버는 운영 배포 완료, 앱 커밋은 푸시 전). 순서: 서버 파일 푸시 → `ai-next`에 shim 배포·`ai-smoke` 점검 → "배포 허용" 뒤 `ai` 배포 → 앱 푸시. 그 전에 앱을 올리면 소아PT의 AI 호출이 400으로 거절된다. 새 직무는 이것만 만들기로 함(나머지 후보는 만들지 않음).
