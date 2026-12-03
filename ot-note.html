@@ -5053,7 +5053,7 @@ $("#dlgGroup").addEventListener("close", () => { group = null; });
 // 진료 기록은 계속 이 폰에만 둔다. 서버에는 기관 소속, 환자별 무작위 번호(토큰), 동의 기록(방법·시각·안내문 판), 감사 기록만 남는다.
 // 기관이 '환자별 동의'를 고르면 동의 기록이 있는 환자에게만 AI를 쓰고, AI 중계 서버도 같은 것을 다시 확인한다.
 const SB_URL = "https://orlabcbhnarulribebvy.supabase.co";
-const NOTICE_VER = "v3"; // v3(0.37): 치료 목표·논문 찾기(웹 검색) 추가. v2(0.32): 기록 저장 항목, 제목 변경
+const NOTICE_VER = "v4"; // v4(0.51): 이름은 기기 안에만 저장한다는 문장, 항목별 체크. v3(0.37): 치료 목표·논문 찾기(웹 검색) 추가. v2(0.32): 기록 저장 항목, 제목 변경
 const PC_PAGE = "otdasol.github.io/rehab-note/pc";
 const CONFIRM_PAGE = "https://otdasol.github.io/rehab-note/confirmed"; // 가입 확인 링크를 누른 뒤 보이는 안내 페이지 (Supabase 허용 주소에 등록해야 적용) // PC 받기함 주소 (pc.html). 정식 도메인 정하면 바꾼다
 const JOBS = ["OT", "PT", "SI", "SLP", "PLAY", "ART", "COG"];
@@ -5249,7 +5249,7 @@ function consentFormHtml() {
 function noticeHtml(o) {
   return `<h2 style="margin:4px 0 14px;letter-spacing:-0.03em;line-height:1.35">${esc(o.name)}<br>치료 기록 작성 안내</h2>
     <ul style="padding-left:20px;margin:0">
-      <li><b>기록 저장</b>: 담당 치료사가 치료 내용과 평가 점수를 치료사의 기록 앱에 적어 보관해요. <b>이름·연락처·주민번호·등록번호는 적지 않고</b>, 기록은 치료사 기기 안에 암호화되어 저장돼요.</li>
+      <li><b>기록 저장</b>: 담당 치료사가 치료 내용과 평가 점수를 치료사의 기록 앱에 적어 보관해요. <b>이름은 치료사 기기 안에만 저장되고 밖으로 나가지 않으며, 연락처·주민번호·등록번호는 적지 않아요.</b> 기록은 치료사 기기 안에 암호화되어 저장돼요.</li>
       <li><b>글 정리 도움</b>: 치료사가 기록·평가 차트를 정리할 때 자동 글 정리 도구(AI)의 도움을 받을 수 있어요. 쓸지 말지는 치료사가 정하고, 최종 기록은 치료사가 확인하고 써요. 치료는 늘 치료사가 직접 해요.</li>
       <li><b>보내는 내용</b>: 치료 내용 메모, 평가 점수, 진단명, 치료 목표, 치료가 끝난 뒤 치료사가 말로 남긴 메모. 치료기법 논문을 찾을 때는 진단명·목표·중재 이름만 보내고, 이를 바탕으로 웹 검색이 이루어져요. <b>이름·연락처·주민번호·등록번호는 보내지 않아요.</b></li>
       <li><b>받는 곳(국외)</b>: 글 정리는 Anthropic(미국), 말을 글로 바꾸는 일은 OpenAI(미국)가 해요. 정리 기능을 쓸 때마다 암호화된 인터넷 통신으로 보내져요.</li>
@@ -5264,11 +5264,14 @@ function openNotice(p, ask) {
   $("#dlgNotice").innerHTML = `<div class="full-head"><div class="wrap row"><button class="icon-btn" data-n="close" aria-label="뒤로">${icon("back")}</button>
       <div class="spacer" style="text-align:center"><b>치료 기록 작성 안내</b></div><span style="width:40px"></span></div></div>
     <div class="full-body notice">${noticeHtml(o)}
-      ${ask ? `<div class="row" style="gap:8px;margin-top:18px"><button class="btn" data-n="no" style="flex:1">동의하지 않아요</button><button class="btn primary" data-n="yes" style="flex:1.4">동의합니다</button></div>`
+      ${ask ? `<label class="row" style="gap:10px;margin-top:18px;align-items:flex-start"><input type="checkbox" data-nck style="width:22px;height:22px;flex:none;margin-top:2px"><span>치료 기록을 정리할 때 <b>자동 글 정리 도구(AI)</b>를 쓰는 것에 동의해요.</span></label>
+        <label class="row" style="gap:10px;margin-top:10px;align-items:flex-start"><input type="checkbox" data-nck style="width:22px;height:22px;flex:none;margin-top:2px"><span>위에 적힌 내용이 <b>국외(미국) 처리 회사</b>로 보내지는 것에 동의해요.</span></label>
+        <div class="row" style="gap:8px;margin-top:16px"><button class="btn" data-n="no" style="flex:1">동의하지 않아요</button><button class="btn primary" data-n="yes" style="flex:1.4" disabled>동의합니다</button></div>`
         : `<button class="btn block" data-n="close" style="margin-top:18px">닫기</button>`}</div>`;
   if (!$("#dlgNotice").open) $("#dlgNotice").showModal();
   $("#dlgNotice").scrollTo({ top: 0 });
 }
+$("#dlgNotice").addEventListener("change", () => { const b = $('#dlgNotice [data-n="yes"]'); if (b) b.disabled = ![...document.querySelectorAll("#dlgNotice [data-nck]")].every((x) => x.checked); });
 $("#dlgNotice").addEventListener("click", async (e) => {
   const x = e.target.closest("button")?.dataset.n; if (!x) return;
   const p = db.patients.find((y) => y.id === noticeFor); noticeFor = null;
