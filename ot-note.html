@@ -5058,7 +5058,7 @@ const PC_PAGE = "otdasol.github.io/rehab-note/pc";
 const CONFIRM_PAGE = "https://otdasol.github.io/rehab-note/confirmed"; // 가입 확인 링크를 누른 뒤 보이는 안내 페이지 (Supabase 허용 주소에 등록해야 적용) // PC 받기함 주소 (pc.html). 정식 도메인 정하면 바꾼다
 const JOBS = ["OT", "PT", "SI", "SLP", "PLAY", "ART", "COG"];
 const ROLE_KO = { owner: "대표 관리자", admin: "관리자", therapist: "치료사" };
-const METHODS = { admission_form: "입원 동의서", app_signature: "앱 화면 동의", verbal_recorded: "구두 동의" };
+const METHODS = { admission_form: "입원 동의서", app_signature: "앱 화면 동의", verbal_recorded: "구두 동의" }; // 구두 동의는 입증이 어려워 새로 받지 않는다(2026-12-03) — 옛 기록 표시용으로만 남김
 function inst() { return PERSONAL ? null : db.settings.inst || null; } // 개인판은 기관 정보가 있어도(백업 등) 없는 것으로 본다
 /** AI 버튼을 보여 줄지: 기관판에 로그인했고 기관이 AI를 켠 경우만 (개인판은 AI 없음) */
 function aiOn() { if (PERSONAL) return false; const o = db.settings.inst?.org; return !!(o && o.ai_enabled && db.settings.inst?.session); }
@@ -5236,10 +5236,9 @@ function consentCard(p) {
 function consentFormHtml() {
   const f = consentForm;
   const hint = { app_signature: `다음 화면을 ${who()}${isKid() ? "의 보호자" : "나 보호자"}께 보여 드리고 직접 누르시게 해 주세요.`,
-    admission_form: "기관 동의서에 AI 처리(국외 이전 포함) 항목이 있고 서명을 받은 경우예요.",
-    verbal_recorded: "안내문 내용을 말로 설명하고 동의를 받은 경우예요." }[f.method] || "동의 받은 방법을 골라 주세요.";
+    admission_form: "기관 동의서에 AI 처리(국외 이전 포함) 항목이 있고 서명을 받은 경우예요." }[f.method] || "동의 받은 방법을 골라 주세요.";
   return `<div style="margin-top:10px"><div class="small muted">동의 받은 방법</div>
-    <div class="chips" style="margin-top:6px">${Object.entries(METHODS).map(([k, v]) => `<button class="chip ${f.method === k ? "on" : ""}" data-cm="${k}" style="height:38px">${v}</button>`).join("")}</div>
+    <div class="chips" style="margin-top:6px">${Object.entries(METHODS).filter(([k]) => k !== "verbal_recorded").map(([k, v]) => `<button class="chip ${f.method === k ? "on" : ""}" data-cm="${k}" style="height:38px">${v}</button>`).join("")}</div>
     <div class="chips" style="margin-top:8px;align-items:center"><button class="chip ${f.guardian ? "on" : ""}" data-cg="1" style="height:38px">보호자가 동의</button>
       ${f.guardian ? `<input data-c="consentRel" value="${esc(f.relation)}" placeholder="관계 (예: 배우자, 자녀, 부모)" maxlength="20" style="flex:1;min-width:150px;height:38px">` : ""}</div>
     <p class="muted small" style="margin:8px 0 0">${hint}</p>
