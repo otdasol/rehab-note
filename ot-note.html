@@ -31,7 +31,7 @@
     --radius: 20px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); overflow-x: hidden; overflow-x: clip; }
   body { word-break: keep-all; overflow-wrap: anywhere; font: 15px/1.5 "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; letter-spacing: -0.015em; padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
   button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
   input, textarea, select { font: inherit; color: var(--ink); background: var(--surface-2); border: 1px solid transparent; border-radius: 14px; padding: 12px 14px; width: 100%; outline: none; }
@@ -274,8 +274,8 @@
   .rp-pt .rp-pt-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
   .rp-pt .rp-pt-btns .chip { height: 40px; padding: 0 6px; justify-content: center; }
   .tabbar .tab { min-width: 0; }
-  .ev-list { display: grid; gap: 6px; }
-  .ev-pick { display: flex; gap: 10px; align-items: baseline; width: 100%; text-align: left; padding: 9px 12px; border-radius: 12px; background: var(--surface-2); font-size: 13.5px; }
+  .ev-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .ev-pick { min-width: 0; max-width: 100%; overflow: hidden; display: flex; gap: 10px; align-items: baseline; width: 100%; text-align: left; padding: 9px 12px; border-radius: 12px; background: var(--surface-2); font-size: 13.5px; }
   .ev-pick b { flex: none; } .ev-pick span { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ev-pick.on { background: var(--primary-soft); box-shadow: inset 0 0 0 2px var(--primary); } .ev-pick.on span { color: var(--ink); }
   .rp-parts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -1787,7 +1787,7 @@ async function busy(s, text, fn) {
 }
 
 /** 이 회기를 AI로 보내도 되는지(기관 AI 켜짐 + 환자 동의). 이름은 음성 기능이 있던 때의 것 — 녹음·받아쓰기는 0.54에서 없앴다(되살리지 않는다). */
-function cloudVoice(s) { if (!aiOn()) return false; try { aiGate(s?.pid); return true; } catch { return false; } }
+function cloudVoice(s, ask) { if (!aiOn()) return false; try { aiGate(s?.pid, !ask); return true; } catch { return false; } } // ask: 동의가 없으면 동의 화면을 연다(버튼을 눌렀을 때만)
 
 setInterval(() => {
   const el = document.getElementById("busyEl");
@@ -3122,7 +3122,7 @@ $("#sheet").addEventListener("click", (e) => {
     }
     s.confirmWhy = false; s.fromPrev = false;
     if (s.finalized) { completeRecord(s); savedAt = { id: s.id, t: nowHM() }; renderSheet(); return; } // 다시 저장: 화면 이동 없이 제자리에서 "저장됨 ✓ 시각"
-    if (cloudVoice(s) && !s.aiFailed) { finishWithAi(s); return; } // 병원판: 정리 → 완료 → SOAP까지 한 번에
+    if (cloudVoice(s, true) && !s.aiFailed) { finishWithAi(s); return; } // 병원판: 정리 → 완료 → SOAP까지 한 번에
     completeRecord(s);
     if (studentOn()) { renderAll(); toast("기록 완료! 지도 치료사 확인을 기다려요."); }
     else { const failed = s.aiFailed; s.aiFailed = false; save(); goHomeDone(s, failed ? "고른 내용 그대로 완료했어요" : "기록 완료!"); }
@@ -4971,7 +4971,7 @@ async function syncConsents(p) {
   } catch { /* 오프라인이면 폰에 있는 기록으로 */ }
 }
 /** AI를 보내기 전 확인. 개인판이면 null, 기관판이면 서버에 함께 보낼 기관·환자 토큰을 돌려준다. */
-function aiGate(pid) {
+function aiGate(pid, quiet) {
   const o = instOrg();
   // 개인판·기관 미가입: 환자에게 국외 이전을 알리고 동의받는 절차가 없으므로 AI로는 아무것도 보내지 않는다
   if (PERSONAL || !o) throw new Error("AI 기능은 기관판에서만 쓸 수 있어요. 환자 동의 절차가 있어야 기록을 밖으로 보낼 수 있어요.");
@@ -4980,6 +4980,7 @@ function aiGate(pid) {
   const need = o.ai_basis === "per_patient_consent";
   if (!p) { if (need) throw new Error(`${josa(who(), "을", "를")} 정하고 동의를 기록하면 AI를 쓸 수 있어요`); return { org: o.id, ref: null }; }
   if (need && !activeConsent(p)) { // 동의가 없으면 말로만 알리지 않고 동의 입력 화면을 바로 연다
+    if (quiet) throw new Error("동의 기록 없음");
     openCard(p.id); consentForm = { method: "", guardian: isKid(), relation: "" }; renderCard();
     setTimeout(() => $("#consentCard")?.scrollIntoView({ block: "start" }), 120);
     throw new Error(`${josa(p.label + who(), "은", "는")} AI 처리 동의 기록이 없어요. 여기서 동의를 남기면 바로 쓸 수 있어요.`);
@@ -6449,12 +6450,13 @@ function tourTarget(at) {
   return [...document.querySelectorAll(/[#[]/.test(at) ? at : `[data-tour="${at}"]`)].find((e) => e.getClientRects().length) || null;
 }
 /** 지금 단계의 강조와 말풍선을 그린다. msg가 있으면 말풍선 글만 바꾼다(AI가 정리하는 중…). */
+const tourLayer = () => [...document.querySelectorAll("dialog[open]:not(#tour)")].map((x) => x.id).join();
 function tourPaint(msg, again) {
   const st = TOUR[tour.i], g = tourG;
   if (!msg) st.go?.();
   const el = st.card ? null : tourTarget(st.at);
   // 맨 위에 뜬 modal dialog만 눌리므로(나머지는 브라우저가 막음) 다른 창이 새로 열릴 때마다 튜토리얼 층을 그 위로 다시 올린다
-  const layer = [...document.querySelectorAll("dialog[open]:not(#tour)")].map((x) => x.id).join();
+  const layer = tourLayer();
   if (!g.open || g.dataset.layer !== layer) { if (g.open) g.close(); g.showModal(); g.dataset.layer = layer; }
   if (!g.firstChild) g.innerHTML = `<div class="t-hole"></div><div class="t-top"></div><div class="t-tip"></div><button class="t-next" data-t="next">다음<i>›</i></button>`;
   const [hole, top, tip, next] = g.children;
@@ -6522,6 +6524,7 @@ function tourAct(a) {
 addEventListener("click", (e) => {
   if (!tour) return;
   e.preventDefault(); e.stopImmediatePropagation();
+  if (!tour.busy && tourG.dataset.layer !== tourLayer()) tourPaint();
   const hit = [...tourG.querySelectorAll("[data-t]")].find((b) => { const r = b.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
   if (hit) tourAct(hit.dataset.t);
 }, true);
