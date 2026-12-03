@@ -149,6 +149,18 @@
   .sec-ico { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: #fff; flex: none; }
   .sec-ico .icon { width: 15px; height: 15px; }
   /* 최초 1회 가이드: 실제 화면 위 점선 상자 + 말풍선 (마미톡식 코치마크) */
+  /* 첫 로그인 튜토리얼: 설명 대상만 밝게 뚫고 나머지는 어둡게. dialog 위에 떠야 해서 popover(top layer) */
+  #tour { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; color: var(--ink); }
+  #tour .t-hole { position: absolute; border-radius: 16px; box-shadow: 0 0 0 200vmax rgba(10,20,25,.66); outline: 2.5px solid #5fd6c9; pointer-events: none; transition: top .2s, left .2s, width .2s, height .2s; }
+  #tour.t-card .t-hole { top: 50% !important; left: 50% !important; width: 0 !important; height: 0 !important; outline: 0; }
+  #tour .t-top { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 14px; right: 14px; display: flex; gap: 10px; align-items: center; color: #fff; font-weight: 700; font-size: 14px; }
+  #tour .t-top span:not(.spacer) { background: rgba(10,20,25,.82) !important; border-radius: 99px; padding: 6px 11px; }
+  #tour .t-top button { background: #3a4a50; color: #fff; border: 0; border-radius: 99px; padding: 8px 13px; font-weight: 800; font-size: 14px; }
+  #tour .t-tip { position: absolute; left: 16px; right: 16px; max-width: 440px; margin: 0 auto; background: var(--surface); border-radius: 18px; padding: 16px 16px 14px; box-shadow: 0 12px 32px rgba(0,0,0,.3); transition: top .2s; }
+  #tour .t-tip b.t-t { font-size: 17px; letter-spacing: -0.03em; } #tour .t-tip p { margin: 6px 0 0; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+  #tour .t-btns { display: flex; gap: 8px; margin-top: 12px; } #tour .t-btns button { flex: 1; height: 46px; border-radius: 12px; border: 0; font-weight: 800; font-size: 15px; background: var(--surface-2); color: var(--ink-2); }
+  #tour .t-btns button.go { flex: 2; background: var(--primary); color: #fff; } #tour .t-btns.two button { flex: 1; font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { #tour .t-hole, #tour .t-tip { transition: none; } }
   #guide { position: fixed; inset: 0; z-index: 60; background: rgba(11,15,25,.55); }
   #guide .g-hole { position: absolute; border: 2.5px dashed #fff; border-radius: 18px; background: rgba(255,255,255,.08); pointer-events: none; }
   #guide .g-tip { position: absolute; left: 24px; right: 24px; display: flex; gap: 12px; align-items: flex-start; background: var(--surface); border-radius: 18px; padding: 14px 16px; box-shadow: 0 12px 32px rgba(0,0,0,.28); }
@@ -741,6 +753,7 @@
       <div class="row" style="gap:8px;margin-top:6px"><span class="spacer small muted" id="lockInfo"></span><button class="btn" id="btnLock">켜기</button></div>
       <div class="chips" id="lockAfter" style="margin-top:8px;align-items:center" hidden></div>
     </div>
+    <button class="btn block" id="btnTour" style="margin-top:14px" hidden>튜토리얼 다시 보기 (2분)</button>
     <div class="field" id="nameSet" style="margin-top:14px">환자 이름
       <label class="switch" style="margin:8px 0 0"><input type="checkbox" id="nameFull">목록에서도 이름 전체 보기</label>
       <label class="switch" style="margin:8px 0 0"><input type="checkbox" id="copyName">복사하는 글에 이름 넣기</label>
@@ -760,6 +773,7 @@
 </dialog>
 <div class="toast" id="toast" popover="manual"></div>
 <div class="toast tip-bubble" id="tipBubble" popover="manual"></div>
+<div id="tour" popover="manual"></div>
 
 <script type="module">
 // ---------- 직무별 평가도구: 도구 이름과 점수 범위만 담고, 문항은 넣지 않는다 ----------
@@ -1143,8 +1157,10 @@ if (vaultFailed) setTimeout(() => toast("잠긴 기록을 열 수 없어요. 앱
 const role = () => db.settings.role || "OT";
 const catalog = () => CATALOGS[role()];
 let saving = Promise.resolve();
+let tour = null; // 첫 로그인 튜토리얼이 도는 동안만 값이 있다 { i, done, keep }
 /** 저장은 순서대로 이어서 한다. 끝났는지 기다려야 하는 곳(복원 후 새로고침)은 돌려받은 약속을 기다린다. */
 function save() {
+  if (tour) return saving; // 튜토리얼 자료는 메모리에서만 돈다
   if (vaultFailed) return saving; // 못 연 기록 위에 빈 기록을 덮어쓰지 않는다
   let text = JSON.stringify(db);
   if (vaultOn()) { const sealed = window.OTNative.seal(text); if (sealed) text = `enc1:${sealed}`; }
@@ -1201,7 +1217,7 @@ const patientOf = (s) => (s.pid && db.patients.find((p) => p.id === s.pid)) || n
 const namesOn = () => !PERSONAL && !!instOrg()?.show_names && lockOn();
 // 안드로이드는 저장 전체가 Vault로 잠기므로 p.name에, 웹판은 PIN에서 만든 키로 잠근 묶음(settings.namesEnc)에 둔다.
 let webNames = {}, nameKey = null; // 웹판: 잠금을 풀어야 채워진다
-const nameOf = (p) => (!p ? "" : vaultOn() ? p.name || "" : webNames[p.id] || "");
+const nameOf = (p) => (!p ? "" : p.sample ? p.vname || "" : vaultOn() ? p.name || "" : webNames[p.id] || "");
 function setName(p, v) {
   v = v.trim().slice(0, 30);
   if (vaultOn()) { if (v) p.name = v; else delete p.name; save(); return; }
@@ -1229,14 +1245,16 @@ async function openNames(pin) {
 const maskName = (n) => { const c = [...n]; return c.length < 2 ? n : c.length === 2 ? `${c[0]}O` : c[0] + "O".repeat(c.length - 2) + c.at(-1); };
 /** 화면에 보이는 환자 이름(글). 여러 명이 보이는 목록은 가운데를 가리고, 환자 한 명 화면(full)은 전체. 이름이 없으면 표시(A환자). */
 const nm = (x, full) => {
-  const p = x?.pid ? patientOf(x) : x?.id && x.slots ? x : null; const n = namesOn() ? nameOf(p) : "";
+  const p = x?.pid ? patientOf(x) : x?.id && x.slots ? x : null;
+  if (p?.sample && p.vname) return `${p.vname}(가상)`;
+  const n = namesOn() ? nameOf(p) : "";
   if (!n) return x?.label ? `${x.label}${who()}` : who();
   return full || db.settings.nameFull ? n : maskName(n);
 };
 /** 기기 밖으로 나가는 글에서 환자 이름(전체·성 뺀 이름)을 "대상자"로 바꾼다. */
 function scrubNames(t) {
   const ns = new Set();
-  for (const p of db.patients) { const n = nameOf(p).trim(); if ([...n].length < 2) continue; ns.add(n); const g = [...n].slice(1).join("").trim(); if ([...g].length >= 2) ns.add(g); }
+  for (const p of db.patients) { const n = p.sample ? "" : nameOf(p).trim(); if ([...n].length < 2) continue; ns.add(n); const g = [...n].slice(1).join("").trim(); if ([...g].length >= 2) ns.add(g); }
   for (const n of [...ns].sort((a, b) => b.length - a.length)) t = t.split(n).join("대상자");
   return t;
 }
@@ -1631,6 +1649,7 @@ const RELAY_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIs
 const NOT_READY = "AI 연결을 준비하고 있어요. 탭으로 고른 내용과 메모로 기록은 그대로 남길 수 있어요.";
 
 async function relay(path, body, isForm, pid) {
+  if (tour) throw new Error("튜토리얼 중에는 AI·서버로 보내지 않아요.");
   if (pid && db.patients.find((x) => x.id === pid)?.sample) throw new Error("견본(가상) 자료는 AI·서버로 보내지 않아요.");
   const gate = aiGate(pid); // 기관판: 기관 AI 설정·환자별 동의가 없으면 보내기 전에 멈춘다
   if (!(await ensureConsent())) throw new Error("AI 사용에 동의하면 쓸 수 있어요. 탭 기록·복사는 그대로 쓸 수 있어요.");
@@ -1981,6 +2000,7 @@ const TIPS = {
   done: () => (inst()?.pc?.code ? `<b>복사</b>를 누르면 병원 PC 받기함에도 같은 글이 떠요.` : `<b>복사</b>를 눌러 전자차트에 붙여 넣으면 끝이에요.${PERSONAL ? "" : " PC 받기함을 연결하면 PC에도 바로 떠요 (설정 맨 위)."}`),
 };
 function tipShow(key) {
+  if (tour || db.settings.tutorialDone) return; // 튜토리얼을 본(건너뛴) 사람에게는 첫 사용 말풍선을 띄우지 않는다
   const seen = (db.settings.tips ||= {}); if (seen[key] || !TIPS[key]) return;
   seen[key] = today(); save();
   const el = $("#tipBubble"); el.innerHTML = `<img class="tip-face" src="./design/mascot.webp" alt=""><span class="spacer">${TIPS[key]()}</span><button class="btn" data-tipok style="height:34px;padding:0 12px;font-size:13px;flex:none;background:var(--bg);color:var(--ink);border:0">알겠어요</button>`;
@@ -2200,7 +2220,7 @@ function renderToday() {
     const isNow = isToday && s.id === currentSlot()?.id;
     html += `<div class="slot">
       <div class="slot-time">${esc(s.time)}${consentChipHtml(s)}</div>
-      <div class="slot-card st-${s.status} ${s.status === "empty" && !s.label ? "empty" : ""} ${s.status === "absent" ? "absent" : ""} ${isNow ? "now" : ""}" data-open="${s.id}">
+      <div class="slot-card st-${s.status} ${s.status === "empty" && !s.label ? "empty" : ""} ${s.status === "absent" ? "absent" : ""} ${isNow ? "now" : ""}" data-open="${s.id}" data-tour="slot-${s.pid || s.time}">
         <div class="avatar ${avClass(s.label)}">${esc(s.label?.slice(0, 2) || "+")}</div>
         <div class="slot-main"><div class="slot-name">${esc(`${s.time} ${nm(s)}`)}${s.kind && s.kind !== "정규" ? ` <span class="pill teal" style="padding:2px 7px">${s.kind}</span>` : ""}${s.role && s.role !== role() && ROLE[s.role] ? ` <span class="pill" style="padding:2px 7px">${esc(ROLE[s.role].short)}</span>` : ""}${s.status !== "absent" && sameTime(s) > 1 ? ` <span class="pill info" style="padding:2px 7px">같은 시간 ${sameTime(s)}명</span>` : ""}${!s.finalized && isDue(patientOf(s)) ? ' <span class="pill warn" style="padding:2px 7px">재평가</span>' : ""}${studentOn() && s.review ? ` <span class="pill ${REVIEW[s.review.status][1]}" style="padding:2px 7px">${REVIEW[s.review.status][0]}</span>` : ""}</div><div class="slot-sub">${esc(slotSub(s))}</div></div>
         ${s.label && s.status !== "absent" ? `<span class="slot-ico" aria-hidden="true">${ROLE_ART[s.role || role()] || ""}</span>` : ""}
@@ -2730,7 +2750,7 @@ function ideasCard(s, isBusy, prev) {
   const ready = !!(s.dx || hasLog(s) || s.transcript.trim() || prev || patientOf(s)?.goals?.length);
   const p = patientOf(s); const pl = p ? plateauOf(p) : null;
   const focus = s.ideasFocus || "자동";
-  return `<details class="card coach-card" ${s.ideas || pl ? "open" : ""}><summary class="row"><b>🎓 코치 노트</b><span class="spacer"></span><span class="muted small">다음 회기 준비 · 참고용</span></summary>
+  return `<details class="card coach-card" data-tour="coach" ${s.ideas || pl ? "open" : ""}><summary class="row"><b>🎓 코치 노트</b><span class="spacer"></span><span class="muted small">다음 회기 준비 · 참고용</span></summary>
     <p class="muted small" style="margin:6px 0 0">중재마다 <b>어떤 이론·원리</b>에 기대는지 한 줄과 준비물·순서·난이도 조절을 알려 줘요. 복사할 때는 들어가지 않아요.</p>
     ${pl ? `<p class="small" style="margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--warn-soft, #fff4e5);color:var(--warn)">📉 정체 신호가 있어요 → ${who()} 카드의 <b>케이스 상담</b>에서 깊게 봐 줘요</p>` : ""}
     ${s.ideas ? `<div class="chips" style="margin-top:10px;gap:6px">${FOCUS[role()].map((f) => `<button class="chip ${focus === f ? "on" : ""}" data-focus="${f}" style="height:30px;padding:0 10px;font-size:12px">${f}</button>`).join("")}</div>
@@ -2814,7 +2834,7 @@ function completeBar(s, isBusy) {
   return `<div class="sticky-bar">
     ${asking ? `<p class="bar-why">⚠ ${esc(why)}</p>` : ""}
     <button class="btn" style="flex:1" data-x="copySession">${icon("copy", 18)}전체 복사</button>
-    <button class="btn primary" style="flex:1.6" data-x="complete" ${idle ? "disabled" : ""}>${saved ? `저장됨 ✓ ${savedAt.t}` : s.finalized ? "✓ 완료됨 · 다시 저장" : asking ? "그래도 완료" : "기록 완료"}</button>
+    <button class="btn primary" style="flex:1.6" data-x="complete" data-tour="complete" ${idle ? "disabled" : ""}>${saved ? `저장됨 ✓ ${savedAt.t}` : s.finalized ? "✓ 완료됨 · 다시 저장" : asking ? "그래도 완료" : "기록 완료"}</button>
   </div>`;
 }
 function openSheet(id, tabName) {
@@ -2846,7 +2866,7 @@ function renderSheetInner() {
     const shownItems = itemsMore.has(s.id) || items.length <= 10 ? items : [...new Set([...l.items, ...items.slice(0, 8)])];
     // 접이식 섹션: 채우면 요약 한 줄로 접히고, 치료사가 손으로 연/닫은 상태는 secOpen이 기억한다. 왼쪽 색 띠로 기능을 구분한다.
     const acc = (key, title, sum, inner, defOpen, color, ico) => { const open = secOpen[key] ?? false; renderedAcc[key] = open; // 처음엔 모두 접힘(깔끔하게) — 치료사가 연 것만 기억
-      return `<details class="card acc" data-acc="${key}" ${open ? "open" : ""} style="border-left:4px solid ${color}">
+      return `<details class="card acc" data-acc="${key}" data-tour="acc-${key}" ${open ? "open" : ""} style="border-left:4px solid ${color}">
         <summary class="acc-sum row">${ico ? `<span class="sec-ico" style="background:${color}">${icon(ico, 15)}</span>` : ""}<b class="acc-title">${title}</b><span class="spacer acc-sumtext muted small">${sum}</span><span class="acc-arrow">▾</span></summary>
         <div class="acc-body">${inner}</div></details>`; };
     body = `
@@ -2874,7 +2894,7 @@ function renderSheetInner() {
       ${swalCard(s)}${ptCard(s)}
       <div class="card"><div class="row"><b>특이사항</b><span class="spacer"></span><span class="muted small">선택</span></div>
         ${s.fromPrev && !l.note.trim() ? `<p class="small" style="margin:8px 0 0;color:var(--warn)">지난 회기와 같게 채웠어요. 매일 같은 기록은 심사에서 반복 기록으로 보일 수 있으니 달라진 점을 한 줄 남겨 주세요.</p>` : ""}
-        <input data-logf="note" id="noteInput" value="${esc(l.note)}" placeholder="예: 통증 호소 · 컨디션 저하 · 보호자 면담" style="margin-top:8px">
+        <input data-logf="note" id="noteInput" data-tour="note" value="${esc(l.note)}" placeholder="예: 통증 호소 · 컨디션 저하 · 보호자 면담" style="margin-top:8px">
         ${s.transcript?.trim() ? `<label class="field" style="margin:10px 0 0">말로 남긴 메모<textarea data-f="transcript" rows="3">${esc(s.transcript)}</textarea></label>` : ""}</div>
       ${isBusy ? `<div class="note-tip info" style="margin:0 0 10px"><span class="spin"></span><span class="spacer">${esc(s.busyText)}</span><b id="busyEl"></b></div>` : ""}
       ${s.lastError ? `<div class="note-tip err" style="margin:0 0 10px"><span class="spacer">⚠ ${esc(s.lastError)}</span>
@@ -2883,7 +2903,7 @@ function renderSheetInner() {
         <div class="row"><b>치료기록</b><span class="muted small">${s.status === "questions" ? `<b style="color:var(--rec)">아래 질문에 답해 주세요</b>` : "복사용 글"}</span><span class="spacer"></span>
           <button class="sec-copy" data-x="copyRecord" aria-label="치료기록 복사">${icon("copy", 16)}</button></div>
         ${s.status === "questions" ? qChipsHtml(s) : ""}
-        <textarea data-rec="1" rows="6" style="margin-top:10px" placeholder="위에서 고르면 여기에 자동으로 채워져요">${esc(recordText(s))}</textarea>
+        <textarea data-rec="1" data-tour="rec-text" rows="6" style="margin-top:10px" placeholder="위에서 고르면 여기에 자동으로 채워져요">${esc(recordText(s))}</textarea>
         ${s.finalized ? "" : cloudVoice(s) ? `<p class="muted small" style="margin:8px 0 0">아래 <b>기록 완료</b>를 누르면 AI가 문장을 다듬고${needSoap(s) ? " SOAP까지 만든 뒤" : ""} 완성해요.</p>`
           : `<p class="muted small" style="margin:8px 0 0">${aiIco(12)} ${PERSONAL ? "AI Rehab노트(기관판)에서는" : "기관 로그인하면"} <b>기록 완료</b> 한 번에 AI가 문장을 다듬어요.</p>`}
         ${s.rec ? `<div class="row" style="margin-top:8px;gap:8px"><button class="btn" style="flex:1" data-x="resetRecord">${icon("retry", 16)}고른 내용으로 다시</button></div>` : ""}
@@ -2900,7 +2920,7 @@ function renderSheetInner() {
     const prevEv = pt0 ? evalDays(pt0).filter((x) => x.s.id !== s.id && x.day <= (s.evalDay || sDay)).at(-1) : null;
     const noteEx = isKid() ? "촉각 회피 높음 → 촉각 놀이 단계적 노출" : { PT: "낙상 위험 높음 → 균형·이동 훈련 우선", SLPA: "이름대기 저하 → 의미 단서 훈련" }[role()] || "중등도 의존 → 식사·옷 입기 훈련 우선";
     const pickOpen = secOpen.evalPick ?? !s.tools.length; renderedAcc.evalPick = pickOpen;
-    const picker = locked ? "" : `<details class="card acc" data-acc="evalPick" ${pickOpen ? "open" : ""} style="margin-bottom:10px">
+    const picker = locked ? "" : `<details class="card acc" data-acc="evalPick" data-tour="eval-pick" ${pickOpen ? "open" : ""} style="margin-bottom:10px">
         <summary class="acc-sum row"><b class="acc-title">＋ 평가도구 추가</b><span class="spacer acc-sumtext muted small">${s.tools.length ? `${s.tools.length}개 넣음` : "영역을 고르고 도구를 누르세요"}</span><span class="acc-arrow">▾</span></summary>
         <div class="acc-body">
         <div class="cat-tabs">${cat.map((g, gi) => { const c = ["#5BC8BE", "#5C9DD8", "#C78FD2", "#E8A45C", "#8FD2B4", "#F08A8A", "#8FB0CC", "#C9A86B"][gi % 8]; const on = g.group === group.group;
@@ -2923,7 +2943,7 @@ function renderSheetInner() {
         ${prevEv ? `<span class="muted small" style="flex:none">지난 평가 ${md(prevEv.day)}</span>` : ""}</div>
       ${locked ? `<div class="note-tip info" style="margin:0 0 10px"><span class="spacer">저장된 평가예요. 재평가는 <b>재평가한 날의 회기</b>에서 넣어요.</span>
         <button class="btn" data-x="evalUnlock" style="height:32px;padding:0 12px;font-size:13px;flex:none">수정</button></div>` : ""}
-      ${!s.tools.length && prevEv ? `<button class="btn primary block" data-x="reEval" style="margin-bottom:10px">재평가 시작 · 지난 평가(${md(prevEv.day)}) 도구 ${prevEv.s.tools.length}개 그대로</button>
+      ${!s.tools.length && prevEv ? `<button class="btn primary block" data-x="reEval" data-tour="re-eval" style="margin-bottom:10px">재평가 시작 · 지난 평가(${md(prevEv.day)}) 도구 ${prevEv.s.tools.length}개 그대로</button>
         <p class="muted small" style="margin:-4px 0 10px">도구는 그대로 깔리고 점수 칸은 비어 있어요. 지난 점수는 옆에 회색으로 보여요.</p>` : ""}
       ${picker}
       ${s.tools.some((t) => sideIn(t.name)) ? `<div class="row side-row"><b class="small">손상측</b><span class="muted small spacer">건측 대비를 계산해요</span>
@@ -2951,13 +2971,13 @@ function renderSheetInner() {
     const ph = PHRASES[role()];
     body = `
       <p class="muted small" style="margin:0 0 10px">SOAP는 평가한 날이나 <b>케이스 스터디·발표 준비</b>처럼 필요할 때만 써요. 매 회기는 치료기록이면 충분해요.${aiOn() ? " 평가 점수가 있는 날은 <b>기록 완료</b> 때 저절로 만들어져요." : " 아래 자주 쓰는 문구를 눌러 채울 수 있어요."}</p>
-      ${!aiOn() ? aiLockBtn("지금 SOAP 만들기") : !(s.draft && Object.values(s.draft.soap).some((v) => v.trim())) ? `<button class="btn block" data-x="aiSoap" style="margin-bottom:10px" ${isBusy ? "disabled" : ""}>${aiIco(18)}지금 SOAP 만들기</button>` : ""}
-      ${aiOn() && s.draft && Object.values(s.draft.soap).some((v) => v.trim()) ? `<button class="btn ghost block" data-x="aiSoap" style="margin-bottom:10px;height:36px;font-size:14px" ${isBusy ? "disabled" : ""}>${icon("retry", 15)}다시 만들기</button>` : ""}
+      ${!aiOn() ? aiLockBtn("지금 SOAP 만들기") : !(s.draft && Object.values(s.draft.soap).some((v) => v.trim())) ? `<button class="btn block" data-x="aiSoap" data-tour="ai-soap" style="margin-bottom:10px" ${isBusy ? "disabled" : ""}>${aiIco(18)}지금 SOAP 만들기</button>` : ""}
+      ${aiOn() && s.draft && Object.values(s.draft.soap).some((v) => v.trim()) ? `<button class="btn ghost block" data-x="aiSoap" data-tour="ai-soap" style="margin-bottom:10px;height:36px;font-size:14px" ${isBusy ? "disabled" : ""}>${icon("retry", 15)}다시 만들기</button>` : ""}
       ${isBusy ? `<div class="note-tip info" style="margin:0 0 10px"><span class="spin"></span><span class="spacer">${esc(s.busyText)}</span><b id="busyEl"></b></div>` : ""}
       ${s.lastError ? `<div class="note-tip err" style="margin:0 0 10px"><span class="spacer">⚠ ${esc(s.lastError)}</span></div>` : ""}
       ${["S", "O", "A", "P"].map((k) => { const txt = d.soap[k] || ""; const key = `soap${k}`; const open = secOpen[key] ?? false; renderedAcc[key] = open; // 처음엔 모두 접힘(깔끔하게), 요약은 첫 줄 미리보기
         return `
-        <details class="card acc" data-acc="${key}" ${open ? "open" : ""}>
+        <details class="card acc" data-acc="${key}" data-tour="${key}" ${open ? "open" : ""}>
           <summary class="acc-sum row"><b class="soap-badge">${k}</b><b class="acc-title">${SOAP_GUIDE[k][0]}</b><span class="spacer acc-sumtext muted small">${esc(oneLine(txt, 20))}</span>
             <button class="sec-copy" data-sec="${k}" aria-label="${k} 복사">${icon("copy", 16)}</button><span class="acc-arrow">▾</span></summary>
           <div class="acc-body"><p class="muted small" style="margin:0 0 8px">${SOAP_GUIDE[k][1]}</p>
@@ -3441,7 +3461,7 @@ async function copy(text, msg = "복사했어요", toPc = true) {
   text = scrubNames(text); // PC 받기함으로 가는 사본에는 이름을 넣지 않는다
   if (!db.settings.copyTold) { db.settings.copyTold = 1; save(); setTimeout(() => toast("원하는 곳에 붙여 넣을 수 있어요. 개인정보 보호에 주의하세요."), 1400); } // 어디서 복사하든 최초 1회 안내
   // 병원판에서 PC 받기함이 연결돼 있으면 같은 글을 PC로도 보낸다 (종단간 암호화, 서버는 못 읽음)
-  if (toPc && pcPaired()) {
+  if (toPc && pcPaired() && !tour) {
     toast(`${msg} · PC로 보내는 중…`);
     try { await pcSend(msg.replace(/[을를]? ?복사했어요$/, "").trim() || "기록", text); toast(`${msg} · PC로도 보냈어요`); }
     catch (e) { toast(`${msg} · PC 전송 실패: ${e.message}`); }
@@ -3913,7 +3933,7 @@ function superviseCard(p) {
   const nEv = evalDays(p).length; const nDone = sessionsOf(p).filter(({ s }) => s.finalized).length;
   if (!sv && (nEv < 1 || nDone < 3)) return `<div class="card sv-card"><div class="row"><b>🎓 케이스 상담</b><span class="spacer"></span><span class="muted small">🔒 아직 잠김</span></div>
     <p class="muted small" style="margin:8px 0 0">평가 1회와 완료한 기록 3회가 쌓이면 상담할 수 있어요 (지금 평가 ${nEv}회 · 기록 ${nDone}회).</p></div>`;
-  return `<details class="card sv-card ${pl ? "warn" : ""}" id="svCard" ${pl || sv || svBusy ? "open" : ""}><summary><b>${pl ? "📉 정체 구간이에요" : "🎓 코치 노트 · 케이스 상담"}</b> <span class="muted small">› 정체되거나 고민될 때</span></summary>
+  return `<details class="card sv-card ${pl ? "warn" : ""}" id="svCard" data-tour="sv" ${pl || sv || svBusy ? "open" : ""}><summary><b>${pl ? "📉 정체 구간이에요" : "🎓 코치 노트 · 케이스 상담"}</b> <span class="muted small">› 정체되거나 고민될 때</span></summary>
     ${pl ? `<ul class="small sv-reasons">${pl.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted small" style="margin:8px 0 0">회기별 코치 노트가 "다음 회기 준비"라면, 여기는 기록 전체를 보고 <b>왜 안 되는지</b>와 <b>바꿀 것</b>을 짚어 줘요.</p>`}
     <label class="field" style="margin:10px 0 0">고민되는 점 (선택)
       <textarea data-c="svNote" rows="2" maxlength="1000" placeholder="${isKid() ? "예: 그네는 타는데 촉각 놀이는 계속 회피함" : "예: 식사 훈련에서 2주째 min A, 숟가락 들 때 어깨가 올라감"}">${esc(p.svNote || "")}</textarea></label>
@@ -4289,7 +4309,7 @@ function renderPatientReport() {
       ${prView.editing ? "" : `<div class="row" style="gap:8px;margin:0 0 4px">${[["compare", "변화 요약"], [prView.kind === "end" ? "care" : "home", "맞춤 가정 안내"]].map(([k, t]) => { const label = `${t} ${p.handout?.[k] ? "다시 만들기" : "만들기"}`;
         return aiOn() ? `<button class="btn" data-pr="ai" data-k="${k}" style="flex:1;height:40px;font-size:13.5px" ${prBusy ? "disabled" : ""}>${prBusy === k ? '<span class="spin"></span>' : aiIco(14)}${label}</button>` : aiLockBtn(label); }).join("")}</div>
       <p class="muted small" style="margin:0 0 12px">'지금 상태'와 집에서 지킬 것·운동은 AI가 이 ${who()} 기록으로 초안을 써요. 만든 뒤 쪽마다 확인해 주세요.</p>`}
-      <div id="prPages">${pages.map((x) => `<div class="pr-fit"><section class="pr-page ${prView.editing ? "editing" : ""}" data-page="${x.k}">${x.html}</section></div>
+      <div id="prPages" data-tour="pr">${pages.map((x) => `<div class="pr-fit"><section class="pr-page ${prView.editing ? "editing" : ""}" data-page="${x.k}">${x.html}</section></div>
         <label class="row small" style="gap:8px;margin:6px 2px 18px;font-weight:700"><input type="checkbox" data-prok="${x.k}" ${prView.ok.has(x.k) ? "checked" : ""} ${prView.editing ? "disabled" : ""} style="width:20px;height:20px;flex:none">이 쪽 확인했어요</label>`).join("")}</div>
       <p class="muted small" style="margin:0 0 6px">이 자료에는 ${who()} 정보가 들어 있어요. 앱이 직접 보내지 않아요. 전달은 기관 방침에 따라 주세요. 회복을 단정하는 말(완치 등)은 쓰지 않아요.${p.patientReport?.[prView.kind] ? ` <button class="btn ghost" data-pr="reset" style="height:28px;padding:0 4px;font-size:13px">처음 내용으로 되돌리기</button>` : ""}</p>
       <div class="sticky-bar"><button class="btn" data-pr="png" style="flex:1" ${dis}>이미지 저장</button><button class="btn" data-pr="print" style="flex:1" ${dis}>인쇄</button><button class="btn primary" data-pr="share" style="flex:1" ${dis}>공유</button></div>
@@ -4347,11 +4367,12 @@ $("#dlgHandout").addEventListener("close", () => { if (prView?.editing) prKeepEd
 // ---------- 견본 환자: 가상 자료로 화면을 둘러본다. AI·서버로는 보내지 않는다(relay에서 막음) ----------
 function addSample() {
   let p = db.patients.find((x) => x.sample);
-  if (p && p.sampleV !== 4) { removeSample(p); p = null; } // 옛 견본은 새 내용으로 다시 만든다
+  if (p && p.sampleV !== 5) { removeSample(p); p = null; } // 옛 견본은 새 내용으로 다시 만든다
+  if (!p && TOUR_OK()) { tourBuild(); p = db.patients.find((x) => x.sample); save(); }
   if (!p) {
     const kid = isKid(); const items = LOG_ITEMS[role()].slice(0, 3);
     const its = catalog().flatMap((g) => g.items).filter((x) => x.max && !x.table && !x.text).slice(0, 5); if (!its.length) its.push({ name: "수행 점수", max: 10 });
-    p = { id: uid(), label: "견본", sample: true, sampleV: 4, role: role(), active: true, since: addDays(today(), -28), dx: "가상 사례", alias: "가상 자료", precaution: "", slots: [], notes: [], evals: [], consents: [],
+    p = { id: uid(), label: "견본", sample: true, sampleV: 5, role: role(), active: true, since: addDays(today(), -28), dx: "가상 사례", alias: "가상 자료", precaution: "", slots: [], notes: [], evals: [], consents: [],
       cc: kid ? "혼자 숟가락질이 어려워요" : "혼자 옷 입기가 어려워요",
       goals: [{ type: "단기", text: kid ? "2주 안에 숟가락으로 5번 스스로 떠먹기" : "2주 안에 지켜보는 가운데 윗옷 혼자 입기", done: true }, { type: "장기", text: kid ? "한 끼를 스스로 먹기" : "아침 준비를 혼자 마치기", done: false }],
       handout: { compare: { day: today(), headline: "처음보다 스스로 하는 일이 늘었어요. (견본 문구)", summary: "도움을 받는 양이 줄고, 연습한 동작을 혼자 해 보는 횟수가 늘었어요.", score_notes: [],
@@ -4544,7 +4565,7 @@ ${v}` : v; filled++; } }
 function rpVoiceBox(p, t, on) {
   if (!aiOn()) return `<div style="margin:12px 0 0">${aiLockBtn("🎤 말로 한꺼번에 받아쓰기")}${aiLockBtn("AI 전문가 초안")}</div>`;
   const said = rpNotes(p, t).__dict || "";
-  return `<div class="rp-voice"><button class="btn primary block" data-c="rpDraft" ${rpDraftBusy ? "disabled" : ""}>${rpDraftBusy ? `<span class="spin"></span>AI가 ${REPORT_WORD()[t]} 보고서 초안을 쓰는 중…` : `${aiIco(18)}AI로 빈 칸 채우기 · 전문가 초안`}</button>
+  return `<div class="rp-voice" data-tour="rp-draft"><button class="btn primary block" data-c="rpDraft" ${rpDraftBusy ? "disabled" : ""}>${rpDraftBusy ? `<span class="spin"></span>AI가 ${REPORT_WORD()[t]} 보고서 초안을 쓰는 중…` : `${aiIco(18)}AI로 빈 칸 채우기 · 전문가 초안`}</button>
     <p class="muted small" style="margin:6px 0 12px">평가 점수·보조 수준·목표만 있어도 소견·문제점·목표·계획을 채워요. 이미 쓴 문장은 그대로 두고 더할 줄만 넣어요.</p>
     <div class="row"><b class="spacer">🎤 말로 한꺼번에 → 칸별로 저절로</b>
       <button class="btn ${on ? "danger" : "primary"}" data-c="rpDictMic" style="height:36px;padding:0 14px;font-size:13.5px;flex:none">${icon(on ? "stop" : "mic", 16)}${on ? "말하기 끝" : "말하기"}</button></div>
@@ -4701,7 +4722,7 @@ function renderCard() {
           <div class="muted small">${esc([p.dx, `${md(p.since)} 등록`, `${done.length}회기 기록`, p.dischargedAt ? `${md(p.dischargedAt)} ${endWord()}` : weekSummary(p), isCenter() && p.pay].filter(Boolean).join(" · "))}</div></div>
       </div>
 
-      <div class="card"><div class="row"><span class="pill teal" style="font-weight:800">기본</span><b>의뢰·초기 정보</b><span class="spacer"></span><span class="muted small">평가 전 참고</span></div>
+      <div class="card" data-tour="p-basic"><div class="row"><span class="pill teal" style="font-weight:800">기본</span><b>의뢰·초기 정보</b><span class="spacer"></span><span class="muted small">평가 전 참고</span></div>
         ${PERSONAL ? "" : `<label class="fl">이름 · 이 기기 안에만 저장돼요</label><input data-pf="name" value="${esc(nameOf(p))}" maxlength="30" ${namesOn() ? "" : `disabled placeholder="${esc(nameHint().split(".")[0])}"`}>`}
         <label class="fl">진단명</label><input data-pf="dx" value="${esc(p.dx || "")}">
         <div class="row" style="gap:8px;align-items:flex-end">
@@ -4716,7 +4737,7 @@ function renderCard() {
       </div>
       ${!PERSONAL && instOrg()?.ai_basis === "per_patient_consent" && p.active && !activeConsent(p) ? `<button class="note-tip warn" data-c="toConsent" style="width:100%;text-align:left;margin:0 0 10px">AI 처리 동의 기록이 없어요 · 눌러서 동의 기록하기 ↓</button>` : ""}
 
-      <div class="card" data-area="coach"><div class="row"><span class="pill warn" style="font-weight:800">목표</span><b>치료 목표</b><span class="spacer"></span><span class="muted small">${PERSONAL ? "보고서에 들어가요" : "AI가 기록·SOAP에 반영해요"}</span></div>
+      <div class="card" data-area="coach" data-tour="p-goals"><div class="row"><span class="pill warn" style="font-weight:800">목표</span><b>치료 목표</b><span class="spacer"></span><span class="muted small">${PERSONAL ? "보고서에 들어가요" : "AI가 기록·SOAP에 반영해요"}</span></div>
         ${goals.map((g, i) => `<div class="goal ${g.done ? "done" : ""}"><button class="goal-check" data-gdone="${i}" aria-label="달성 표시">${g.done ? "✓" : ""}</button>
           <button class="pill ${g.type === "장기" ? "info" : g.type === "단기" ? "teal" : "warn"}" data-gcycle="${i}" aria-label="목표 종류 바꾸기" style="border:0;cursor:pointer">${g.type}</button>
           ${goalEdit === i ? `<input class="spacer" data-gtext="${i}" value="${esc(g.text)}" style="height:38px;font-size:14.5px">`
@@ -6142,7 +6163,7 @@ function showLock(mode) {
   if (!$("#lock").open) $("#lock").showModal();
   if (mode === "unlock" && canBio()) native.biometric();
 }
-function hideLock() { const was = lockMode; lockMode = null; pinBuf = ""; if ($("#lock").open) $("#lock").close(); if (was === "unlock" && tab === "today") setTimeout(() => tipShow("home"), 400); }
+function hideLock() { const was = lockMode; lockMode = null; pinBuf = ""; if ($("#lock").open) $("#lock").close(); if (was === "unlock" && tab === "today") setTimeout(homeHello, 400); }
 $("#lock").addEventListener("cancel", (e) => e.preventDefault()); // Esc로 닫히지 않게
 $("#keypad").innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, "", 0, "⌫"].map((k) => (k === "" ? "<span></span>" : `<button data-k="${k}" aria-label="${k === "⌫" ? "지우기" : k}">${k}</button>`)).join("");
 $("#keypad").onclick = async (e) => {
@@ -6175,7 +6196,9 @@ $("#btnBio").onclick = () => native?.biometric();
 $("#btnLockCancel").onclick = () => { const m = lockMode; supAction = null; hideLock(); if (m !== "supchk" && !$("#onboard").open) openSettings(); };
 window.otOnBiometric = (ok) => { if (ok && lockMode === "unlock") hideLock(); };
 for (const k of ["nameFull", "copyName"]) $(`#${k}`).onchange = (e) => { db.settings[k] = e.target.checked; save(); renderAll(); };
+$("#btnTour").onclick = () => { $("#dlgSettings").close(); tourStart(); };
 function paintLock() {
+  $("#btnTour").hidden = !TOUR_OK();
   $("#nameSet").hidden = PERSONAL; $("#nameFull").checked = !!db.settings.nameFull; $("#copyName").checked = !!db.settings.copyName;
   const la = Number(db.settings.lockAfter) || 1;
   $("#lockAfter").hidden = !lockOn();
@@ -6342,7 +6365,7 @@ function showRoleScreen() { showOb("#onboardRoles"); }
 function endOnboardInst() {
   if ($("#onboard").open) $("#onboard").close(); showOb("#onboardRoles"); $("#onboard").close(); paintInst(); renderAll();
 }
-$("#obStart").onclick = () => { endOnboardInst(); toast(`${instOrg()?.name || ""} · ${ROLE[role()].name} 모드로 시작해요`); };
+$("#obStart").onclick = () => { endOnboardInst(); toast(`${instOrg()?.name || ""} · ${ROLE[role()].name} 모드로 시작해요`); setTimeout(homeHello, 600); };
 $("#obLater").onclick = () => { db.settings.instSkipDay = today(); save(); endOnboardInst(); toast("설정 맨 위 '기관판'에서 언제든 연결할 수 있어요"); };
 $("#obBack").onclick = () => showRoleScreen();
 $("#admBack").onclick = () => showRoleScreen();
@@ -6433,6 +6456,7 @@ let lastBack = 0;
 window.otBack = () => {
   if (!$("#splash").hidden || $("#onboard").open) return "exit";
   if ($("#lock").open) { if (lockMode === "unlock") return "exit"; hideLock(); return "handled"; }
+  if (tour) { tourPrev(); return "handled"; }
   if ($("#dlgDoc").open) { $("#dlgDoc").close(); return "handled"; }
   if ($("#dlgConsent").open) { $("#dlgConsent").close(); finishConsent(); return "handled"; }
   if ($("#dlgChart").open) { $("#dlgChart").close(); chartJob = null; return "handled"; }
@@ -6466,7 +6490,7 @@ function leaveSplash() {
   if (!db.settings.role) { showRoleScreen(); return; }
   if (!PERSONAL && (!(instOrg() && inst()?.session) || !lockOn()) && db.settings.instSkipDay !== today()) { showOnboardInst(); return; } // 기관 미연결이거나 앱 잠금이 꺼져 있으면 기관 연결 화면부터
   if (lockOn()) showLock("unlock");
-  setTimeout(() => { if (!$("#lock").open && tab === "today") { if (!db.settings.guideSeen) showGuide(); else tipShow("home"); } }, 600);
+  setTimeout(homeHello, 600);
   // 기록이 쌓였는데 2주 넘게 백업하지 않았으면 하루 한 번 알려 준다
   const finals = Object.values(db.days).reduce((n, d) => n + d.sessions.filter((s) => s.finalized).length, 0);
   const last = db.settings.lastBackup || db.settings.joinedAt;
@@ -6479,6 +6503,197 @@ $("#splashStart").onclick = leaveSplash;
 $("#splash").onclick = () => { if (db.settings.role) leaveSplash(); };
 
 // ---------- 최초 1회 가이드: 꼭 필요한 흐름만 실제 화면 위에 점선으로 짚어 준다 ----------
+// ---------- 첫 로그인 튜토리얼 (2026-12-03 지시문) ----------
+// 가상 환자 김영수의 입원→치료→재평가→퇴원을 '다음'만 눌러 따라간다. 자료는 메모리에서만 돌고(save·relay가 막힘) 끝나면 실제 자료로 되돌린다.
+// 강조 대상은 data-tour 속성으로만 잡는다. AI 결과는 아래 TV에 적어 둔 글을 그대로 보여 준다(서버를 부르지 않는다).
+const TOUR_OK = () => !PERSONAL && role() === "OT"; // shortcut: 시나리오가 작업치료뿐, PT·센터는 결과 글 검수 뒤 추가
+// 가상 환자 자료 — 튜토리얼과 '견본 환자로 둘러보기'가 같이 쓴다(정의는 여기 한 곳). 임상 내용은 교수 검수 대상, 새로 지어내지 않는다.
+const TV = {
+  name: "김영수", dx: "Rt. hemiplegia (Lt. MCA infarction)", cc: "오른손으로 숟가락질이 안 돼요. 혼자 밥 먹고 싶어요", pmh: "고혈압, 당뇨", precaution: "혈압약 복용 중, Rt. 어깨 아탈구 주의, 낙상 주의",
+  goals: [["단기", "굵은 손잡이 숟가락으로 한 끼의 80%를 SBA로 섭취한다"], ["단기", "앉은 자세에서 앞트임 상의를 min A로 입는다"], ["장기", "일반 숟가락으로 한 끼를 독립적으로 섭취한다"], ["장기", "K-MBI 80점 이상"]],
+  tools: [["K-MMSE", 30, ""], ["K-MBI", 100, ""], ["MFT (Rt)", 32, ""], ["악력 (Rt)", "", "kg"]],
+  scores: [[24, 62, 18, 8], [25, 71, 22, 11], [26, 78, 25, 14]], // 입원 · 3주 뒤 재평가 · 퇴원(가상 값)
+  evalNote: "우세손 상지 기능 저하로 식사·옷 입기에 보조 필요",
+  memo: "두꺼운 손잡이 숟가락으로 콩 옮기기 10회 민에이, 오른손 떨림 있음, 식사 때 언어 촉구 4회, 숟가락 들 때 어깨 올라감",
+  rec: "■ 치료 내용\n- 식사 동작 훈련: 굵은 손잡이 숟가락으로 콩 옮기기 10회 시행함. min A.\n- 상지 기능 훈련: 도달·쥐기·놓기 과제 중심으로 시행함.\n\n■ 수행 수준·반응\n- 식사 시 언어 촉구 4회 필요함. 오른손 떨림 관찰됨.\n- 숟가락을 들 때 어깨 거상 보상 보임.\n\n■ 주의·특이사항\n- 혈압약 복용 중, Rt. 어깨 아탈구 주의하며 진행함.\n\n■ 다음 회기\n- 팔을 테이블에 지지한 자세에서 숟가락 뜨기 연습 예정.",
+  idea: { title: "테이블 지지 자세에서 숟가락 뜨기", why: "", theory: "운동조절 이론 · 근위부가 안정되어야 손의 움직임이 정확해진다",
+    how: "팔꿈치를 테이블에 올리고 굵은 손잡이 숟가락으로 뜨기 15회. 어깨가 올라가면 \"어깨 내리기\" 한마디. 성공률 70~80%가 되게 접시 위치를 조절.", easier: "", harder: "",
+    record_example: "테이블 지지 자세에서 숟가락 뜨기 15회 시행함. 어깨 거상 [ ]회, 언어 촉구 [ ]회." },
+  soap: { S: "\"숟가락질이 전보다 덜 흘려요\"라고 하심.",
+    O: "9회기. 실제 식판으로 한 끼의 70%를 SBA로 섭취함. 언어 촉구 1회, 어깨 거상 10회 중 4회. 앞트임 상의 입기 min A. 재평가: K-MBI 71/100, MFT(Rt) 22/32, 악력 Rt 11 kg.",
+    A: "K-MBI 62→71, MFT(Rt) 18→22로 향상됨. 식사 보조 수준 min A→SBA로 감소해 단기 목표(80% SBA)에 근접함. 어깨 거상 보상이 남아 독립 수행을 방해함.",
+    P: "주 3회 지속. 식판 식사 훈련과 견갑 안정화 연습 병행, 보호자에게 어깨 보호 자세 교육. 2주 뒤 재평가." },
+  report: { opinion: "K-MBI 62→71, MFT(Rt) 18→22, 악력 Rt 8→11 kg으로 향상됨. 식사 min A→SBA, 언어 촉구 4회→1회.",
+    problem: "① 근위부 안정성 부족에 따른 어깨 거상 보상 ② 우세손 조작 능력 저하 ③ 옷 입기 보조 필요",
+    achieve: "단기 \"한 끼의 80% SBA 섭취\" 진행 중(현재 70%). 장기 목표 유지.",
+    plan: "과제 지향 식사 훈련(실제 식판), 견갑 안정화 훈련(아탈구 보호), 옷 입기 단계 훈련. 주 3회, 2주 뒤 재평가." },
+  svNote: "어깨 거상 보상이 계속 남음",
+  sv: { summary: "어깨 거상 보상이 줄고 있으나 남아 있음.",
+    hypotheses: [{ cause: "숟가락을 들 때 견갑 안정성이 부족해 상부승모근으로 보상하는 것으로 보임.", evidence: "어깨 거상 8→6→4/10으로 줄었으나 남아 있음.", check: "회기마다 어깨 거상 횟수와 촉구 횟수를 기록해 2주 뒤 비교." }],
+    changes: [{ name: "팔꿈치 지지를 유지한 채 접시를 가깝게 두기", rationale: "지지를 조금씩 줄여 가며 진행.", how: "팔꿈치를 테이블에 지지하고 접시를 가깝게 둔 뒤, 지지를 단계적으로 줄임.", measure: "회기마다 어깨 거상 횟수 기록", evidence_basis: "이론·임상 경험" },
+      { name: "거울을 보며 어깨 높이 확인", rationale: "스스로 확인한 뒤 거울 없이 수행.", how: "거울을 보며 스스로 어깨 높이를 확인하게 한 뒤 거울 없이 10회.", measure: "촉구 횟수 기록, 2주 뒤 비교", evidence_basis: "이론·임상 경험" }],
+    caution: "Rt. 어깨 아탈구 주의. 팔을 당기는 보조는 피함." },
+};
+const tourP = () => db.patients.find((p) => p.tour);
+const tourS = () => (db.days[today()]?.sessions || []).find((s) => s.pid === tourP()?.id);
+const tvTools = (i) => TV.tools.map(([name, max, unit], j) => ({ name, max, unit, score: String(TV.scores[i][j]), note: i === 0 && j === 1 ? TV.evalNote : "", text: false, norm: "", areas: [] }));
+const tvLog = (s, assist, note) => Object.assign(s.log, { items: ["식사 훈련", "상지 기능 훈련"], done: { "식사 훈련": assist }, assist, note, minutes: "20" });
+/** 오늘 칸을 n일 전으로 옮긴다(날짜가 지난 것처럼). 오늘에는 새 빈 칸이 다시 생긴다. */
+function tvShift(n) {
+  const p = tourP(), s = tourS(), day = addDays(today(), -n); if (!s) return;
+  const list = db.days[today()].sessions; list.splice(list.indexOf(s), 1);
+  (db.days[day] ||= { sessions: buildSlots(day) }).sessions.push(s);
+  if (!db.days[today()]) dayData(); syncFixed(p.id);
+}
+const tvPast = (n, assist, note) => { const p = tourP(), day = addDays(today(), -n); const s = { ...newSlot("10:00"), pid: p.id, label: p.label, dx: p.dx, precaution: p.precaution, status: "final", finalized: true, sample: true };
+  tvLog(s, assist, note); (db.days[day] ||= { sessions: buildSlots(day) }).sessions.push(s); };
+// 단계별 자료 변화(순서대로 모두 돌리면 완성된 견본 환자가 된다)
+const TD = {
+  patient() { const wd = weekday(today());
+    const p = { id: uid(), label: freeLabels(1)[0] || "견본", sample: true, tour: true, sampleV: 5, vname: "", role: role(), active: true, since: today(), dx: "", alias: "", precaution: "", slots: [{ wd, time: "10:00" }], notes: [], evals: [], consents: [], goals: [] };
+    db.patients.push(p); if (!db.days[today()]) db.days[today()] = { sessions: buildSlots(today()) }; syncFixed(p.id); },
+  info() { const p = tourP(), wd = weekday(today());
+    Object.assign(p, { vname: TV.name, dx: TV.dx, cc: TV.cc, pmh: TV.pmh, precaution: TV.precaution, onset: addDays(today(), -27), admit: today(), slots: sortWd([...new Set([1, 3, 5, wd])]).map((w) => ({ wd: w, time: "10:00" })) }); propagate(p); },
+  goal(i) { tourP().goals.push({ type: TV.goals[i][0], text: TV.goals[i][1], done: false }); },
+  eval1() { tourS().tools = tvTools(0); },
+  fee() { const f = FEES.OT.find((x) => /일상생활동작/.test(x.name)); const l = tourS().log; l.fees = [f.id]; l.feeMin = { [f.id]: "20" }; l.minutes = "20"; },
+  items() { const s = tourS(); tvLog(s, "min A", s.log.note || ""); },
+  memo() { tourS().log.note = TV.memo; },
+  rec() { const s = tourS(); s.rec = { text: TV.rec, questions: [], answers: {} }; s.status = "final"; s.finalized = true; },
+  idea() { tourS().ideas = { items: [TV.idea], caution: "", tip: "", at: Date.now() }; },
+  jump() { const p = tourP(); tvShift(21); tvPast(15, "min A", "언어 촉구 3회, 어깨 거상 10회 중 6회"); tvPast(11, "SBA", "실제 식판으로 연습함. 언어 촉구 2회");
+    Object.assign(p, { since: addDays(today(), -22), admit: addDays(today(), -22), onset: addDays(today(), -49) }); },
+  reEval() { const s = tourS(); s.tools = tvTools(1); tvLog(s, "SBA", "언어 촉구 1회, 어깨 거상 10회 중 4회"); },
+  soap() { const s = tourS(); s.draft = { soap: { ...TV.soap }, interventions: [], assessments: [], session_info: { session_number: "", duration: "" }, condition: "", events: [], questions: [] }; s.status = "final"; s.finalized = true; secOpen.soapA = true; },
+  report() { Object.assign(rpNotes(tourP(), "중간"), TV.report); },
+  sv() { const p = tourP(); p.svNote = TV.svNote; p.supervision = { ...TV.sv, day: today() }; },
+  end() { tvShift(8); const s = tourS(); s.tools = tvTools(2); tvLog(s, "SBA", "굵은 숟가락으로 혼자 식사함"); s.status = "final"; s.finalized = true; },
+};
+/** 완성된 견본 환자(작업치료)를 지금 자료에 만든다 — '견본 환자로 둘러보기'와 튜토리얼 마지막의 '남겨 두기'가 쓴다 */
+function tourBuild() {
+  for (const k of ["patient", "info"]) TD[k](); TV.goals.forEach((_, i) => TD.goal(i));
+  for (const k of ["eval1", "fee", "items", "memo", "rec", "idea", "jump", "reEval", "soap", "report", "sv", "end"]) TD[k]();
+  delete tourP().tour;
+}
+const tourShut = () => { for (const id of ["#dlgHandout", "#dlgPatient", "#dlgWeek", "#sheet", "#dlgSettings"]) if ($(id).open) $(id).close(); };
+const tourHome = () => { tourShut(); if (tab !== "today") switchTab("today"); };
+const tourSheet = (t) => () => { for (const id of ["#dlgHandout", "#dlgPatient", "#dlgWeek"]) if ($(id).open) $(id).close(); const s = tourS(); if (sheetFor !== s.id || sheetTab !== t || !$("#sheet").open) openSheet(s.id, t); };
+const tourCard = (chart, mode) => () => { for (const id of ["#dlgHandout", "#sheet"]) if ($(id).open) $(id).close(); if (!$("#dlgPatient").open || cardFor !== tourP().id || cardMode !== (mode || "info")) openCard(tourP().id, chart, mode); };
+const pf = (k) => `#dlgPatient [data-pf="${k}"]`;
+// 단계: at(강조할 data-tour) · go(그 화면으로 가기) · type(눈앞에서 타자 치듯 채울 칸) · fill(자료 변화, '다음'을 누르면 한 번만) · ai(AI 결과인 척 0.8초 뜸 들이고, 결과를 읽게 그 단계에 머문다)
+const TOUR = [
+  { card: 1, t: "2분만 따라와 보세요", d: "오늘 입원한 김영수 님(가상)의 기록을 퇴원까지 한 번에 따라가 봅니다. '다음'만 누르면 돼요." },
+  { at: "slot", go: tourHome, t: "여기가 오늘 일정이에요", d: "10시 칸에 새 환자를 넣어 볼게요.", fill: [TD.patient] },
+  { at: "p-basic", go: tourCard(), t: "이름과 진단명만 있으면 시작해요", d: "이름은 이 폰에만 저장돼요. 주호소·주의사항도 여기에 적어요.",
+    type: [[pf("name"), TV.name], [pf("dx"), TV.dx], [pf("cc"), TV.cc], [pf("pmh"), TV.pmh], [pf("precaution"), TV.precaution]], fill: [TD.info] },
+  { at: "p-goals", go: tourCard(), t: "환자의 바람을 목표로 적어요", d: "기록과 보고서가 이 목표를 따라갑니다.", fill: TV.goals.map((_, i) => () => TD.goal(i)) },
+  { at: "eval-pick", go: tourSheet("eval"), t: "평가는 도구를 누르고 점수만", d: "총점만 적어요. 저장하면 홈으로 돌아갑니다.", fill: [TD.eval1] },
+  { at: "slot", go: tourHome, t: "환자 칸에서 할 일을 골라요", d: "오늘은 치료기록. '기록'을 누릅니다." },
+  { at: "acc-fee", go: tourSheet("record"), t: "수가를 누르면 시간이 같이 들어가요", d: "일상생활동작훈련치료 20분.", fill: [TD.fee] },
+  { at: "acc-items", go: tourSheet("record"), t: "치료를 누르면 기본 문장이 들어가요", d: "바꾸고 싶을 때만 '상세'. 보조 수준은 min A.", fill: [TD.items] },
+  { at: "note", go: tourSheet("record"), t: "치료 끝나고 한 문장만 말하면 돼요", d: "마이크로 말한 내용이 메모 칸에 받아써져요.", type: [["#noteInput", TV.memo]], fill: [TD.memo] },
+  { at: "complete", go: tourSheet("record"), t: "기록 완료 한 번이면 끝", d: "AI가 문장으로 정리해요. 실제로는 AI가 10~20초 걸려요.", ai: 1, after: "rec-text", fill: [TD.rec], t2: "문장으로 정리됐어요", d2: "복사해서 병원 차트에 붙이면 끝." },
+  { at: "coach", go: tourSheet("record"), t: "코치 노트", d: "다음 회기에 뭘 할지, 근거 이론과 함께 제안해 줘요.", ai: 1, fill: [TD.idea] },
+  { card: 1, go: tourHome, t: "3주 뒤 · 9회기째", d: "그사이 기록이 쌓였어요. 이제 재평가를 해 볼게요.", fill: [TD.jump] },
+  { at: "re-eval", go: tourSheet("eval"), t: "재평가는 같은 도구가 그대로", d: "점수만 새로 적으면 됩니다. 지난 점수가 옆에 보여요.", fill: [TD.reEval], after: "eval-pick" },
+  { at: "ai-soap", go: tourSheet("soap"), t: "평가한 날은 SOAP도 한 번에", d: "오늘 기록과 평가 점수로 S·O·A·P 초안을 만들어요.", ai: 1, fill: [TD.soap], after: "soapA", t2: "S·O·A·P 초안이 채워졌어요", d2: "평가 점수의 의미와 다음 계획까지. 읽고 고쳐서 씁니다." },
+  { at: "rp-draft", go: tourCard("중간", "report"), t: "입원·중간·퇴원 보고서", d: "평가와 기록에서 자동으로 채우고, 빈 칸은 AI가 초안을 써요.", ai: 1, fill: [TD.report], t2: "내용은 꼭 읽고 고쳐 주세요", d2: "최종 판단은 선생님이 합니다." },
+  { at: "sv", go: tourCard(), t: "막힐 때는 케이스 상담", d: "기록 전체를 보고 왜 안 되는지 같이 짚어 줘요. 비슷한 대상의 최근 논문도 한 편씩 찾아 줍니다.", ai: 1, fill: [TD.sv, TD.end] },
+  { at: "pr", go: () => { if ($("#sheet").open) $("#sheet").close(); if (!$("#dlgHandout").open) openPatientReport(tourP(), "end"); }, t: "퇴원하는 날, 환자·보호자용 보고서", d: "평가 변화와 그래프가 들어가요. 이미지로 저장하거나 인쇄할 수 있어요." },
+  { card: 1, go: tourHome, last: 1, t: "이제 선생님 환자로 시작해 보세요", d: "① 환자 칸을 누르고 고르기<br>② 수가·치료 누르고 기록 완료<br>③ 평가만 넣으면 SOAP·보고서·치료 보고서까지" },
+];
+const tourCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const tourWait = (ms) => new Promise((r) => setTimeout(r, tourCalm() ? 0 : ms));
+function homeHello() {
+  if ($("#lock").open || tab !== "today" || tour) return;
+  if (TOUR_OK() && instOrg() && inst()?.session && lockOn() && !db.settings.tutorialDone) { tourStart(); return; }
+  if (!db.settings.guideSeen) showGuide(); else tipShow("home");
+}
+function tourStart() {
+  if (tour || !TOUR_OK()) return;
+  tourShut(); tipHide();
+  tour = { i: 0, done: new Set(), keep: { patients: db.patients, days: db.days, day: currentDay } }; // 실제 자료는 따로 들고 있다가 끝나면 되돌린다
+  db.patients = []; db.days = {}; currentDay = today(); if (tab !== "today") switchTab("today"); renderAll();
+  tourPaint();
+}
+function tourEnd(keep) {
+  if (!tour) return;
+  tourShut(); const k = tour.keep; db.patients = k.patients; db.days = k.days; currentDay = k.day; tour = null;
+  try { $("#tour").hidePopover(); } catch { /* 이미 닫힘 */ }
+  db.settings.tutorialDone = today(); save(); renderAll();
+  if (keep) addSample(); else toast("설정에서 튜토리얼을 다시 볼 수 있어요");
+}
+function tourRender() {
+  renderAll();
+  if ($("#sheet").open) renderSheet();
+  if ($("#dlgPatient").open) renderCard();
+}
+function tourTarget(at) {
+  if (!at) return null;
+  if (at === "slot") return document.querySelector(`[data-tour="slot-${tourP()?.id}"]`) || document.querySelector('[data-tour="slot-10:00"]') || document.querySelector('[data-tour^="slot-"]');
+  return [...document.querySelectorAll(`[data-tour="${at}"]`)].find((e) => e.getClientRects().length) || null;
+}
+/** 지금 단계의 강조와 말풍선을 그린다. msg가 있으면 말풍선 글만 바꾼다(AI가 정리하는 중…). */
+function tourPaint(msg) {
+  const st = TOUR[tour.i], g = $("#tour"), filled = tour.done.has(tour.i);
+  if (!msg) st.go?.();
+  const layer = [...document.querySelectorAll("dialog[open]")].map((x) => x.id).join(); // 새 dialog가 열렸으면 그 위로 다시 올린다
+  if (!g.matches(":popover-open") || g.dataset.layer !== layer) { try { g.hidePopover(); } catch { /* 닫혀 있음 */ } g.showPopover(); g.dataset.layer = layer; }
+  if (!g.firstChild) g.innerHTML = `<div class="t-hole"></div><div class="t-top"></div><div class="t-tip"></div>`;
+  const [hole, top, tip] = g.children;
+  const el = st.card ? null : tourTarget((filled && st.after) || st.at);
+  g.classList.toggle("t-card", !el);
+  top.innerHTML = st.card && tour.i === 0 ? "" : `<span class="pill" style="background:rgba(255,255,255,.2);color:#fff">가상 환자 · 연습</span><span class="spacer"></span><span>${tour.i + 1}/${TOUR.length}</span><button data-t="skip">건너뛰기</button>`;
+  const btns = tour.i === 0 ? `<div class="t-btns two"><button data-t="skip">써 본 적 있어요, 건너뛰기</button><button class="go" data-t="next">시작하기 (2분)</button></div>`
+    : st.last ? `<div class="t-btns two"><button data-t="keep">견본 환자로 남겨 두기</button><button class="go" data-t="done">시작하기</button></div><p class="small muted" style="text-align:center;margin:10px 0 0;font-size:12.5px">설정에서 언제든 다시 볼 수 있어요.</p>`
+    : `<div class="t-btns"><button data-t="prev">이전</button><button class="go" data-t="next">다음</button></div>`;
+  tip.innerHTML = msg ? `<p style="margin:0;display:flex;gap:10px;align-items:center;font-weight:700"><span class="spin"></span>${msg}</p>`
+    : `<b class="t-t">${(filled && st.t2) || st.t}</b><p>${(filled && st.d2) || st.d}</p>${btns}`;
+  const hgt = tip.offsetHeight;
+  let r = null;
+  if (el) { const room = innerHeight - hgt - 104, tall = el.offsetHeight > innerHeight - 2 * hgt - 72; // tall: 가운데 두면 말풍선 자리가 안 남는 큰 대상
+    el.scrollIntoView({ block: tall ? "start" : "center" }); r = el.getBoundingClientRect();
+    const t = Math.max(r.top - 8, 56), b = Math.min(r.bottom + 8, tall ? t + room : innerHeight - 8);
+    Object.assign(hole.style, { top: `${t}px`, left: `${Math.max(r.left - 8, 6)}px`, width: `${Math.min(r.width + 16, innerWidth - 12)}px`, height: `${Math.max(b - t, 40)}px` });
+    r = { top: t, bottom: b }; }
+  tip.style.top = `${!r ? Math.max((innerHeight - hgt) / 2 - 30, 80) : r.bottom + 18 + hgt < innerHeight - 10 ? r.bottom + 18 : r.top - 18 - hgt > 56 ? r.top - 18 - hgt : innerHeight - hgt - 14}px`;
+}
+async function tourType(sel, text) {
+  const el = document.querySelector(sel); if (!el) return;
+  el.scrollIntoView({ block: "center" });
+  const n = tourCalm() ? 1 : Math.min(text.length, 14);
+  for (let k = 1; k <= n; k++) { el.value = text.slice(0, Math.ceil((text.length * k) / n)); await tourWait(28); }
+  el.value = text;
+}
+async function tourNext() {
+  if (!tour || tour.busy) return;
+  const st = TOUR[tour.i], i = tour.i;
+  if (!tour.done.has(i) && (st.fill || st.type)) {
+    tour.busy = true;
+    try {
+      for (const [sel, text] of st.type || []) await tourType(sel, text);
+      if (st.ai) { tourPaint("AI가 정리하는 중…"); await tourWait(800); }
+      for (const f of st.fill || []) { f(); tourRender(); await tourWait(st.fill.length > 1 ? 260 : 0); if (!tour) return; }
+      tour.done.add(i); tourPaint();
+      if (!st.ai) await tourWait(900); // 채워진 것을 잠깐 보여 주고 넘어간다
+    } finally { if (tour) tour.busy = false; }
+    if (!tour || st.ai) return; // AI 결과는 읽고 나서 '다음'
+  }
+  if (tour.i !== i) return;
+  if (i >= TOUR.length - 1) { tourEnd(false); return; }
+  tour.i++; tourPaint();
+}
+function tourPrev() {
+  if (!tour || tour.busy) return;
+  if (tour.i === 0) { if (Date.now() - (tour.skipAt || 0) < 2500) tourEnd(false); else { tour.skipAt = Date.now(); toast("한 번 더 누르면 튜토리얼을 건너뛰어요"); } return; }
+  tour.i--; tourPaint();
+}
+$("#tour").onclick = (e) => { // 화면 아무 곳이나 눌러도 다음
+  const a = e.target.closest("[data-t]")?.dataset.t;
+  if (a === "skip" || a === "done") tourEnd(false); else if (a === "keep") tourEnd(true); else if (a === "prev") tourPrev(); else if (tour && !(tour.i === 0 && !a) && !TOUR[tour.i].last) tourNext();
+};
+addEventListener("resize", () => { if (tour && !tour.busy) tourPaint(); });
+
 let guideAt = 0;
 function guideSteps() {
   return [

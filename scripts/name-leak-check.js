@@ -22,7 +22,7 @@ async function nameLeakCheck(name = "김영수") {
       const click = async (sel, ms = 900) => { const b = d.querySelector(sel); if (b && !b.disabled) { b.click(); await sleep(ms); return true; } return false; };
       let r; try { r = await probe(d, w, click); } catch (e) { r = { err: e.message }; } f.remove(); res(r); }, 30); });
   // 1) 빈 자료 + 잠금 + 기관(이름 사용 켬) → 견본 환자 만들기
-  await kv(JSON.stringify({ settings: { role: "OT", joinedAt: "2026-10-01", instSkipDay: today, guideSeen: 1, rpGuideSeen: true, taTold: 1, aiConsent: true, tips: { home: 1, record: 1, done: 1 }, deviceId: "dev1", lock: { hash }, copyName: true,
+  await kv(JSON.stringify({ settings: { role: "OT", joinedAt: "2026-10-01", instSkipDay: today, guideSeen: 1, tutorialDone: 1, rpGuideSeen: true, taTold: 1, aiConsent: true, tips: { home: 1, record: 1, done: 1 }, deviceId: "dev1", lock: { hash }, copyName: true,
     inst: { pc: { code: "TESTCODE1234" }, org: { id: "o1", name: "테스트병원", kind: "hospital", ai_enabled: true, ai_basis: "org_notice", show_names: true, ai_tier: "basic" }, session: { access: "t", refresh: "r", exp: Date.now() + 864e5, uid: "u1", email: "t@t.t" } } }, days: {}, patients: [] }));
   await boot(async (d, w, click) => { await click("[data-sample]", 1200); });
   // 2) 견본 → 실제 환자. 이름을 진단명·주호소·메모에도 섞는다(치료사가 실수로 적은 경우)

@@ -11,7 +11,7 @@ const H = (() => {
   const basePatient = (id, label, time) => { const wd = new Date().getDay();
     return { id, label, active: true, since: "2026-10-01", dx: "", precaution: "", alias: "", slots: [{ wd, time }], notes: [], evals: [], goals: [], consents: [] }; };
   const seedDb = (role, opt = {}) => new Promise((res, rej) => {
-    const seed = { settings: { role, joinedAt: "2026-10-01", instSkipDay: todayStr(), guideSeen: 1, rpGuideSeen: true, taTold: 1, aiConsent: true,
+    const seed = { settings: { role, joinedAt: "2026-10-01", instSkipDay: todayStr(), guideSeen: 1, tutorialDone: 1, rpGuideSeen: true, taTold: 1, aiConsent: true,
         tips: { home: 1, record: 1, done: 1 }, ...opt.settings,
         ...(opt.inst ? { inst: { org: { id: "o1", name: "테스트병원", kind: "hospital", ai_enabled: true, ai_basis: opt.basis || "org_notice", show_names: false, ai_tier: "basic", ...opt.org },
           session: { access: "t", refresh: "r", exp: Date.now() + 864e5, uid: "u1", email: "t@t.t" } } } : {}) },
