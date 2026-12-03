@@ -718,6 +718,10 @@
       <input id="setContact" placeholder="문의 (예: 치료실 내선 1234)" style="margin-top:8px">
       <p class="muted small" style="margin:6px 0 0">개인 휴대폰 번호보다 치료실 번호를 권해요.</p>
     </div>
+    <div class="field">치료기록 길이
+      <div class="seg" id="setRecLen" style="margin:6px 0 0"><button type="button" data-v="full">자세히 (묶음별 정리)</button><button type="button" data-v="short">간단 (몇 줄)</button></div>
+      <p class="muted small" style="margin:6px 0 0">자세히는 치료 내용·수행 수준·특이사항으로 나눠 써요. 짧은 기록을 쓰는 기관은 간단으로.</p>
+    </div>
     <label class="field">일지 문체·병원 양식 메모 (선택)<textarea id="setStyle" rows="3" placeholder="예: 개조식, '~함' 체로. O에는 평가점수 먼저."></textarea></label>
     <button class="btn primary block" id="btnSettingsClose">저장</button>
     <div class="field" style="margin-top:18px" hidden>백업 · 폰 교체
@@ -1468,8 +1472,45 @@ const ALL_FEES = () => { const seen = new Set(); return [...(FEES[role()] || [])
 const feesOf = (s) => ALL_FEES().filter((f) => s.log.fees.includes(f.id));
 const memoText = (s) => s.transcript.replace(/\[치료사 구술 메모\]\n?/g, "").trim();
 
+// 치료 항목을 누르기만 해도 기록에 들어가는 기본 문장 (초안 — 교수 검수 대상). 없는 항목은 "○○ 시행함".
+const BASE_SENT = {
+  OT: { "식사 훈련": "숟가락 쥐기·뜨기·입으로 가져가기 단계로 연습함", "옷 입기 훈련": "상·하의 입고 벗기를 단계별로 연습함", "위생·몸단장 훈련": "세면·양치·머리 빗기 동작을 연습함",
+    "상지 기능 훈련": "도달·쥐기·놓기 과제 중심으로 시행함", "소근육·손 기능 훈련": "집기·조작 과제 중심으로 시행함", "인지 훈련": "주의집중·기억 과제 중심으로 시행함",
+    "시지각 훈련": "시각 탐색·변별 과제 중심으로 시행함", "이동·전이 훈련": "침상↔의자 옮겨 앉기를 연습함" },
+  PT: { "보행 훈련": "평지 보행을 연습함", "균형 훈련": "앉은·선 자세 균형 유지와 체중 이동을 연습함", "매트 운동": "돌아눕기·일어나 앉기 등 침상 동작을 연습함",
+    "이동·전이 훈련": "침상↔휠체어 옮겨 앉기를 연습함", "근력 강화 운동": "약화된 근육군 중심으로 저항 운동을 시행함", "ROM 운동": "관절가동범위 유지·증진 운동을 시행함",
+    "스트레칭": "단축된 근육의 신장 운동을 시행함", "계단 훈련": "계단 오르내리기를 연습함" },
+  SLPA: { "이름대기 훈련": "그림·사물 이름대기 과제를 시행함", "따라말하기 훈련": "단어·문장 수준 따라말하기 과제를 시행함", "청각적 이해 훈련": "지시 따르기·예/아니오 질문 과제를 시행함",
+    "읽기·쓰기 훈련": "단어·문장 읽기와 쓰기 과제를 시행함", "문장 산출 훈련": "그림 설명·문장 만들기 과제를 시행함", "조음 훈련": "목표 음소를 단어·문장 수준에서 연습함",
+    "호흡·발성 훈련": "호흡 조절과 발성 지속을 연습함", "구강운동": "입술·혀·턱 운동을 시행함" },
+  POT: { "감각통합 활동": "전정·고유수용성 감각 입력 활동을 시행함", "소근육·손 기능 훈련": "집기·조작 놀이 과제를 시행함", "시지각 훈련": "모양 변별·따라 그리기 과제를 시행함",
+    "양손 협응 훈련": "양손 조작 과제를 시행함", "자조(식사·옷 입기) 훈련": "식사 도구 사용과 옷 입고 벗기를 단계별로 연습함", "쓰기 전 기술 훈련": "선 긋기·모양 그리기 과제를 시행함",
+    "놀이 참여 훈련": "차례 지키기·함께 놀기 과제를 시행함" },
+};
+const recFull = () => (db.settings.recLen || "full") === "full"; // 치료기록 길이: 자세히(기본) / 간단
+/** 자세히: ■ 묶음으로 나눈 기록. 자료가 없는 묶음은 통째로 뺀다. '목표 대비'·'다음 회기'는 AI가 정리할 때만 생긴다. */
+function composeFull(s) {
+  const l = s.log; const base = BASE_SENT[role()] || {}; const prev = history(s).at(-1)?.log;
+  const did = (l.acts || []).map(actLine); const react = []; const note = [];
+  const gaitDetail = l.pt && (l.pt.aid.length || l.pt.dist || l.pt.reps);
+  const items = l.items.filter((x) => !((x === "연하 훈련" || x === "삼킴 훈련" || x === "섭식·연하 훈련") && hasSwal(l.swal)) && !(x === "보행 훈련" && gaitDetail));
+  for (const x of items) { const lv = l.done?.[x];
+    did.push(`- ${x}${base[x] ? `: ${base[x]}` : " 시행함"}.${lv ? ` ${koA(lv)}.` : ""}`);
+    if (lv && prev?.done?.[x] && prev.done[x] !== lv) react.push(`- ${x}: ${koA(lv)} (지난 회기 ${koA(prev.done[x])})`); }
+  for (const t of [...swalLines(l.swal), ...ptLines(l.pt)]) (/^- (관찰|보행 관찰|통증|BP|HR|SpO2|Borg|⚠)/.test(t) ? react : did).push(t);
+  if (adlLine(l)) react.push(adlLine(l));
+  if (l.assist) react.push(role() === "SLPA" ? `- ${l.assist === "독립" ? "단서 없이 수행함" : `${koA(l.assist)} 수준에서 수행함`}` : `- 전반적으로 ${koA(l.assist)} 수준으로 수행함`);
+  if (l.response.length) react.push(`- 치료 중 ${l.response.join(", ")}`);
+  if (s.precaution?.trim()) note.push(`- 주의사항: ${s.precaution.trim()}`);
+  if (l.parentNote?.trim()) note.push(`- 보호자 안내: ${l.parentNote.trim()}`);
+  if (l.note.trim()) note.push(`- ${l.note.trim()}`);
+  const memo = memoText(s); if (memo) note.push(...memo.split(/\n+/).map((t) => `- ${t.trim()}`));
+  if (!did.length && !react.length && !(l.note.trim() || memo || l.parentNote?.trim())) return ""; // 주의사항만으로는 기록을 만들지 않는다
+  return [["치료 내용", did], ["수행 수준·반응", react], ["주의·특이사항", note]].filter(([, v]) => v.length).map(([t, v]) => `■ ${t}\n${v.join("\n")}`).join("\n\n");
+}
 /** 탭으로 고른 일지를 그대로 치료기록 글로 만든다 (AI 없이) */
 function composeRecord(s) {
+  if (recFull()) return composeFull(s);
   const l = s.log; const lines = [];
   lines.push(...(l.acts || []).map(actLine)); // 아동: 활동 + 시간 + 정반응·촉구·난이도·반응
   if (l.parentNote?.trim()) lines.push(`- 보호자 안내: ${l.parentNote.trim()}`);
@@ -1497,11 +1538,11 @@ function sessionText(s) {
   const pt = patientOf(s);
   const meta = (isCenter()
     ? [`구분: ${s.kind || "정규"}`, pt?.pay ? `결제: ${pt.pay}` : "", l.minutes ? `치료시간: ${l.minutes}분` : ""]
-    : [fees.length ? `수가: ${fees.map((f) => `${feeLabel(f)}${feeMinOf(l)[f.id] ? ` ${feeMinOf(l)[f.id]}분` : ""}`).join(", ")}` : "", l.minutes ? `치료시간: ${l.minutes}분${Object.keys(feeMinOf(l)).length > 1 ? " (합계)" : ""}` : ""]).filter(Boolean).join(" · ");
+    : [fees.length ? `수가: ${fees.map((f) => `${feeLabel(f)}${feeMinOf(l)[f.id] ? ` ${feeMinOf(l)[f.id]}분` : ""}`).join(", ")}` : "", l.minutes ? (Object.keys(feeMinOf(l)).length > 1 ? `합계 ${l.minutes}분` : fees.length === 1 && feeMinOf(l)[fees[0].id] ? "" : `치료시간: ${l.minutes}분`) : ""]).filter(Boolean).join(" · ");
   const body = recordText(s).trim();
   const soap = s.draft && Object.values(s.draft.soap).some((v) => v.trim())
     ? `\n[SOAP]\n${["S", "O", "A", "P"].map((k) => `${k}: ${sectionText(s, k)}`).join("\n")}` : "";
-  return [head, meta, body ? `치료내용:\n${body}` : "", evals.length && !soap ? `평가: ${evals.join(", ")}` : ""].filter(Boolean).join("\n") + soap;
+  return [head, meta, body ? (body.startsWith("■") ? `\n${body}` : `치료내용:\n${body}`) : "", evals.length && !soap ? `평가: ${evals.join(", ")}` : ""].filter(Boolean).join("\n") + soap;
 }
 /** EMR의 S·O·A·P 칸에 하나씩 붙여 넣을 수 있게 항목별 글을 만든다 */
 function sectionText(s, k) {
@@ -1579,7 +1620,7 @@ function sessionContext(s) {
 
 /** 일지와 메모로 회기 치료기록을 만든다 */
 async function draftRecord(s) {
-  const r = await relay("record", { role: role(), text: `${sessionContext(s)}\n\n오늘 회기 치료기록을 만드세요.` }, false, s.pid);
+  const r = await relay("record", { role: role(), detail: recFull() ? "full" : "short", text: `${sessionContext(s)}\n\n오늘 회기 치료기록을 만드세요.` }, false, s.pid);
   if (s.finalized) return; // 기다리는 사이 치료사가 직접 완료했다
   s.rec = { text: r.record, questions: r.questions || [], answers: {} };
   s.finalized = false;
@@ -1588,7 +1629,7 @@ async function draftRecord(s) {
 /** 질문에 답한 내용을 반영해 기록을 마무리한다 */
 async function answerRecord(s) {
   const qa = s.rec.questions.map((q) => `Q: ${q.question}\nA: ${s.rec.answers[q.id] || "(답 없음 - 해당 내용은 빼고 작성)"}`).join("\n\n");
-  const r = await relay("record", { role: role(), text: `${sessionContext(s)}\n\n<이전 기록>\n${s.rec.text}\n</이전 기록>\n\n<치료사 답변>\n${qa}\n</치료사 답변>\n\n답변을 반영해 오늘 회기 치료기록을 마무리하세요.` }, false, s.pid);
+  const r = await relay("record", { role: role(), detail: recFull() ? "full" : "short", text: `${sessionContext(s)}\n\n<이전 기록>\n${s.rec.text}\n</이전 기록>\n\n<치료사 답변>\n${qa}\n</치료사 답변>\n\n답변을 반영해 오늘 회기 치료기록을 마무리하세요.` }, false, s.pid);
   s.rec = { text: r.record, questions: [], answers: {} };
   completeRecord(s);
 }
@@ -2328,8 +2369,8 @@ const SWAL = {
   famount: ["맛보기", "1/4", "1/2", "3/4", "전량"],
 };
 const SWAL_ONE = ["place", "smin", "diet", "liquid", "iddsi", "ftool", "famount"]; // 하나만 고르는 항목
-function swalOf(s) { const w = (s.log.swal ||= { stimOn: false, place: "", ch1: "", ch2: "", smin: "", task: [], oral: [], diet: "", liquid: "", strategy: [], signs: [] }); w.iddsi ??= ""; w.ftool ??= ""; w.famount ??= ""; w.food ??= ""; return w; }
-const hasSwal = (w) => !!w && (w.stimOn || w.oral.length || w.diet || w.liquid || w.strategy.length || w.signs.length || w.iddsi || w.food || w.ftool);
+function swalOf(s) { const w = (s.log.swal ||= { stimOn: false, place: "", ch1: "", ch2: "", smin: "", task: [], oral: [], diet: "", liquid: "", strategy: [], signs: [] }); w.iddsi ??= ""; w.ftool ??= ""; w.famount ??= ""; w.food ??= ""; w.feed ??= false; return w; }
+const hasSwal = (w) => !!w && (w.stimOn || w.feed || w.oral.length || w.diet || w.liquid || w.strategy.length || w.signs.length || w.iddsi || w.food || w.ftool);
 const showSwal = (s) => ["OT", "SLPA", "POT"].includes(role()) && (s.log.fees.includes("swallow") || s.log.fees.includes("slp_swallow") || s.log.items.includes("연하 훈련") || s.log.items.includes("삼킴 훈련") || s.log.items.includes("섭식·연하 훈련") || hasSwal(s.log.swal));
 /** 연하치료 내용을 치료기록 문장으로 */
 function swalLines(w) {
@@ -2337,9 +2378,10 @@ function swalLines(w) {
   const out = [];
   if (w.stimOn) {
     const amp = [w.ch1 && `ch1 ${w.ch1}mA`, w.ch2 && `ch2 ${w.ch2}mA`].filter(Boolean).join(" / ");
-    out.push(`- VitalStim 전기자극 연하치료${w.smin ? ` ${w.smin}분` : ""} 시행함${[w.place && `전극 ${w.place}`, amp].filter(Boolean).length ? ` (${[w.place && `전극 ${w.place}`, amp].filter(Boolean).join(", ")})` : ""}`);
-    if (w.task.length) out.push(`- 자극 중 ${w.task.join(", ")} 시행함`);
+    const det = [w.place && `전극 ${w.place}`, amp].filter(Boolean).join(", ");
+    out.push(`- VitalStim 전기자극${w.smin ? ` ${w.smin}분` : ""} 적용${det ? `(${det})` : ""}${w.task.length ? `, 자극 중 ${w.task.join(", ")} 시행함` : "함"}`);
   }
+  if (w.feed) out.push("- 직접 식이 훈련 시행함");
   if (w.oral.length) out.push(`- ${w.oral.join(", ")} 시행함`);
   if (w.iddsi || w.food || w.ftool || w.famount) out.push(`- 섭식: ${[w.iddsi && `IDDSI ${w.iddsi}`, w.food, w.ftool, w.famount && `${w.famount} 섭취`].filter(Boolean).join(" · ")}`);
   if (w.diet || w.liquid) out.push(`- 식이: ${[w.diet, w.liquid && `액체 ${w.liquid}`].filter(Boolean).join(", ")}`);
@@ -2364,12 +2406,16 @@ function adlCard(s) {
 }
 function swalCard(s) {
   if (!showSwal(s)) return "";
-  const w = swalOf(s);
+  const w = swalOf(s); const more = secOpen.swalMore ?? isKid(); renderedAcc.swalMore = more; // 아동 섭식은 원래대로 펼쳐 둔다
   const row = (k, title) => `<b style="display:block;margin-top:14px">${title}</b><div class="chips" style="margin-top:8px">${SWAL[k].map((v) => {
     const on = SWAL_ONE.includes(k) ? w[k] === v : w[k].includes(v);
     return `<button class="chip ${on ? "on" : ""}" data-swal="${k}" data-v="${esc(v)}">${esc(k === "smin" ? `${v}분` : v)}</button>`;
   }).join("")}</div>`;
   return `<div class="card"><div class="row"><b>${isKid() ? "섭식·연하" : "연하치료"}</b><span class="spacer"></span><span class="muted small">고른 내용이 기록에 들어가요</span></div>
+    ${isKid() ? "" : `<div class="chips" style="margin-top:10px;flex-wrap:wrap">${[["stim", "⚡ 전기자극만", w.stimOn && !w.task.length], ["stimSw", "⚡ 전기자극 + 침 삼키기", w.stimOn && w.task.includes("침 삼키기")], ["feed", "직접 식이 훈련", w.feed]]
+      .map(([k, t, on]) => `<button class="chip ${on ? "on" : ""}" data-swalp="${k}" style="height:48px;font-size:15px">${t}</button>`).join("")}</div>
+      <p class="muted small" style="margin:6px 0 0">누르기만 해도 기록에 들어가요. 전극·강도·식이 단계·관찰은 아래 <b>상세</b>에서 필요할 때만.</p>`}
+    <details class="pt-sec" data-acc="swalMore" ${more ? "open" : ""}><summary><b>상세</b> <span class="muted small">전극·강도·운동·식이·관찰</span></summary>
     <button class="chip ${w.stimOn ? "on" : ""}" data-swal="stimOn" style="margin-top:10px">⚡ VitalStim 전기자극 ${w.stimOn ? "시행함" : "시행"}</button>
     ${w.stimOn ? `${row("place", "전극 위치")}
       <b style="display:block;margin-top:14px">강도 (mA)</b>
@@ -2380,6 +2426,7 @@ function swalCard(s) {
     <input data-swalf="food" value="${esc(w.food)}" placeholder="어떤 음식 (예: 바나나 으깬 것, 요거트)" style="margin-top:8px">
     ${row("ftool", "도구·방법")}${row("famount", "섭취량")}
     ${isKid() ? "" : `${row("diet", "식이 형태")}${row("liquid", "액체")}`}${row("strategy", "자세·보상 전략")}${row("signs", "관찰·반응")}
+    </details>
   </div>`;
 }
 const RESPONSE = ["협조적", "동기 높음", "피로 호소", "통증 호소", "집중 저하", "불안감 보임"];
@@ -2736,11 +2783,11 @@ function renderSheetInner() {
     body = `
       ${doneCard(s)}
       ${prev && !s.finalized ? `<button class="btn block prev-btn" data-x="logPrev" style="margin-bottom:10px">${icon("retry", 18)}지난 회기(${esc(prev.day.slice(5))})와 같게 채우기 <span class="muted small" style="font-weight:600">→ 달라진 점만 적기</span></button>` : ""}
-      ${kindCard(s)}${fees.length ? acc("fee", "수가", l.fees.length ? `${esc(feesOf(s).map((f) => f.name).join(" · "))} ✓` : "눌러서 고르기", `<span class="muted small">수가 누르고 → 아래에서 시간 누르면 치료 하나가 들어가요. 다음 수가를 누르면 새 치료가 이어져요.</span>
+      ${kindCard(s)}${fees.length ? acc("fee", "수가", l.fees.length ? `${esc(feesOf(s).map((f) => f.name).join(" · "))} ✓` : "눌러서 고르기", `<span class="muted small">수가를 누르면 기준 시간이 바로 들어가요. 시간이 다르면 목록의 시간을 눌러 고쳐요 — 고친 값은 그 수가의 내 기본 시간으로 기억해요.</span>
         ${[...new Set(fees.map((f) => f.group || ""))].map((g) => `${g ? `<p class="muted small" style="margin:10px 0 0;font-weight:700">${esc(g)}</p>` : ""}
           <div class="chips" style="margin-top:8px">${fees.filter((f) => (f.group || "") === g).map((f) => `<button class="chip ${l.fees.includes(f.id) ? "on" : ""}" data-log="fees" data-v="${f.id}">${esc(f.name)}${f.noCode ? "" : ` <span style="opacity:.6;font-weight:600">${f.id}</span>`}</button>`).join("")}</div>`).join("")}
         ${l.fees.length ? `<div class="fee-list">${l.fees.map((id, n) => { const f = fees.find((x) => x.id === id); const m = feeMinOf(l)[id]; const active = (l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1)) === id;
-            return `<button class="fee-item ${active ? "active" : ""}" data-feesel="${id}"><span class="n">${n + 1}</span><span class="spacer">${esc(f?.name || id)}</span><b>${m ? `${esc(m)}분` : `<span class="muted">시간 ↓</span>`}</b></button>`; }).join("")}
+            return `<button class="fee-item ${active ? "active" : ""}" data-feesel="${id}"><span class="n">${n + 1}</span><span class="spacer">${esc(f?.name || id)}</span><b>${m ? `${esc(m)}분 ✎` : `<span class="muted">시간 넣기</span>`}</b></button>`; }).join("")}
           ${l.minutes ? `<p class="muted small" style="margin:6px 0 0;text-align:right">합계 ${esc(l.minutes)}분</p>` : ""}</div>` : ""}
         <div class="fee-note ${warns.length ? "warn" : ""}">${warns.length ? `⚠ ${esc(warns[0])}${warns.length > 1 ? ` (외 ${warns.length - 1}건)` : ""}`
           : feesOf(s).length ? esc(feesOf(s).map((f) => `${f.name}: ${f.rule}`).join(" · ")) + (l.minutes ? "" : " · 시간을 넣으면 기준에 맞는지 확인해요")
@@ -2934,7 +2981,7 @@ $("#sheet").addEventListener("input", (e) => {
   if (t.dataset.swalf) { swalOf(s)[t.dataset.swalf] = t.value.trim(); refreshRecordBox(s); save(); }
   if (t.dataset.logf) {
     const l = s.log;
-    if (t.dataset.logf === "minutes" && l.fees.length && !isCenter()) { const fid = l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1); const fm = feeMinOf(l); if (t.value.trim()) fm[fid] = t.value.trim(); else delete fm[fid]; sumFeeMin(l); }
+    if (t.dataset.logf === "minutes" && l.fees.length && !isCenter()) { const fid = l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1); const fm = feeMinOf(l); if (t.value.trim()) { fm[fid] = t.value.trim(); if (+fm[fid] > 0) (db.settings.feeMine ||= {})[fid] = fm[fid]; } else delete fm[fid]; sumFeeMin(l); }
     else l[t.dataset.logf] = t.value;
     if (!s.finalized && s.status !== "busy") settle(s); refreshRecordBox(s); save();
   }
@@ -2989,6 +3036,15 @@ $("#sheet").addEventListener("click", (e) => {
     if (k === "stairs") p.stairs = !p.stairs;
     else if (PTD_ONE.includes(k)) p[k] = p[k] === v ? "" : v;
     else p[k] = p[k].includes(v) ? p[k].filter((x) => x !== v) : [...p[k], v];
+    if (!s.finalized && s.status !== "busy") settle(s);
+    save(); renderSheet(); renderSummary(); return;
+  }
+  if (b.dataset.swalp) { // 연하 큰 버튼: 기본 문장이 바로 들어간다 (자극 시간은 20분을 기본으로, 상세에서 고친다)
+    const w = swalOf(s); const k = b.dataset.swalp;
+    if (k === "feed") w.feed = !w.feed;
+    else { const sw = k === "stimSw"; const on = w.stimOn && (sw ? w.task.includes("침 삼키기") : !w.task.length);
+      if (on) { w.stimOn = false; w.task = w.task.filter((x) => x !== "침 삼키기"); }
+      else { w.stimOn = true; w.smin ||= "20"; w.task = sw ? [...new Set([...w.task, "침 삼키기"])] : []; } }
     if (!s.finalized && s.status !== "busy") settle(s);
     save(); renderSheet(); renderSummary(); return;
   }
@@ -3082,24 +3138,28 @@ $("#sheet").addEventListener("click", (e) => {
     if (p) p.side = v; else s.side = v;
     recalc(s); save(); renderSheet(); return;
   }
-  if (b.dataset.feesel) { s.feeActive = b.dataset.feesel; save(); renderSheet(); return; }
+  if (b.dataset.feesel) { s.feeActive = b.dataset.feesel; secOpen.time = true; save(); renderSheet(); $('#sheet details[data-acc="time"]')?.scrollIntoView({ block: "nearest" }); return; } // 목록의 시간을 누르면 시간 고치는 칸이 열린다
   if (b.dataset.adl) { const a = adlOf(s); a[b.dataset.adl] = a[b.dataset.adl] === b.dataset.v ? "" : b.dataset.v; if (!s.finalized && s.status !== "busy") settle(s); save(); renderSheet(); renderSummary(); return; }
   if (b.dataset.log) { // 시간·보조 수준은 하나만, 수가·중재·반응은 여러 개
     const l = s.log; const k = b.dataset.log; const v = b.dataset.v;
     if (k === "items") { // 새로 한 치료: 누르는 즉시 기록에 들어가고, 팝업에서 보조 수준을 더한다
-      if (!l.items.includes(v)) { l.items.push(v); if (!s.finalized && s.status !== "busy") settle(s); save(); }
+      if (!l.items.includes(v)) { l.items.push(v); if (!s.finalized && s.status !== "busy") settle(s);
+        const pv = history(s).at(-1)?.log?.done?.[v]; // 지난 회기 수준을 기본값으로 — 바뀐 날만 다시 눌러 고친다
+        if (pv && assistList().includes(pv)) { (l.done ||= {})[v] = pv; pickFor = null; save(); refreshRecordBox(s); renderSheet(); toast(`지난 회기와 같은 '${koA(pv)}'로 넣었어요 · 바꾸려면 한 번 더 눌러요`); return; }
+        save(); }
       pickFor = pickFor === v ? null : v; refreshRecordBox(s); renderSheet(); return;
     }
     if (k === "minutes" && l.fees.length && !isCenter()) { // 활성 수가(마지막에 누른 수가)에 시간을 붙인다
       const fid = l.fees.includes(s.feeActive) ? s.feeActive : l.fees.at(-1); const fm = feeMinOf(l);
-      fm[fid] = String(fm[fid]) === v ? "" : v; if (!fm[fid]) delete fm[fid]; sumFeeMin(l);
+      fm[fid] = String(fm[fid]) === v ? "" : v; if (!fm[fid]) delete fm[fid]; else (db.settings.feeMine ||= {})[fid] = v; sumFeeMin(l);
     } else if (k === "minutes" || k === "assist") l[k] = String(l[k]) === v ? "" : v;
     else if (k === "fees") {
       if (l.fees.includes(v)) { l.fees = l.fees.filter((x) => x !== v); delete feeMinOf(l)[v]; s.feeActive = l.fees.at(-1) || ""; sumFeeMin(l); }
       else { // 수가마다 기준 시간이 정해져 있어 자동으로 채운다. 다르면 치료 시간을 펼쳐 바꾼다
         l.fees = [...l.fees, v]; s.feeActive = v;
         const f = (FEES[role()] || []).find((x) => x.id === v); const fm = feeMinOf(l);
-        if (f?.min && !fm[v]) { fm[v] = String(f.min); sumFeeMin(l); }
+        const m0 = db.settings.feeMine?.[v] || f?.min; // 내가 고쳐 둔 시간이 있으면 그것부터
+        if (m0 && !fm[v]) { fm[v] = String(m0); sumFeeMin(l); }
       }
     } else l[k] = l[k].includes(v) ? l[k].filter((x) => x !== v) : [...l[k], v];
     if (!s.finalized && s.status !== "busy") settle(s);
@@ -5483,7 +5543,7 @@ function pastCard(p) {
   const past = sessionsOf(p).filter(({ s }) => s.finalized).reverse();
   return `<div class="card"><b>지난 기록</b> <span class="muted small">${past.length}회기 · 누르면 펼쳐요</span>
     ${past.slice(0, pastShow).map(({ day, s }) => `<details class="past"><summary><b>${md(day)}(${WD[weekday(day)]})</b> <span class="muted small">${esc(isCenter() ? s.kind || "정규" : feesOf(s).map((f) => f.name).join("·"))}</span>
-        <div class="small muted" style="margin-top:2px">${esc((recordText(s).split("\n")[0] || "").replace(/^- /, "").slice(0, 60))}</div></summary>
+        <div class="small muted" style="margin-top:2px">${esc((recordText(s).split("\n").find((x) => x.trim() && !x.startsWith("■")) || "").replace(/^- /, "").slice(0, 60))}</div></summary>
       <pre class="day-text" style="padding:8px 0 0;max-height:none">${esc(pastText(day, s))}</pre>
       <button class="btn" data-copypast="${day}|${s.id}" style="height:34px;padding:0 12px;font-size:13px">${icon("copy", 15)}복사</button></details>`).join("")
       || `<p class="muted small" style="margin:8px 0 0">기록을 완료하면 여기에 날짜별로 쌓여요.</p>`}
@@ -5820,6 +5880,7 @@ function openSettings() {
   $("#tax33").checked = !!db.settings.tax33;
   paintRole();
   $("#setStyle").value = db.settings.style || "";
+  for (const x of $("#setRecLen").children) x.classList.toggle("on", x.dataset.v === (db.settings.recLen || "full"));
   $("#backupPw").value = ""; paintBackup(); paintLock(); paintStudent(); paintConsent(); paintInst();
   if (!$("#dlgSettings").open) $("#dlgSettings").showModal();
 }
@@ -5857,8 +5918,9 @@ $("#centerRows").onclick = (e) => { const b = e.target.closest("[data-cdel]"); i
 $("#lockAfter").onclick = (e) => { const b = e.target.closest("[data-la]"); if (b) { db.settings.lockAfter = +b.dataset.la; save(); paintLock(); } };
 $("#payOther").oninput = (e) => { draftPay = Number(e.target.value.replace(/[^0-9]/g, "")) || 0; paintRole(); };
 $("#dlgSettings").addEventListener("click", (e) => { if (e.target === $("#dlgSettings")) $("#dlgSettings").close(); });
+$("#setRecLen").onclick = (e) => { const b = e.target.closest("button"); if (b) for (const x of $("#setRecLen").children) x.classList.toggle("on", x === b); };
 $("#btnSettingsClose").onclick = () => {
-  Object.assign(db.settings, { role: draftRole, style: $("#setStyle").value.trim(), payRate: draftPay, tax33: $("#tax33").checked,
+  Object.assign(db.settings, { role: draftRole, recLen: $("#setRecLen .on")?.dataset.v || "full", style: $("#setStyle").value.trim(), payRate: draftPay, tax33: $("#tax33").checked,
     centers: draftCenters.filter((c) => c.name.trim()).map((c) => ({ id: c.id, name: c.name.trim(), rate: Number(String(c.rate).replace(/[^0-9]/g, "")) || 0 })),
     dayStart: $("#setStart").value || "09:00", dayEnd: $("#setEnd").value || workHours().end, slotStep: draftStep, lunch: $("#setLunch").checked,
     guide: { place: $("#setPlace").value.trim(), contact: $("#setContact").value.trim() } });
