@@ -6780,10 +6780,18 @@ function tourPrev() {
   if (tour.i === 0) { if (Date.now() - (tour.skipAt || 0) < 2500) tourEnd(false); else { tour.skipAt = Date.now(); toast("한 번 더 누르면 튜토리얼을 건너뛰어요"); } return; }
   tour.i--; tourPaint();
 }
-$("#tour").onclick = (e) => { // 화면 아무 곳이나 눌러도 다음
-  const a = e.target.closest("[data-t]")?.dataset.t;
-  if (a === "skip" || a === "done") tourEnd(false); else if (a === "keep") tourEnd(true); else if (a === "prev") tourPrev(); else if (tour && !(tour.i === 0 && !a) && !TOUR[tour.i].last) tourNext();
-};
+function tourAct(a) {
+  if (a === "skip" || a === "done") tourEnd(false); else if (a === "keep") tourEnd(true); else if (a === "prev") tourPrev(); else if (a === "next") tourNext();
+}
+// 튜토리얼 중에는 튜토리얼 버튼(다음·이전·건너뛰기)만 눌린다. 시트·환자 카드(showModal)가 열리면 브라우저가 그 밖의 층(#tour)을
+// 누를 수 없게 만들어 탭이 아래 화면으로 빠지므로, 문서 맨 앞에서 모두 가로채고 좌표로 어느 버튼인지 찾는다.
+addEventListener("click", (e) => {
+  if (!tour) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const hit = [...$("#tour").querySelectorAll("[data-t]")].find((b) => { const r = b.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+  if (hit) tourAct(hit.dataset.t);
+}, true);
+for (const ev of ["mousedown", "touchmove", "wheel"]) addEventListener(ev, (e) => { if (tour && e.cancelable) e.preventDefault(); }, { capture: true, passive: false }); // 아래 화면에 커서가 들어가거나 밀리지 않게
 addEventListener("resize", () => { if (tour && !tour.busy) tourPaint(); });
 
 let guideAt = 0;
