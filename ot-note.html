@@ -1024,6 +1024,7 @@ const SLPA_ASSIST = ["독립", "자가수정", "음소 단서", "의미 단서",
 const SLPA_RESPONSE = ["협조적", "동기 높음", "피로 호소", "좌절감 보임", "보속 반응", "반응 지연", "자가수정 시도", "집중 저하"];
 const assistList = () => (isKid() ? KID_ASSIST : role() === "SLPA" ? SLPA_ASSIST : ASSIST);
 const responseList = () => (isKid() ? KID_RESPONSE : role() === "SLPA" ? SLPA_RESPONSE : RESPONSE);
+const onsetWord = () => (isKid() ? "진단·수술일" : "발병·수술일"), admitWord = () => (isKid() ? "시작일" : "입원일");
 const assistWord = () => (isKid() ? "촉구" : role() === "SLPA" ? "단서" : "보조");
 const minutesList = () => (isCenter() ? [40, 50] : MINUTES);
 const won = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
@@ -1054,8 +1055,9 @@ function nextMakeup(pid) {
   return null;
 }
 /** 아동 활동 한 줄: "- T스윙 5분: 웃으며 '또' 요구함" */
+const promptWord = (x) => (KID_ASSIST.includes(x) ? x : `${x} 촉구`); // 활동 칩("언어") → 수준 이름("언어 촉구"), 독립·모델링은 그대로
 const actLine = (a) => { // 아동 활동 한 줄: 이름 시간: 정반응/시도 · 촉구 · 난이도 · 반응
-  const bits = [a.try ? `정반응 ${a.ok || 0}/${a.try}회` : a.ok ? `정반응 ${a.ok}회` : "", a.prompt ? `${a.prompt} 촉구` : "", a.level ? `난이도 ${a.level}` : "", a.tags?.length ? a.tags.join("·") : "", a.note?.trim() || ""].filter(Boolean);
+  const bits = [a.try ? `정반응 ${a.ok || 0}/${a.try}회` : a.ok ? `정반응 ${a.ok}회` : "", a.prompt ? promptWord(a.prompt) : "", a.level ? `난이도 ${a.level}` : "", a.tags?.length ? a.tags.join("·") : "", a.note?.trim() || ""].filter(Boolean);
   return `- ${a.name}${a.min ? ` ${a.min}분` : ""}${bits.length ? `: ${bits.join(", ")}` : " 시행함"}`;
 };
 const ACT_PROMPTS = ["독립", "언어", "제스처", "모델링", "부분 신체", "전체 신체"];
@@ -2788,7 +2790,7 @@ function renderSheetInner() {
   const p = patientOf(s);
   // 임상 순서대로: 평가 → SOAP → 치료기록 → 보고서. 평가·SOAP은 가끔, 치료기록은 매일이라 기본 탭은 치료기록.
   const tabs = [["record", "치료기록", "edit"], ["eval", `평가${s.tools.length ? ` ${s.tools.length}` : ""}`, "ruler"], ["soap", "SOAP", "doc"], ["report", "보고서", "report"]];
-  const AREA_HEAD = { record: ["Record", "치료기록", "수가와 치료를 누르면 글이 돼요"], eval: ["Assessment", "평가", "평가한 날만 · 도구 이름과 점수"], soap: ["SOAP note", "SOAP", "평가가 있으면 자동으로 채워져요 · 케이스 스터디용"] };
+  const AREA_HEAD = { record: ["Record", "치료기록", isCenter() ? "활동과 반응을 누르면 글이 돼요" : "수가와 치료를 누르면 글이 돼요"], eval: ["Assessment", "평가", "평가한 날만 · 도구 이름과 점수"], soap: ["SOAP note", "SOAP", "평가가 있으면 자동으로 채워져요 · 케이스 스터디용"] };
   $("#sheet").dataset.area = sheetTab;
   $("#sheet").innerHTML = `
     <div class="full-head"><div class="wrap row">
@@ -3618,7 +3620,7 @@ const MCID = {
   FGA: { value: 4.2, type: "MDC", src: "Lin 2010 · 뇌졸중" },
   DGI: { value: 4, type: "MDC", src: "Lin 2010 · 뇌졸중" },
 };
-const mcidOf = (name) => MCID[name] || MCID[baseName(name)] || null;
+const mcidOf = (name) => isKid() ? null : MCID[name] || MCID[baseName(name)] || null;
 /** 이 환자에게 쓸 기준. 악력처럼 손상측에만 해당하는 기준은 손상측 줄에만 쓴다. */
 function mcidFor(p, name) {
   const m = mcidOf(name); if (!m) return null;
@@ -3764,7 +3766,7 @@ function superviseCard(p) {
 let hoBusy = "", hoView = null; // hoView: { pid, kind, editing }
 const hoLabel = (k) => (k === "compare" ? "치료 전후 비교" : `${endWord()} 후 주의사항`);
 const hoTitle = (k) => (k === "compare" ? "치료 전후 변화 안내" : `${endWord()} 후 생활 안내`);
-const LOWER_BETTER = /NRS|VAS|MAS|ODI|NDI|SPADI|mRS|PAS|CDR|GDS|TUG|WOMAC/; // 낮을수록 좋은 도구
+const LOWER_BETTER = /(^|[^A-Za-z])(NRS|VAS|MAS|ODI|NDI|SPADI|mRS|PAS|CDR|S?GDS|TUG|WOMAC|CBCL|CDI 2|RCMAS|ARS|PSI|CARS|SRS|SPM)(?![A-Za-z])/; // 낮을수록 좋은 도구. 낱말 단위로 본다(MASA·K-WPPSI·K M-B CDI는 해당 없음)
 const NO_DIR = /^(HR|BP|SpO2|Borg)/;
 /** 도구별 처음 점수와 마지막 점수 (기록 그대로) */
 function scoreRows(p) {
@@ -4035,7 +4037,7 @@ function prPages(p, kind) {
   const first = done[0]?.day || p.since, last = p.dischargedAt || done.at(-1)?.day || today();
   const weeks = Math.max(1, Math.round((new Date(last) - new Date(first)) / 6048e5));
   const title = kind === "end" ? `${endWord()} 보고서` : isCenter() ? "치료 경과 보고서" : "재활 경과 보고서";
-  const A = kind === "end" && !isCenter() ? "입원 때" : "처음", B = kind === "end" ? `${endWord()} 때` : "최근"; // 평가 비교표의 두 칸
+  const A = kind === "end" && !isKid() ? "입원 때" : "처음", B = kind === "end" ? `${endWord()} 때` : "최근"; // 평가 비교표의 두 칸
   const card = (ico, t, sub, body, cls = "") => `<div class="pr-card ${cls}"><h3>${prIco(ico)}${t}${sub ? `<small>${sub}</small>` : ""}</h3><div class="pr-c">${body}</div></div>`;
   const check = (x, box) => `<div class="pr-check"><i class="${box ? "pr-box" : "pr-ck"}">${box ? "" : "✓"}</i><div>${x}</div></div>`;
   const pill = (x) => { // 변화량은 기록한 숫자의 차이만. 좋아진 방향을 아는 도구만 '좋아졌어요'를 붙인다
@@ -4053,7 +4055,7 @@ function prPages(p, kind) {
     return `<div class="pr-bar"><b>${esc(x.name)}<small>${about(x)}</small></b><span><u><i class="a" style="width:${w(va)}%"></i></u><em>${esc(x.a.v)}</em></span><span><u><i class="b" style="width:${w(vb)}%"></i></u><em class="b">${esc(x.b.v)}</em></span></div>`; }).join("");
   const absent = sessionsOf(p).filter(({ s }) => s.status === "absent").length;
   const order = assistList(); const cue = isKid() ? "촉구" : role() === "SLPA" ? "단서" : "보조";
-  const key = (s, n) => s.log.done?.[n] || s.log.assist || ""; // 항목별로 적은 수준이 있으면 그것, 없으면 그 회기 전체 수준
+  const key = (s, n) => { const a = (s.log.acts || []).find((x) => x.name === n); return a ? (a.prompt ? promptWord(a.prompt) : "") : s.log.done?.[n] || s.log.assist || ""; }; // 항목별로 적은 수준이 있으면 그것, 없으면 그 회기 전체 수준
   const lv = (k) => (PR_LEVEL[k] ? `<b>${PR_LEVEL[k][0]}</b><small>${PR_LEVEL[k][1]}</small>` : "기록 없음");
   const step = (a, b) => { // 앱의 수준 목록에서 몇 칸 움직였는지만 센다. 언어치료 단서는 차례가 정해진 척도가 아니라 세지 않는다
     const i = order.indexOf(a), j = order.indexOf(b); if (i < 0 || j < 0) return "–"; if (i === j) return `<i class="pr-pill">유지</i>`;
@@ -4297,11 +4299,11 @@ function reportAuto(p, t, noGoal) {
   const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || "");
   const from = isDate(p.admit) && (!done[0] || p.admit <= done[0].day) ? p.admit : done[0]?.day || p.since; // 입원일(시작일)이 있으면 거기서부터
   const weekly = (p.active ? p.slots : p.lastSlots || []).length;
-  const level = isCenter() ? "촉구" : "보조";
+  const level = assistWord();
   const L = [`[${reportName(t)}] 작성일 ${today()}`,
     `- 진단명: ${p.dx || "[확인 필요]"}`,
-    p.onset ? `- 발병·수술일: ${p.onset}` : "",
-    p.admit ? `- ${isCenter() ? "시작일" : "입원일"}: ${p.admit}` : "",
+    p.onset ? `- ${onsetWord()}: ${p.onset}` : "",
+    p.admit ? `- ${admitWord()}: ${p.admit}` : "",
     p.cc ? `- 주호소(의뢰 시): ${p.cc}` : "",
     p.pmh ? `- 과거력: ${p.pmh}` : "",
     `- 치료 기간: ${from} ~ ${t === "종결" ? p.dischargedAt || today() : "현재"} · 기록한 회기 ${done.length}회${weekly ? ` · 주 ${weekly}회` : ""}`].filter(Boolean);
@@ -4507,9 +4509,9 @@ function renderCard() {
         ${PERSONAL ? "" : `<label class="fl">이름 · 이 기기 안에만 저장돼요</label><input data-pf="name" value="${esc(nameOf(p))}" maxlength="30" ${namesOn() ? "" : `disabled placeholder="${esc(nameHint().split(".")[0])}"`}>`}
         <label class="fl">진단명</label><input data-pf="dx" value="${esc(p.dx || "")}">
         <div class="row" style="gap:8px;align-items:flex-end">
-          <div style="flex:1;min-width:0"><label class="fl">발병·수술일</label><input data-pf="onset" type="date" max="${today()}" value="${isYmd(p.onset) ? p.onset : ""}"></div>
-          <div style="flex:1;min-width:0"><label class="fl">${isCenter() ? "시작일" : "입원일"}</label><input data-pf="admit" type="date" max="${today()}" value="${isYmd(p.admit) ? p.admit : ""}"></div></div>
-        ${isYmd(p.onset) && isYmd(p.admit) && p.onset > p.admit ? `<p class="small" style="margin:6px 0 0;color:var(--warn);font-weight:700">⚠ 발병·수술일이 ${isCenter() ? "시작일" : "입원일"}보다 늦어요. 날짜를 확인해 주세요.</p>` : ""}
+          <div style="flex:1;min-width:0"><label class="fl">${onsetWord()}</label><input data-pf="onset" type="date" max="${today()}" value="${isYmd(p.onset) ? p.onset : ""}"></div>
+          <div style="flex:1;min-width:0"><label class="fl">${admitWord()}</label><input data-pf="admit" type="date" max="${today()}" value="${isYmd(p.admit) ? p.admit : ""}"></div></div>
+        ${isYmd(p.onset) && isYmd(p.admit) && p.onset > p.admit ? `<p class="small" style="margin:6px 0 0;color:var(--warn);font-weight:700">⚠ ${onsetWord()}이 ${admitWord()}보다 늦어요. 날짜를 확인해 주세요.</p>` : ""}
         ${[p.admit, p.onset].some((v) => v && !isYmd(v)) ? `<p class="muted small" style="margin:4px 0 0">이전에 글로 적은 값: ${esc([p.admit, p.onset].filter((v) => v && !isYmd(v)).join(" · "))} — 달력에서 고르면 바뀌어요</p>` : ""}
         <label class="fl">주호소 (의뢰 시 호소)</label><input data-pf="cc" value="${esc(p.cc || "")}">
         <label class="fl">과거력·기저질환</label><input data-pf="pmh" value="${esc(p.pmh || "")}" placeholder="예: 고혈압, 당뇨">
@@ -5438,7 +5440,7 @@ function chartApply() {
   const d = ensureDraft(s);
   const add = (k, v) => { if (!v) return; d.soap[k] = d.soap[k]?.trim() ? `${d.soap[k].trimEnd()}\n${v}` : v; };
   add("S", [cc && `[주호소] ${cc}`, so].filter(Boolean).join("\n"));
-  add("O", [onset && `- 발병·수술일: ${onset}`, o, meds && `- 관련 약: ${meds}`].filter(Boolean).join("\n"));
+  add("O", [onset && `- ${onsetWord()}: ${onset}`, o, meds && `- 관련 약: ${meds}`].filter(Boolean).join("\n"));
   if (r.unclear?.trim()) add("O", r.unclear.trim());
   save(); $("#dlgChart").close(); chartJob = null; renderSheet(); renderSummary();
   toast("진단명·주의사항·SOAP의 S/O에 넣었어요. 확인 필요 표시를 봐 주세요");
@@ -5458,7 +5460,7 @@ function renderChartDlg() {
     const r = j.result;
     const f = (k, t, rows = 2) => `<label class="field" style="margin:10px 0 0">${t}<textarea data-ck="${k}" rows="${rows}">${esc(r[k] || "")}</textarea></label>`;
     body = `<p class="small" style="margin:0"><b>③ 확인하고 넣기.</b> 고쳐도 돼요. 진단명·주의사항은 ${who()} 정보에, 나머지는 SOAP의 S/O에 들어가요.</p>
-      ${f("dx", "진단명", 1)}${f("onset", "발병·수술일", 1)}${f("precaution", "주의사항", 1)}${f("cc", "주호소 · 의뢰 사유 (S)")}${f("s", "주관적 정보 (S)")}${f("o", "객관적 정보 (O)", 4)}${f("meds", "관련 약", 1)}
+      ${f("dx", "진단명", 1)}${f("onset", onsetWord(), 1)}${f("precaution", "주의사항", 1)}${f("cc", "주호소 · 의뢰 사유 (S)")}${f("s", "주관적 정보 (S)")}${f("o", "객관적 정보 (O)", 4)}${f("meds", "관련 약", 1)}
       ${r.unclear?.trim() ? `<p class="small" style="margin:10px 0 0;color:var(--warn)">⚠ ${esc(r.unclear)}</p>` : ""}
       <button class="btn primary block" data-cx="apply" style="margin-top:14px;height:50px">이대로 넣기</button>
       <button class="btn ghost block" data-cx="back" style="margin-top:8px;height:38px;font-size:14px">글로 돌아가기</button>`;
