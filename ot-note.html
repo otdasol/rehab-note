@@ -2232,7 +2232,7 @@ function renderRecbar() {
 // 이 앱의 중심은 매 회기 치료기록이다. 탭 몇 번(수가·시간·중재·보조 수준)과 짧은 메모로 끝내고 바로 복사한다.
 // SOAP와 평가는 초기·재평가·퇴원처럼 필요한 날에만 쓴다.
 const LOG_ITEMS = {
-  OT: ["식사 훈련", "옷 입기 훈련", "위생·몸단장 훈련", "배변 관련 훈련", "ADL 훈련", "상지 기능 훈련", "소근육·손 기능 훈련",
+  OT: ["식사 훈련", "옷 입기 훈련", "위생·몸단장 훈련", "배변 관련 훈련", "상지 기능 훈련", "소근육·손 기능 훈련", // 큰 항목 "ADL 훈련"은 식사·옷 입기·위생과 겹쳐 뺐다(지난 기록은 그대로 읽는다)
        "인지 훈련", "시지각 훈련", "연하 훈련", "감각 훈련", "이동·전이 훈련", "보조기·보조도구 적용", "보호자 교육"],
   // 물리요법 장비(HP·ICT·TENS·US 등)는 '물리치료 상세' 카드에서 부위와 함께 고른다
   PT: ["운동치료", "보행 훈련", "균형 훈련", "매트 운동", "이동·전이 훈련", "근력 강화 운동", "ROM 운동", "스트레칭",
@@ -5358,7 +5358,7 @@ function kindCard(s) {
 /** 아동 활동 카드: 활동을 누르면 아래에 시간·반응 칸이 생긴다 */
 function actsCard(s) {
   const acts = s.log.acts || [];
-  return `<div class="card"><b>오늘 한 활동</b> <span class="muted small">누르고 시간·반응을 적어요</span>
+  return `<div class="card"><b>오늘 한 활동</b> <span class="muted small">누르기만 해도 기록에 들어가요 · 시간·촉구는 지난 회기 값</span>
     <div class="chips" style="margin-top:8px">${(KID_ACTS[role()] || []).map((v) => `<button class="chip ${acts.some((a) => a.name === v) ? "on" : ""}" data-act="${esc(v)}">${esc(v)}</button>`).join("")}</div>
     <div class="row" style="margin-top:8px"><input id="customAct" placeholder="목록에 없는 활동"><button class="btn" data-x="addAct" style="flex:none">추가</button></div>
     ${acts.map((a, i) => { const key = `act:${a.name}`; const open = secOpen[key] ?? (i === acts.length - 1); renderedAcc[key] = open; // 마지막 활동만 펼침 — 화면이 길어지지 않게
@@ -5366,15 +5366,18 @@ function actsCard(s) {
         <button class="muted" data-actdel="${i}" aria-label="빼기" style="font-size:20px;width:28px">×</button><span class="acc-arrow">▾</span></summary><div class="acc-body">
       <div class="chips" style="margin-top:6px;gap:6px">${[5, 10, 15, 20, 30].map((m) => `<button class="chip ${String(a.min) === String(m) ? "on" : ""}" data-actmin="${i}" data-v="${m}" style="height:30px;padding:0 10px;font-size:13px">${m}분</button>`).join("")}
         ${actTimer?.sid === s.id && actTimer.i === i ? `<button class="chip on" data-acttimer="${i}" style="height:30px;padding:0 10px;font-size:13px">⏱ 멈춤 <span id="actTimerEl">${timerText()}</span></button>` : `<button class="chip" data-acttimer="${i}" style="height:30px;padding:0 10px;font-size:13px">⏱ 재기</button>`}</div>
+      <div class="chips" style="margin-top:6px;gap:6px"><span class="small muted" style="align-self:center">촉구</span>${ACT_PROMPTS.map((v) => `<button class="chip ${a.prompt === v ? "on" : ""}" data-actp="${i}" data-v="${esc(v)}" style="height:30px;padding:0 10px;font-size:13px">${esc(v)}</button>`).join("")}</div>
+      <input data-actnote="${i}" value="${esc(a.note || "")}" placeholder="반응 (예: 웃으며 '또' 요구 2회)" style="margin-top:6px">
+      ${(() => { const mk = `actmore:${a.name}`; const mo = secOpen[mk] ?? false; renderedAcc[mk] = mo; const set = [a.try ? `정반응 ${a.ok || 0}/${a.try}` : "", a.level ? `난이도 ${a.level}` : "", ...(a.tags || []), a.photos?.length ? `사진 ${a.photos.length}` : ""].filter(Boolean);
+        return `<details class="pt-sec" data-acc="${esc(mk)}" ${mo ? "open" : ""}><summary><b>상세</b> <span class="muted small">${set.length ? esc(set.join(" · ")) : "정반응 횟수·난이도·관찰·사진"}</span></summary>`; })()}
       <div class="row act-count" style="margin-top:8px;gap:6px;align-items:center">
         <span class="small" style="font-weight:700;flex:none">정반응</span>
         <button class="chip" data-actcnt="${i}" data-k="ok" data-d="-1" aria-label="정반응 빼기">−</button><b class="act-num">${a.ok || 0}</b><button class="chip on" data-actcnt="${i}" data-k="ok" data-d="1" aria-label="정반응 더하기">+ 정반응</button>
         <span class="muted small" style="white-space:nowrap">/ 시도</span><b class="act-num">${a.try || 0}</b><button class="chip" data-actcnt="${i}" data-k="try" data-d="1" aria-label="시도 더하기">+ 시도</button>
         ${a.try ? `<span class="muted small" style="margin-left:auto">${Math.round(((a.ok || 0) / a.try) * 100)}%</span>` : ""}</div>
-      <div class="chips" style="margin-top:6px;gap:6px"><span class="small muted" style="align-self:center">촉구</span>${ACT_PROMPTS.map((v) => `<button class="chip ${a.prompt === v ? "on" : ""}" data-actp="${i}" data-v="${esc(v)}" style="height:30px;padding:0 10px;font-size:13px">${esc(v)}</button>`).join("")}</div>
       <div class="chips" style="margin-top:6px;gap:6px"><span class="small muted" style="align-self:center">난이도</span>${ACT_LEVELS.map((v) => `<button class="chip ${a.level === v ? "on" : ""}" data-actlv="${i}" data-v="${esc(v)}" style="height:30px;padding:0 10px;font-size:13px">${esc(v)}</button>`).join("")}</div>
       ${(ACT_TAGS[role()] || []).length ? `<div class="chips" style="margin-top:6px;gap:6px"><span class="small muted" style="align-self:center">${role() === "SI" ? "감각 반응" : role() === "PLAY" ? "놀이 주제" : role() === "ART" ? "표현" : "관찰"}</span>${ACT_TAGS[role()].map((v) => `<button class="chip ${a.tags?.includes(v) ? "on" : ""}" data-acttag="${i}" data-v="${esc(v)}" style="height:30px;padding:0 10px;font-size:13px">${esc(v)}</button>`).join("")}</div>` : ""}
-      <input data-actnote="${i}" value="${esc(a.note || "")}" placeholder="반응 (예: 웃으며 '또' 요구 2회)" style="margin-top:6px">${photoStrip(a, i)}</div></details>`; }).join("")}
+      ${photoStrip(a, i)}</details></div></details>`; }).join("")}
     ${acts.length ? `<label class="field" style="margin:12px 0 0">보호자 안내 · 오늘 집에서 할 것 <input data-logf="parentNote" value="${esc(s.log.parentNote || "")}" placeholder="예: 그네 대신 담요 흔들기 5분, 숟가락은 손 위에 손"></label>` : ""}
   </div>`;
 }
@@ -5396,7 +5399,8 @@ function onActClick(s, b) {
   if (b.dataset.kind) s.kind = b.dataset.kind;
   if (b.dataset.act) {
     const i = l.acts.findIndex((a) => a.name === b.dataset.act);
-    if (i >= 0) l.acts.splice(i, 1); else { l.acts.push({ name: b.dataset.act, min: 10, note: "" }); if (!l.minutes) l.minutes = "50"; } // 센터 치료는 50분이 기본
+    if (i >= 0) l.acts.splice(i, 1); else { const pa = history(s).at(-1)?.log?.acts?.find((a) => a.name === b.dataset.act); // 지난 회기에 한 활동이면 시간·촉구·난이도를 기본값으로
+      l.acts.push({ name: b.dataset.act, min: pa?.min || 10, note: "", ...(pa?.prompt ? { prompt: pa.prompt } : {}), ...(pa?.level ? { level: pa.level } : {}) }); if (!l.minutes) l.minutes = "50"; } // 센터 치료는 50분이 기본
   }
   if (b.dataset.x === "addAct") { const v = $("#customAct").value.trim(); if (!v) return; if (!l.acts.some((a) => a.name === v)) { l.acts.push({ name: v, min: 10, note: "" }); if (!l.minutes) l.minutes = "50"; } }
   if (b.dataset.actmin) { const a = l.acts[+b.dataset.actmin]; a.min = String(a.min) === b.dataset.v ? "" : +b.dataset.v; }
