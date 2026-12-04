@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>센터 화면 뼈대 목업 — Rehab노트</title>
+<style>
+  :root {
+    --bg: #FCF6EF; --surface: #FFFFFF; --surface-2: #F7EFE3; --ink: #15282C; --ink-2: #3B4D52; --muted: #6E7F84; --line: #EEE3D1;
+    --primary: #0E7C7B; --primary-soft: #E2F3F1; --eval: #3F5BD9; --eval-soft: #E9EDFB; --report: #7A3FB5; --report-soft: #F2EAFA;
+    --coach: #B8730A; --coach-soft: #FFF4DD; --ok: #0A8754; --ok-soft: #E1F5EB; --warn: #C2660A; --warn-soft: #FFF2DE;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E9E6DE; color: var(--ink); font: 14px/1.5 "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; word-break: keep-all; }
+  header.top { padding: 22px 24px 6px; max-width: 1560px; margin: 0 auto; }
+  header.top h1 { margin: 0 0 4px; font-size: 20px; }
+  header.top p { margin: 0; color: var(--ink-2); }
+  .row-phones { display: flex; gap: 22px; padding: 18px 24px 40px; overflow-x: auto; max-width: 1560px; margin: 0 auto; align-items: flex-start; }
+  figure { margin: 0; flex: 0 0 auto; }
+  figcaption { margin: 10px 4px 0; width: 360px; color: var(--ink-2); font-size: 13px; }
+  figcaption b { display: block; color: var(--ink); font-size: 14px; margin-bottom: 2px; }
+  .phone { width: 360px; height: 740px; background: var(--bg); border-radius: 28px; border: 1px solid #CFC9BB; box-shadow: 0 12px 30px rgba(21,40,44,.14); overflow: hidden; display: flex; flex-direction: column; }
+  .scr { flex: 1; overflow: hidden; padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 12px; }
+  .tabs { display: flex; border-top: 1px solid var(--line); background: var(--surface); padding: 6px 4px 10px; }
+  .tabs div { flex: 1; text-align: center; font-size: 11px; color: var(--muted); }
+  .tabs i { display: block; width: 22px; height: 22px; margin: 0 auto 2px; border-radius: 7px; border: 2px solid currentColor; opacity: .75; }
+  .tabs .on { color: var(--primary); font-weight: 700; }
+  .tabs .on i { background: var(--primary); border-color: var(--primary); opacity: 1; }
+  h2 { margin: 0; font-size: 19px; letter-spacing: -.01em; }
+  h3 { margin: 0; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+  h3 small { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: auto; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+  .quick { display: flex; gap: 8px; }
+  .quick div { flex: 1; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 4px 8px; text-align: center; font-size: 12px; font-weight: 600; }
+  .quick i { display: grid; place-items: center; width: 34px; height: 34px; margin: 0 auto 5px; border-radius: 11px; background: var(--primary-soft); color: var(--primary); font-style: normal; font-size: 17px; font-weight: 800; }
+  .quick .ev i { background: var(--eval-soft); color: var(--eval); }
+  .li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .li:first-of-type { border-top: 0; }
+  .li .t { width: 44px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .li .n { flex: 1; min-width: 0; }
+  .li .n b { display: block; }
+  .li .n span { color: var(--muted); font-size: 12px; }
+  .pill { border-radius: 999px; padding: 2px 9px; font-size: 11.5px; font-weight: 700; background: var(--surface-2); color: var(--ink-2); white-space: nowrap; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); } .pill.todo { background: var(--warn-soft); color: var(--warn); } .pill.pr { background: var(--primary-soft); color: var(--primary); }
+  .seg { display: flex; gap: 6px; }
+  .chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 11px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); display: inline-block; }
+  .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .chip.pick { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .head { display: flex; align-items: center; gap: 8px; }
+  .head .back { font-size: 20px; color: var(--ink-2); }
+  .head b { font-size: 16px; flex: 1; }
+  .who { display: flex; align-items: center; gap: 10px; }
+  .ava { width: 40px; height: 40px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-weight: 800; }
+  .field { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 9px 11px; color: var(--muted); font-size: 13px; }
+  .field.big { min-height: 64px; color: var(--ink-2); }
+  label { font-size: 12.5px; font-weight: 700; color: var(--ink-2); display: block; margin-bottom: 5px; }
+  .btn { border-radius: 14px; padding: 12px; text-align: center; font-weight: 800; background: var(--primary); color: #fff; }
+  .btn.ghost { background: var(--surface); color: var(--ink-2); border: 1px solid var(--line); font-weight: 700; padding: 9px; }
+  .ptabs { display: flex; gap: 14px; border-bottom: 1px solid var(--line); font-weight: 700; color: var(--muted); }
+  .ptabs span { padding: 6px 1px 8px; }
+  .ptabs .on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+  .stat { display: flex; gap: 8px; }
+  .stat div { flex: 1; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+  .stat span { color: var(--muted); font-size: 12px; display: block; }
+  .stat b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .stat b small { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .kv { display: flex; justify-content: space-between; padding: 5px 0; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .note { background: var(--coach-soft); color: #7A4C05; border-radius: 12px; padding: 8px 10px; font-size: 12px; }
+  .legend { max-width: 1560px; margin: 0 auto; padding: 0 24px 40px; color: var(--ink-2); }
+  .legend li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>아동발달센터 화면 뼈대 — 목업</h1>
+  <p>센터 직무(감각통합·언어·놀이·미술·인지)일 때만 바뀌는 화면입니다. 병원 직무는 그대로. 이름·점수는 모두 가상 자료이고, 색·아이콘·문구는 Rehab노트 것입니다.</p>
+</header>
+
+<div class="row-phones">
+
+  <!-- 1. 홈 -->
+  <figure>
+    <div class="phone">
+      <div class="scr">
+        <div>
+          <div class="muted">12월 4일 금요일 · 감각통합</div>
+          <h2>안녕하세요, 선생님</h2>
+        </div>
+        <div class="quick">
+          <div><i>✎</i>일지 작성</div>
+          <div><i>＋</i>일정 추가</div>
+          <div><i>☺</i>아동 등록</div>
+          <div class="ev"><i>◔</i>평가 입력</div>
+        </div>
+        <div class="card">
+          <h3>오늘의 일정 <span class="pill">3</span><small>주간 일정 ›</small></h3>
+          <div class="li"><span class="t">10:00</span><span class="n"><b>오O준</b><span>만 5세 · 감각조절 · 6회기</span></span><span class="pill ok">기록 완료</span></div>
+          <div class="li"><span class="t">14:00</span><span class="n"><b>이O희</b><span>만 7세 · 소근육 · 재평가 시기</span></span><span class="pill pr">예정</span></div>
+          <div class="li"><span class="t">15:00</span><span class="n"><b>한O우</b><span>만 8세 · 주의집중 · 보강</span></span><span class="pill pr">예정</span></div>
+        </div>
+        <div class="card">
+          <h3>작성할 일지 <span class="pill todo">2</span></h3>
+          <div class="seg" style="margin:8px 0 2px"><span class="chip on">오늘</span><span class="chip">어제</span><span class="chip">최근 7일</span></div>
+          <div class="li"><span class="t">어제</span><span class="n"><b>강O윤</b><span>16:00 · 아직 쓰지 않았어요</span></span><span class="pill todo">쓰기 ›</span></div>
+          <div class="li"><span class="t">12/2</span><span class="n"><b>윤O아</b><span>11:00 · 아직 쓰지 않았어요</span></span><span class="pill todo">쓰기 ›</span></div>
+        </div>
+      </div>
+      <div class="tabs"><div class="on"><i></i>홈</div><div><i></i>캘린더</div><div><i></i>아동</div><div><i></i>기록</div><div><i></i>마이</div></div>
+    </div>
+    <figcaption><b>1. 홈</b>빠른 버튼 4개, 오늘의 일정, 작성할 일지. 지금의 '마감' 탭은 '작성할 일지'로 들어옵니다.</figcaption>
+  </figure>
+
+  <!-- 2. 일지 작성 -->
+  <figure>
+    <div class="phone">
+      <div class="scr">
+        <div class="head"><span class="back">‹</span><b>일지 작성</b><span class="muted">임시 저장됨</span></div>
+        <div class="card" style="padding:10px 12px">
+          <div class="who"><span class="ava">오</span><span style="flex:1"><b>오하준</b><br><span class="muted">12월 4일(금) 10:00 · 정규 · 6회기</span></span><span class="muted">변경</span></div>
+          <div class="li" style="margin-top:8px;padding-bottom:0"><span class="n" style="color:var(--ink-2);font-weight:600">↺ 지난 일지(12/2)와 같게 채우기</span><span class="muted">›</span></div>
+        </div>
+        <div>
+          <label>오늘 한 활동 <span class="muted" style="font-weight:500">· 누르면 일지에 들어가요</span></label>
+          <div class="chips"><span class="chip pick">T스윙 10분</span><span class="chip pick">로션 촉각놀이 10분</span><span class="chip pick">장애물 코스 15분</span><span class="chip">트램펄린</span><span class="chip">볼풀</span><span class="chip">스쿠터보드</span><span class="chip">＋ 추가</span></div>
+        </div>
+        <div>
+          <label>특이사항 <span class="muted" style="font-weight:500">· 달라진 점 한 줄</span></label>
+          <div class="field big">로션 놀이에서 손바닥까지 허용, 3분 뒤 닦아 달라고 함</div>
+        </div>
+        <div>
+          <label>보호자 안내</label>
+          <div class="field">집에서 목욕 뒤 로션 바르기 2분</div>
+        </div>
+        <div class="card" style="background:var(--surface-2);border-style:dashed;font-size:12.5px;color:var(--ink-2)">
+          <b style="color:var(--ink)">■ 치료 내용</b><br>- T스윙 10분: 독립, 추구<br>- 로션 촉각놀이 10분: 모델링, 손바닥까지 허용…
+        </div>
+        <div style="flex:1"></div>
+        <div class="btn">기록 완료</div>
+      </div>
+    </div>
+    <figcaption><b>2. 일지 작성</b>한 화면 폼. 위에 아동·날짜와 '지난 일지와 같게', 아래에 활동 칩·특이사항·보호자 안내·미리 보기. '기록 완료' 한 번이 문장 정리까지 합니다(AI 버튼을 따로 두지 않음).</figcaption>
+  </figure>
+
+  <!-- 3. 아동 상세 -->
+  <figure>
+    <div class="phone">
+      <div class="scr">
+        <div class="head"><span class="back">‹</span><b>아동 정보</b><span class="muted">수정</span></div>
+        <div class="who"><span class="ava">오</span><span style="flex:1"><b style="font-size:16px">오하준</b> <span class="pill ok">치료 중</span><br><span class="muted">만 5세 · 감각통합 · 발달재활 바우처</span></span></div>
+        <div class="card" style="padding:9px 12px"><span class="muted">다음 치료</span> &nbsp;<b>12월 11일(금) 10:00</b></div>
+        <div class="ptabs"><span>정보</span><span>일지</span><span>목표</span><span class="on">평가</span><span>보고서</span></div>
+        <div class="card">
+          <h3>평가 점수 변화 <small>＋ 평가 입력</small></h3>
+          <div class="li"><span class="n"><b>COPM</b><span>3 (6/6) → 5 (9/4) → 7 (12/2) / 10</span></span><span class="pill ok">▲ 4</span></div>
+          <div class="li"><span class="n"><b>PDMS-2</b><span>79 (6/6) → 85 (12/2) 지수</span></span><span class="pill">▲ 6</span></div>
+          <div class="li"><span class="n"><b>SP2</b><span>글 소견 · 촉각은 피하고 움직임은 계속 찾음</span></span><span class="pill">소견</span></div>
+        </div>
+        <div class="card">
+          <h3>평가기록지 <small>＋ 사진 추가</small></h3>
+          <div class="chips" style="margin-top:8px"><span class="chip">📄 COPM 12/2</span><span class="chip">📄 PDMS-2 12/2</span></div>
+          <p class="muted" style="margin:8px 0 0">이 기기 안에만 저장돼요. 서버·AI·PC로 나가지 않아요.</p>
+        </div>
+        <div class="card" style="padding:10px 12px">
+          <h3>치료 세부 영역 <small>정보 탭에서 고쳐요</small></h3>
+          <div class="chips" style="margin-top:8px"><span class="chip pick">감각 조절</span><span class="chip pick">자세 조절</span><span class="chip pick">운동 계획</span><span class="chip pick">자조</span></div>
+        </div>
+      </div>
+      <div class="tabs"><div><i></i>홈</div><div><i></i>캘린더</div><div class="on"><i></i>아동</div><div><i></i>기록</div><div><i></i>마이</div></div>
+    </div>
+    <figcaption><b>3. 아동 상세</b>긴 카드 하나였던 것을 탭 5개로 나눕니다. 평가는 총점·소견만, 평가기록지 사진은 기기 안에만. 세부 영역은 아동마다 체크해 둡니다.</figcaption>
+  </figure>
+
+  <!-- 4. 마이 -->
+  <figure>
+    <div class="phone">
+      <div class="scr">
+        <h2>마이</h2>
+        <div class="card"><div class="who"><span class="ava">선</span><span style="flex:1"><b>감각통합 치료사</b><br><span class="muted">테스트센터 · 직무 바꾸기 ›</span></span></div></div>
+        <h3>나의 활동 현황 <small>‹ 2026년 12월 ›</small></h3>
+        <div class="stat">
+          <div><span>출석 회기</span><b>4<small> / 5</small></b></div>
+          <div><span>작성 일지</span><b>3<small> / 4</small></b></div>
+          <div><span>아동</span><b>6<small> 명</small></b></div>
+        </div>
+        <div class="card">
+          <h3>12월 예상 급여 <small>급여 정보 관리 ›</small></h3>
+          <div style="font-size:24px;font-weight:800;margin:6px 0 2px;font-variant-numeric:tabular-nums">000,000원</div>
+          <div class="kv"><span>회당 금액 × 출석·예정 회기</span><span>000,000원</span></div>
+          <div class="kv"><span>평가 비용</span><span>00,000원</span></div>
+          <div class="kv"><span>공제(직접 입력한 비율)</span><span>−0,000원</span></div>
+          <p class="muted" style="margin:6px 0 0">회당 금액은 선생님이 직접 적어요. 이 기기 안에만 저장되고, 실제 지급액과 다를 수 있어요.</p>
+        </div>
+        <div class="card" style="padding:4px 12px">
+          <div class="li"><span class="n"><b>앱 잠금 · 이름 표시</b></span><span class="muted">›</span></div>
+          <div class="li"><span class="n"><b>기관 연결</b></span><span class="muted">›</span></div>
+          <div class="li"><span class="n"><b>개인정보처리방침</b></span><span class="muted">›</span></div>
+        </div>
+      </div>
+      <div class="tabs"><div><i></i>홈</div><div><i></i>캘린더</div><div><i></i>아동</div><div><i></i>기록</div><div class="on"><i></i>마이</div></div>
+    </div>
+    <figcaption><b>4. 마이</b>이번 달 활동 현황과 예상 급여. 금액은 치료사가 직접 적은 값으로만 계산하고 기기 밖으로 나가지 않습니다. 지금의 설정 화면이 이 아래로 들어옵니다.</figcaption>
+  </figure>
+</div>
+
+<ul class="legend">
+  <li><b>캘린더</b> 탭은 지금의 '주간 일정'을 한 화면으로 올린 것, <b>기록</b> 탭은 [일지 목록] / [서류: 월간 경과 보고서·보호자용 보고서]입니다(이 목업에는 그리지 않음).</li>
+  <li>넣지 않는 것: 음성 일지·상담 녹음, 연락처 칸, 서버로 파일 올리기, 치료 전 알림.</li>
+</ul>
+</body>
+</html>
