@@ -4621,7 +4621,8 @@ function reportAuto(p, t, noGoal) {
     if (a.s.log.assist || b.s.log.assist) fn.push(`- ${level} 수준: ${koA(a.s.log.assist) || "기록 없음"} → ${koA(b.s.log.assist) || "기록 없음"}`);
     const same = actsOf(a.s).filter((x) => actsOf(b.s).includes(x));
     if (same.length && recordText(a.s).trim() && recordText(b.s).trim())
-      fn.push(`- 같은 치료(${same.join(", ")}) · 처음(${a.day}): ${oneLine(recordText(a.s))}`, `  마지막(${b.day}): ${oneLine(recordText(b.s))}`);
+      { const gist = (x) => oneLine(x.log.note?.trim() || recordText(x), 120); // 자세히 기록은 앞 80자가 머리말·기본 문장뿐이라, 치료사가 적은 메모를 먼저 쓴다
+      fn.push(`- 같은 치료(${same.join(", ")}) · 처음(${a.day}): ${gist(a.s)}`, `  마지막(${b.day}): ${gist(b.s)}`); }
     fn.push(...ptChange(a.s.log.pt, b.s.log.pt)); // 물리치료: 보행·체중지지·통증 변화
     if (fn.length) L.push("", "[기능 변화]", ...fn);
   } else if (picked[0]?.s.log.assist || hasPt(picked[0]?.s.log.pt)) {
