@@ -103,7 +103,7 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 adb install -r --user 0 android\app\build\outputs\apk\hospital\debug\app-hospital-debug.apk
 ```
 
-- 설치는 항상 `--user 0`. 버전은 `android/app/build.gradle.kts`의 versionCode/versionName을 같이 올린다(현재 57 / 0.57). 파일은 UTF-8(BOM 없음).
+- 설치는 항상 `--user 0`. 버전은 `android/app/build.gradle.kts`의 versionCode/versionName을 같이 올린다(현재 58 / 0.58). 파일은 UTF-8(BOM 없음).
 - SDK 없는 곳(학교 PC): 브라우저 미리보기만. `serve.ps1` → `http://localhost:8791/ot-note.html?edition=hospital`.
 - 릴리즈 서명: 키는 두 앱 공용 `rehabnote-release.jks`(git 제외) + `android/keystore.properties`(git 제외, 예시 `.example`). **키를 잃으면 같은 앱으로 다시는 업데이트할 수 없다.** 테스트용 APK도 릴리즈 키로. 폰에 debug 판이 있으면 `adb uninstall com.rehabnote.ai` 뒤 설치. Play는 AAB(`bundleHospitalRelease`).
 
