@@ -2879,7 +2879,7 @@ function renderSheetInner() {
   $("#sheet").innerHTML = `
     <div class="full-head"><div class="wrap row">
       <button class="icon-btn" data-x="close" aria-label="뒤로">${icon("back")}</button>
-      <div class="spacer" style="text-align:center;padding-left:40px"><b>${esc(s.time)} 세션</b>${label && s.status !== "empty" ? ` <span class="pill ${cls}" style="padding:2px 8px;margin-left:4px">${label}</span>` : ""}</div>
+      <div class="spacer" style="text-align:center;padding-left:40px"><b>${esc(s.time)} ${isCenter() ? (s.finalized ? "일지" : "일지 작성") : "세션"}</b>${label && s.status !== "empty" ? ` <span class="pill ${cls}" style="padding:2px 8px;margin-left:4px">${label}</span>` : ""}</div>
       <span style="width:40px"></span>
     </div></div>
     <div class="full-body">
@@ -5820,7 +5820,7 @@ function actsCard(s) {
       <div class="chips" style="margin-top:6px;gap:6px"><span class="small muted" style="align-self:center">난이도</span>${ACT_LEVELS.map((v) => `<button class="chip ${a.level === v ? "on" : ""}" data-actlv="${i}" data-v="${esc(v)}" style="height:30px;padding:0 10px;font-size:13px">${esc(v)}</button>`).join("")}</div>
       ${(ACT_TAGS[role()] || []).length ? `<div class="chips" style="margin-top:6px;gap:6px"><span class="small muted" style="align-self:center">${role() === "SI" ? "감각 반응" : role() === "PLAY" ? "놀이 주제" : role() === "ART" ? "표현" : "관찰"}</span>${ACT_TAGS[role()].map((v) => `<button class="chip ${a.tags?.includes(v) ? "on" : ""}" data-acttag="${i}" data-v="${esc(v)}" style="height:30px;padding:0 10px;font-size:13px">${esc(v)}</button>`).join("")}</div>` : ""}
       ${photoStrip(a, i)}</details></div></details>`; }).join("")}
-    ${acts.length ? `<label class="field" style="margin:12px 0 0">보호자 안내 · 오늘 집에서 할 것 <input data-logf="parentNote" value="${esc(s.log.parentNote || "")}" placeholder="예: 그네 대신 담요 흔들기 5분, 숟가락은 손 위에 손"></label>` : ""}
+    ${acts.length || isCenter() ? `<label class="field" style="margin:12px 0 0">보호자 안내 · 오늘 집에서 할 것 <input data-logf="parentNote" value="${esc(s.log.parentNote || "")}" placeholder="예: 그네 대신 담요 흔들기 5분, 숟가락은 손 위에 손"></label>` : ""}
   </div>`;
 }
 // 활동 시간 재기: 하나만 돌고, 멈추면 분으로 반올림해 활동 시간에 넣는다 (폰 메모리에만)
