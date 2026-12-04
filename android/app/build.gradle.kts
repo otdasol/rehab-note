@@ -22,7 +22,7 @@ android {
         versionName = "0.61"
     }
 
-    // 앱 두 개: 개인판(Rehab노트)은 인터넷·마이크 권한이 없고 AI가 전혀 없다.
+    // 앱 두 개: 개인판(Rehab노트, 무료판)은 기록을 밖으로 보내지 않는다. 서버로 나가는 것은 '논문 찾기'(낱말 몇 줄, 하루 1번) 하나뿐이고 기관 로그인이 없다.
     // 병원판(AI Rehab노트)은 기관 계약·환자 동의를 거쳐 AI를 쓴다. 저장 공간도 서로 따로다.
     // applicationId는 Play 스토어에 올린 뒤 바꿀 수 없다. 개인판은 지금까지 쓰던 com.rehabnote.app을 그대로 쓴다.
     flavorDimensions += "edition"
@@ -69,7 +69,7 @@ android {
 }
 
 // 화면은 웹과 같은 ot-note.html 하나를 판마다 고쳐서 앱 안에 넣는다.
-// 개인판: 서버 주소와 키를 지워 코드가 남아 있어도 어디에도 연결할 수 없게 한다(인터넷 권한도 없다).
+// 개인판: 기관 서버 주소(SB_URL)를 지워 로그인·기관 기능에 연결할 수 없게 한다. AI 중계 주소는 '논문 찾기' 하나 때문에 남긴다(서버가 토큰 없는 요청에는 그것만 연다).
 // 병원판: 판 표시만 "hospital"로 바꾼다.
 fun webUi(edition: String) = tasks.registering(Copy::class) {
     val personal = edition == "personal"
@@ -78,8 +78,6 @@ fun webUi(edition: String) = tasks.registering(Copy::class) {
         filter { line ->
             when {
                 line.startsWith("const EDITION = ") -> if (personal) "const EDITION = \"personal\";" else "const EDITION = \"hospital\";"
-                personal && line.startsWith("const RELAY_URL = ") -> "const RELAY_URL = \"\"; // 개인판: 연결할 서버 없음"
-                personal && line.startsWith("const RELAY_KEY = ") -> "const RELAY_KEY = \"\";"
                 personal && line.startsWith("const SB_URL = ") -> "const SB_URL = \"\";"
                 personal && line.contains("cdn.jsdelivr.net") -> "" // 외부 글꼴도 받지 않는다 (폰 기본 글꼴)
                 else -> line

@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 개인판(Rehab노트): 기록이 폰 밖으로 나갈 길을 없앤다. 인터넷 권한을 뺀다(마이크·녹음은 두 판 모두 없음). -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
-
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
-</manifest>
+<!-- 개인판(Rehab노트, 무료판): 기록은 폰 밖으로 나가지 않는다. 인터넷 권한은 '논문 찾기'(진단명·목표·중재 낱말만, 하루 1번, 보내기 전 확인) 하나 때문에 둔다(2026-12-04 사용자 결정).
+     마이크·녹음 권한은 두 판 모두 없다. 기관 로그인 주소는 빌드에서 지운다. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

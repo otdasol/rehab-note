@@ -527,14 +527,10 @@
   /* 보고서 영역 카드 */
   .report-card { border-color: #E3D6F1; background: linear-gradient(180deg, #F8F3FD, #FFFFFF 60%); }
   .report-card .step { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--report); color: #fff; font-size: 12px; font-weight: 800; margin-right: 6px; }
-  /* 센터 뼈대(2026-12-04): 아래 탭 다섯(홈·캘린더·아동·기록·마이), 홈은 빠른 버튼 + 오늘의 일정 + 작성할 일지 */
+  /* 센터 뼈대(2026-12-04): 아래 탭 다섯(홈·캘린더·아동·기록·마이), 홈은 아동 등록 버튼 + 오늘의 일정 + 작성할 일지 (일지 작성·일정 추가·평가 입력 빠른 버튼은 2026-12-04 사용자 지시로 뺌 — 시간표 칸에서 고른다) */
   html body .tabbar .inner { grid-template-columns: repeat(5, 1fr); }
   body .tab { font-size: 12px; }
   body.cshell #view-today .hero { display: none; }
-  .cs-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0 14px; }
-  .cs-quick button { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 10px 2px 9px; font-size: 12.5px; font-weight: 700; color: var(--ink); display: grid; justify-items: center; gap: 5px; }
-  .cs-quick i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); }
-  .cs-quick .ev i { background: var(--eval-soft); color: var(--eval); }
   .cs-stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .cs-stat div { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
   .cs-stat span { display: block; font-size: 12.5px; color: var(--muted); }
@@ -603,7 +599,6 @@
   </div>
 
   <section id="view-today">
-    <div id="csQuick" class="cs-quick" hidden></div>
     <div class="hero">
       <div class="ring">
         <svg width="72" height="72" viewBox="0 0 76 76"><circle cx="38" cy="38" r="32" stroke="rgba(255,255,255,.12)" stroke-width="8" fill="none"/><circle id="ringFg" cx="38" cy="38" r="32" stroke="#A7EFE6" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="201" style="transition:stroke-dashoffset .5s"/></svg>
@@ -616,6 +611,7 @@
       </div>
     </div>
     <div class="pay-line" id="payLine" hidden></div>
+    <button class="btn block" id="csKidAdd" hidden style="margin:4px 0 6px"><svg class="icon" style="width:18px;height:18px"><use href="#i-plus"/></svg>아동 등록</button>
     <div class="section-title">오늘 일정<span class="today-count" id="todayCount"></span><span class="spacer"></span>
       <button class="btn ghost" id="btnWeek" style="height:32px;padding:0 4px;font-size:14px;margin-right:6px"><svg class="icon" style="width:18px;height:18px"><use href="#i-cal"/></svg>주간 일정</button>
       <button class="btn ghost" id="btnAddSlot" style="height:32px;padding:0 4px;font-size:14px;margin-right:6px"><svg class="icon" style="width:18px;height:18px"><use href="#i-plus"/></svg>시간 추가</button>
@@ -671,6 +667,7 @@
 <dialog class="sheet" id="dlgMakeup"></dialog>
 <dialog class="sheet" id="dlgSlot"></dialog>
 <dialog class="sheet" id="dlgGo"></dialog>
+<dialog class="sheet" id="dlgMore"></dialog>
 <dialog class="sheet" id="dlgConsent"></dialog>
 <dialog class="full" id="dlgChart"></dialog>
 <dialog class="full" id="dlgNotice"></dialog>
@@ -1276,12 +1273,30 @@ const obItemChips = () => `<div class="chips">${LOG_ITEMS[role()].map((x) => `<b
 /** 좌/우로 나뉜 도구는 한 이름으로 묶어 고른다 (MFT (Rt)·MFT (Lt) → MFT) */
 const toolBase = (n) => n.replace(/ \((Rt|Lt)\)$/, "").replace(/^COPM (수행도|만족도)$/, "COPM"); // 고르는 화면: 좌/우와 COPM 두 점수는 한 이름으로
 const myTools = () => db.settings.myTools?.[role()] || [];
-/** 평가 탭의 도구 묶음: 치료사가 고른 '우리 도구'(settings.myTools, 이 폰에만 저장)를 맨 앞에 붙인다. 나머지 묶음은 그대로 */
+/** 기관 공용 평가 도구: 관리자가 직무별로 정한 도구 이름(서버 organizations.shared_tools — 이름만, 환자 정보 없음) */
+const orgTools = () => instOrg()?.shared_tools?.[role()] || [];
+/** 평가 탭의 도구 묶음: '기관 도구'(관리자가 정함)와 치료사가 고른 '우리 도구'(settings.myTools, 이 폰에만 저장)를 맨 앞에 붙인다. 나머지 묶음은 그대로 */
 function catalogMine() {
-  const m = myTools(), seen = new Set(); if (!m.length || tour) return catalog(); // 튜토리얼은 정해진 묶음 순서로 보여 준다
-  const items = catalog().flatMap((g) => g.items).filter((x) => m.includes(toolBase(x.name)) && !seen.has(x.name) && seen.add(x.name));
-  return items.length ? [{ group: "우리 도구", items }, ...catalog()] : catalog();
+  if (tour) return catalog(); // 튜토리얼은 정해진 묶음 순서로 보여 준다
+  const all = catalog().flatMap((g) => g.items);
+  const pick = (names) => { const seen = new Set(); return all.filter((x) => names.includes(toolBase(x.name)) && !seen.has(x.name) && seen.add(x.name)); };
+  const org = pick(orgTools()), mine = pick(myTools());
+  return [...(org.length ? [{ group: "기관 도구", items: org }] : []), ...(mine.length ? [{ group: "우리 도구", items: mine }] : []), ...catalog()];
 }
+/** 총점이 여러 개인 도구의 '영역 총점' 이름(2026-12-04 사용자 결정 — 공개된 총점 구조까지는 넣는다. 문항·채점 기준·해석표는 여전히 넣지 않는다, §4-1).
+ *  처음 넣을 때 '점수 항목을 더 넣을까요?'를 한 번 묻고, 넣겠다고 하면 이 이름으로 칸을 만든다(치료사가 고치거나 뺄 수 있다). 정식 출시 전 권리자 허가 확인 대상: docs/eval-tools-permission-list.md */
+const SUB_TOTALS = {
+  "COPM": ["수행도", "만족도"], "SELSI": ["수용언어", "표현언어"], "PRES": ["수용언어", "표현언어"], "REVT": ["수용어휘", "표현어휘"],
+  "K-Vineland-II": ["의사소통", "생활기술", "사회성", "운동기술"], "SP2": ["추구", "회피", "민감", "등록"],
+  "K-WAB AQ": ["스스로 말하기", "알아듣기", "따라 말하기", "이름대기"], "PK-WAB-R AQ": ["스스로 말하기", "알아듣기", "따라 말하기", "이름대기"],
+  "K-Bayley-4": ["인지", "언어", "운동", "사회정서", "적응행동"], "PDMS-2": ["대근육 운동지수", "소근육 운동지수"],
+  "K-DTVP-3": ["시각-운동 통합", "운동축소 시지각"], "K-BOT-2": ["소근육 조절", "손 협응", "신체 협응", "근력·민첩성"],
+  "FIM": ["운동", "인지"], "WeeFIM": ["운동", "인지"], "GMFM-88": ["눕기·뒤집기", "앉기", "기기·무릎서기", "서기", "걷기·달리기·뛰기"],
+  "K-CBCL": ["내재화", "외현화"], "K-WISC-V": ["언어이해", "시공간", "유동추론", "작업기억", "처리속도"], "K-WPPSI-IV": ["언어이해", "시공간", "유동추론", "작업기억", "처리속도"],
+  "Tinetti POMA": ["균형", "보행"], "VHI": ["기능", "신체", "감정"], "PEDI-K": ["자조", "이동", "사회기능"],
+  "TIS": ["정적 앉은 균형", "동적 앉은 균형", "협응"], "PASS": ["자세 유지", "자세 변환"], "SCIM-III": ["자기 관리", "호흡·괄약근 조절", "이동"],
+  "FMA-UE": ["어깨·팔꿈치·전완", "손목", "손", "협응·속도"],
+};
 let saving = Promise.resolve();
 let tour = null; // 첫 로그인 튜토리얼이 도는 동안만 값이 있다 { i, done, keep }
 /** 저장은 순서대로 이어서 한다. 끝났는지 기다려야 하는 곳(복원 후 새로고침)은 돌려받은 약속을 기다린다. */
@@ -1578,7 +1593,7 @@ const fmt1 = (x) => (Math.round(x * 10) / 10).toString();
 /** 널리 쓰는 절단값으로 점수를 한 줄 풀이한다. 참고용이며 판단은 치료사가 한다. 기준 출처는 문구에 둔다. */
 function interpret(t, v) {
   const n = baseName(t.name);
-  if (isKid()) return ""; // 해석 기준은 성인 연구 값이라 아동에게 붙이지 않는다
+  if (PERSONAL || isKid()) return ""; // 무료판은 점수와 변화만 보여 준다(해석 없음). 해석 기준은 성인 연구 값이라 아동에게도 붙이지 않는다
   if (n === "10MWT") { // 10m 걷는 데 걸린 초로 넣어도 속도로 바꿔 준다 (3 이상이면 초로 본다)
     const spd = v >= 3 ? 10 / v : v;
     const lvl = spd < 0.4 ? "가정 내 보행 수준" : spd < 0.8 ? "제한적 지역사회 보행 수준" : "지역사회 보행 수준";
@@ -1764,8 +1779,8 @@ function sectionText(s, k) {
 // ---------- AI 중계 서버 ----------
 // 사용자는 키나 구독 없이 이 서버를 거쳐 AI를 쓴다. 서버는 내용을 저장하지 않고 기기별 하루 사용 횟수만 센다.
 // 아래 키는 공개용(anon) 키라 앱에 넣어도 된다.
-// 판 구분: 개인판(Rehab노트)은 AI·서버·마이크가 전혀 없고, 병원판(AI Rehab노트)만 기관 계약·환자 동의를 거쳐 AI를 쓴다.
-// 소스의 기본값은 개인판이다. 병원판 빌드가 아래 줄을 "hospital"로 바꾸고, 개인판 빌드는 서버 주소·키를 지운다.
+// 판 구분: 개인판(Rehab노트, 무료판)은 기록을 밖으로 보내지 않는다 — 서버로 나가는 것은 '논문 찾기'(진단명·목표·중재 낱말만, 하루 1번, 보내기 전 확인) 하나뿐. 병원판(AI Rehab노트)만 기관 계약·환자 동의를 거쳐 기록에 AI를 쓴다.
+// 소스의 기본값은 개인판이다. 병원판 빌드가 아래 줄을 "hospital"로 바꾸고, 개인판 빌드는 기관 서버 주소(SB_URL)를 지운다(로그인·기관 기능 없음).
 const EDITION = new URLSearchParams(location.search).get("edition") === "hospital" ? "hospital" : "personal";
 const PERSONAL = EDITION === "personal";
 if (!PERSONAL) document.querySelectorAll("img.logo").forEach((im) => { im.src = "./design/logo-ai.png"; }); // AI Rehab노트는 선글라스 로고
@@ -2868,7 +2883,7 @@ function renderSheetInner() {
         ${s.status === "questions" ? qChipsHtml(s) : ""}
         <textarea data-rec="1" data-tour="rec-text" rows="6" style="margin-top:10px" placeholder="위에서 고르면 여기에 자동으로 채워져요">${esc(recordText(s))}</textarea>
         ${s.finalized ? "" : cloudVoice(s) ? `<p class="muted small" style="margin:8px 0 0">아래 <b>기록 완료</b>를 누르면 AI가 문장을 다듬고${needSoap(s) ? " SOAP까지 만든 뒤" : ""} 완성해요.</p>`
-          : `<p class="muted small" style="margin:8px 0 0">${aiIco(12)} ${PERSONAL ? "AI Rehab노트(기관판)에서는" : "기관 로그인하면"} <b>기록 완료</b> 한 번에 AI가 문장을 다듬어요.</p>`}
+          : `<p class="muted small" style="margin:8px 0 0">${aiIco(12)} ${PERSONAL ? "병원판에서는" : "기관 로그인하면"} <b>기록 완료</b> 한 번에 AI가 문장을 다듬어요.</p>`}
         ${s.rec ? `<div class="row" style="margin-top:8px;gap:8px"><button class="btn" style="flex:1" data-x="resetRecord">${icon("retry", 16)}고른 내용으로 다시</button></div>` : ""}
       </div>
       ${reviewCard(s, isBusy)}
@@ -3128,6 +3143,7 @@ $("#sheet").addEventListener("click", (e) => {
     for (const name of rows) s.tools.push({ name, max: it.max || null, unit: it.unit || "", score: "", note: "", text: !!it.text, norm: lastNorm(s, name), areas: areasFromTpl(name) }); // 전에 적은 영역이 있으면 자동으로 띄운다
     save(); renderSheet();
     $(`#sheet [data-i="${s.tools.length - rows.length}"]`)?.focus();
+    if (SUB_TOTALS[it.name] && !s.tools.at(-1).areas.length && !db.settings.moreAsked?.[it.name] && !tour) askMore(s.id, s.tools.length - 1);
     return;
   }
   if (b.dataset.del) { s.tools.splice(+b.dataset.del, 1); recalc(s); save(); renderSheet(); return; }
@@ -3503,22 +3519,20 @@ $("#dayNext").onclick = () => goDay(addDays(currentDay, 1));
 $("#dayToday").onclick = () => goDay(today());
 $("#btnAddSlot").onclick = () => openAddSlot();
 
-// ---------- 센터 뼈대: 아래 탭 다섯 · 홈 빠른 버튼 · 작성할 일지 · 아동 목록 · 마이 ----------
+// ---------- 센터 뼈대: 아래 탭 다섯 · 작성할 일지 · 아동 목록 · 마이 ----------
 // 센터 직무(isCenter)일 때만 켜진다. 병원 직무 화면은 그대로다. 캘린더 탭은 '주간 일정' 화면을 연다.
 let csPendTab = "today", csKidQ = "", csMonth = "";
 function csShell() {
   const on = isCenter(); document.body.classList.toggle("cshell", on);
   if (on && !db.settings.stepC) { db.settings.stepC = 1; if (Number(db.settings.slotStep) < 40) { delete db.settings.slotStep; regridUntouchedDays(); save(); } }
-  // 아래 탭은 전 직무 다섯(2026-12-04 사용자 지시 — 병원 직무도 환자 목록·주간 일정·마이를 한 번에). 센터만 홈의 빠른 버튼·작성할 일지·일지 목록을 더 쓴다
+  // 아래 탭은 전 직무 다섯(2026-12-04 사용자 지시 — 병원 직무도 환자 목록·주간 일정·마이를 한 번에). 센터만 홈의 작성할 일지·일지 목록을 더 쓴다
   $("#tabTodayT").textContent = on ? "홈" : "오늘"; $("#tabNotesT").textContent = on ? "기록" : "마감"; $("#tabCalT").textContent = on ? "캘린더" : "주간"; $("#tabKidsT").textContent = who();
-  $("#csQuick").hidden = $("#csPend").hidden = !on;
+  $("#csPend").hidden = $("#csKidAdd").hidden = !on;
   $("#btnSettings").hidden = true; // 설정은 마이 탭에 있다(톱니 둘이 겹쳤음)
   $("#nmList").hidden = !on; if (!on && notesMode === "list") notesMode = "day";
   document.querySelector(".headline").style.display = tab === "kids" || tab === "my" ? "none" : ""; // 아동·마이 탭에는 날짜 줄이 필요 없다
   if (!on) return;
   dayData(); // 오늘 칸은 처음 그릴 때 만들어진다 — 먼저 만들어야 '작성할 일지'가 첫 화면부터 맞다
-  $("#csQuick").innerHTML = `<button data-cq="rec"><i>${icon("edit", 19)}</i>일지 작성</button><button data-cq="slot"><i>${icon("plus", 19)}</i>일정 추가</button>
-    <button data-cq="kid"><i>${icon("coach", 19)}</i>아동 등록</button><button data-cq="eval" class="ev"><i>${icon("ruler", 19)}</i>평가 입력</button>`;
   $("#csPend").innerHTML = csPendHtml();
 }
 /** 작성할 일지: 아동이 들어 있는데 아직 기록 완료하지 않은 칸 (결석 제외). 열어 본 적 없는 날은 칸이 아직 없어 나오지 않는다 */
@@ -3535,18 +3549,25 @@ function csPendHtml() {
       <div class="spacer"><div style="font-weight:700">${esc(p ? nm(p) : x.label)}</div><div class="muted small">${d === t ? "" : `${esc(x.time)} · `}${hasLog(x) ? "쓰다 만 일지가 있어요" : "아직 쓰지 않았어요"}</div></div><span class="pill warn">쓰기 ›</span></button>`; }).join("")
       : `<p class="muted" style="text-align:center;padding:16px 0">작성할 일지가 없어요</p>`}`;
 }
-/** 빠른 버튼의 '지금 아동': 오늘 아직 기록하지 않은 칸 가운데 지금 시각에 가장 가까운(지난) 칸, 없으면 다음 칸 */
-function csNowSlot() {
-  const c = (db.days[today()]?.sessions || []).filter((x) => (x.pid || x.label) && x.status !== "absent" && x.status !== "final").sort((a, b) => a.time.localeCompare(b.time));
-  return c.filter((x) => toMin(x.time) <= nowMinutes()).at(-1) || c[0] || null;
+// 아동 등록만 홈에 따로 둔다(2026-12-04 사용자 — 일지 작성·일정 추가·평가 입력 빠른 버튼은 뺌). 아동 탭의 등록 버튼과 같은 창
+$("#csKidAdd").onclick = () => { openWeek(); $('#dlgWeek [data-w="new"]')?.click(); };
+/** 총점이 여러 개인 도구를 처음 넣을 때 한 번만 묻는다: 점수 항목을 더 넣을지. 넣으면 영역 총점 칸이 생기고 기기에 저장돼 다음부터 자동으로 뜬다(toolAreas) */
+let moreFor = null;
+function askMore(sid, i) {
+  const t = findSession(sid)?.tools[i]; if (!t) return; moreFor = { sid, i };
+  $("#dlgMore").innerHTML = `<div style="padding:22px 20px 20px"><h2 style="margin:0 0 6px;letter-spacing:-0.03em">점수 항목을 더 넣을까요?</h2>
+    <p style="margin:0;line-height:1.55"><b>${esc(t.name)}</b> · ${esc(SUB_TOTALS[t.name].join(" · "))}<br><span class="muted">입력한 항목은 저장됩니다. 다음부터는 묻지 않고 자동으로 떠요. 이름은 고치거나 뺄 수 있어요.</span></p>
+    <div class="row" style="gap:8px;margin-top:14px"><button class="btn" data-more="no" style="flex:1">총점만</button><button class="btn primary" data-more="yes" style="flex:1.5">점수 항목 추가</button></div></div>`;
+  $("#dlgMore").showModal();
 }
-$("#csQuick").onclick = (e) => {
-  const k = e.target.closest("button")?.dataset.cq; if (!k) return;
-  if (k === "slot") return openAddSlot();
-  if (k === "kid") { openWeek(); $('#dlgWeek [data-w="new"]')?.click(); return; }
-  if (currentDay !== today()) goDay(today());
-  const s = csNowSlot(); if (!s) { toast("오늘 일정에 아동을 먼저 넣어 주세요"); return openAddSlot(); }
-  if (k === "eval") openSheet(s.id, "eval"); else slotTap(findSession(s.id));
+$("#dlgMore").onclick = (e) => {
+  const f = e.target.closest("[data-free]")?.dataset.free;
+  if (f) { const p = db.patients.find((x) => x.id === freeFor); freeFor = null; $("#dlgMore").close(); if (f === "yes" && p && freeOn()) freePapers(p); return; }
+  const k = e.target.closest("[data-more]")?.dataset.more; if (!k || !moreFor) return;
+  const { sid, i } = moreFor; moreFor = null; const t = findSession(sid)?.tools[i]; $("#dlgMore").close(); if (!t) return;
+  (db.settings.moreAsked ||= {})[t.name] = 1; // 도구마다 한 번만 묻는다 — 그 뒤로는 '+ 영역별 점수' 버튼으로
+  if (k === "yes") { t.areas = SUB_TOTALS[t.name].map((n) => ({ n, v: "" })); saveAreasTpl(t); }
+  save(); if (k === "yes") { renderSheet(); $(`#sheet [data-tav="${i}|0"]`)?.focus(); }
 };
 $("#csPend").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
@@ -3892,6 +3913,38 @@ CATALOGS.PPT = [
   { group: "일상생활", items: [{ name: "WeeFIM", max: 126 }, { name: "PEDI-K", unit: "척도점수" }] },
   KID_GOAL_TOOLS, KID_COMMON,
 ];
+// 넓힌 도구 목록(2026-12-04 사용자 지시 — '우리 도구'로 고를 폭을 넓게): 이름과 총점·단위만. 묶음 순서는 그대로 두고 각 묶음 끝에 더한다(튜토리얼이 묶음 자리에 맞춰져 있음)
+const MORE_TOOLS = {
+  OT: { "인지": [{ name: "K-DRS-2", max: 144 }, { name: "SNSB 소견", text: true }, { name: "스트룹", unit: "초" }, { name: "CDR", max: 3 }, { name: "GDS(전반적 퇴화척도)", unit: "단계" }, { name: "Rancho 인지단계", unit: "단계" }, { name: "ACL(Allen 인지수준)", unit: "수준" }, { name: "GCS", max: 15 }, { name: "CRS-R", max: 23 }],
+    "ADL": [{ name: "Frenchay 활동지수(FAI)", unit: "점" }, { name: "S-IADL", unit: "점" }],
+    "상지기능": [{ name: "CAHAI", max: 91 }, { name: "Sollerman 손기능", max: 80 }, { name: "DASH", max: 100 }, { name: "QuickDASH", max: 100 }, { name: "Kapandji 엄지 맞섬", max: 10 }, { name: "Motricity Index (UE)", max: 100 }, { name: "STREAM", max: 70 }],
+    "지각·무시": [{ name: "BIT 통상검사", max: 146 }, { name: "RCFT 모사", max: 36 }, { name: "TVPS-4", unit: "표준점수" }],
+    "균형·이동": [{ name: "PASS", max: 36 }, { name: "SPPB", max: 12 }, { name: "10MWT", unit: "m/s" }, { name: "FRT", unit: "cm" }] },
+  PT: { "균형": [{ name: "SPPB", max: 12 }, { name: "CTSIB", unit: "초" }, { name: "TUG 이중과제", unit: "초" }],
+    "보행": [{ name: "Timed 25-Foot Walk", unit: "초" }, { name: "Hoehn & Yahr", unit: "단계" }],
+    "운동기능": [{ name: "Motricity Index (LE)", max: 100 }, { name: "Motricity Index (UE)", max: 100 }, { name: "STREAM", max: 70 }, { name: "MDS-UPDRS III", max: 132 }, { name: "ASIA 운동점수", max: 100 }, { name: "ASIA 감각(가벼운 촉각)", max: 112 }, { name: "ASIA 감각(통각)", max: 112 }, { name: "AIS", unit: "등급" }],
+    "통증·척추": [{ name: "WOMAC", max: 96 }, { name: "LEFS", max: 80 }, { name: "SPADI", max: 100 }, { name: "Constant 어깨점수", max: 100 }, { name: "Lysholm 무릎점수", max: 100 }, { name: "DASH", max: 100 }],
+    "ADL": [{ name: "WeeFIM", max: 126 }, { name: "Katz ADL", max: 6 }] },
+  SLPA: { "음성": [{ name: "s/z 비율", unit: "비" }],
+    "연하": [{ name: "EAT-10", max: 40 }, { name: "RSST 반복 침삼킴", unit: "회/30초" }, { name: "MWST 물 삼킴", max: 5 }, { name: "K-SWAL-QOL", unit: "점" }],
+    "인지·의사소통": [{ name: "K-DRS-2", max: 144 }, { name: "SNSB 소견", text: true }, { name: "AAC 평가 소견", text: true }] },
+  SI: { "운동·시지각": [{ name: "MABC-2", unit: "표준점수" }, { name: "TVPS-4", unit: "표준점수" }],
+    "발달·적응": [{ name: "PEDI-K", unit: "척도점수" }, { name: "WeeFIM", max: 126 }, { name: "K-DDST-II 소견", text: true }, { name: "M-CHAT-R/F", max: 20 }, { name: "SCQ", max: 39 }] },
+  POT: { "시지각·손 기능": [{ name: "MABC-2", unit: "표준점수" }, { name: "TVPS-4", unit: "표준점수" }],
+    "일상생활·발달": [{ name: "K-DDST-II 소견", text: true }, { name: "M-CHAT-R/F", max: 20 }],
+    "섭식·연하": [{ name: "EDACS", unit: "단계" }], "양손·상지": [{ name: "CFCS", unit: "단계" }, { name: "Kapandji 엄지 맞섬", max: 10 }] },
+  PPT: { "대운동": [{ name: "HINE", max: 78 }, { name: "TIMP", max: 142 }, { name: "MABC-2", unit: "표준점수" }],
+    "일상생활": [{ name: "K-MBI(소아)", max: 100 }] },
+  SLP: { "선별": [{ name: "M-CHAT-R/F", max: 20 }, { name: "SCQ", max: 39 }, { name: "K-DDST-II 소견", text: true }],
+    "조음·유창성": [{ name: "자음정확도(PCC)", unit: "%" }, { name: "말명료도", unit: "%" }], "자발화·화용": [{ name: "TTR 어휘다양도", unit: "비" }, { name: "AAC 평가 소견", text: true }] },
+  PLAY: { "정서·행동": [{ name: "K-YSR", unit: "T점수" }, { name: "K-TRF", unit: "T점수" }], "부모·관계": [{ name: "놀이 관찰 소견", text: true }] },
+  ART: { "정서·행동": [{ name: "K-YSR", unit: "T점수" }] },
+  COG: { "시지각·주의": [{ name: "TVPS-4", unit: "표준점수" }, { name: "VMI-6", unit: "표준점수" }, { name: "MVPT-4", unit: "표준점수" }], "지능·발달": [{ name: "K-Vineland-II", unit: "표준점수" }, { name: "SMS 사회성숙도", unit: "사회지수" }] },
+};
+for (const [r, gs] of Object.entries(MORE_TOOLS)) for (const [g, items] of Object.entries(gs)) {
+  const grp = CATALOGS[r].find((x) => x.group === g), have = new Set(CATALOGS[r].flatMap((x) => x.items).map((x) => x.name));
+  if (grp) grp.items = [...grp.items, ...items.filter((x) => !have.has(x.name))]; // 새 배열로 바꿔 다른 직무와 같이 쓰는 묶음(공용 객체)은 건드리지 않는다
+}
 PB_DOMAINS.PPT = ["머리·몸통 조절", "앉기", "기기", "서기", "보행", "균형", "이동·전이", "계단", "근력", "관절가동범위", "근긴장", "보조기 사용", "보호자 수행"];
 FOCUS.PPT = ["자동", "대운동 발달", "자세 조절", "보행", "근력·ROM", "보조기", "보호자 교육"];
 // 도구별 '의미 있는 변화' 기준. MCID = 임상적으로 의미 있는 최소 변화, MDC = 측정오차를 넘는 최소 변화.
@@ -3920,7 +3973,7 @@ const MCID = {
   FGA: { value: 4.2, type: "MDC", src: "Lin 2010 · 뇌졸중" },
   DGI: { value: 4, type: "MDC", src: "Lin 2010 · 뇌졸중" },
 };
-const mcidOf = (name) => isKid() ? null : MCID[name] || MCID[baseName(name)] || null;
+const mcidOf = (name) => PERSONAL || isKid() ? null : MCID[name] || MCID[baseName(name)] || null;
 /** 이 환자에게 쓸 기준. 악력처럼 손상측에만 해당하는 기준은 손상측 줄에만 쓴다. */
 function mcidFor(p, name) {
   const m = mcidOf(name); if (!m) return null;
@@ -4017,9 +4070,55 @@ function papersInput(p) {
   ].filter(Boolean).join("\n");
 }
 let goalsBusy = false, papersBusy = false;
+// ---------- 무료판 논문 찾기 (하루 1번) ----------
+// 무료판에서 서버로 나가는 것은 이것 하나다. 기록 글은 보내지 않고 진단명·목표·중재 이름만 보내며, 보내기 전에 보낼 글을 그대로 보여 주고 확인받는다.
+const freeOn = () => PERSONAL && !!RELAY_URL;
+function freeInput(p) {
+  const done = sessionsOf(p).filter(({ s }) => s.finalized);
+  const used = [...new Set(done.slice(-15).flatMap(({ s }) => [...s.log.items, ...(s.log.acts || []).map((a) => a.name)]))].slice(0, 12);
+  const goals = (p.goals || []).filter((g) => !g.done).slice(0, 3).map((g) => `- ${String(g.text).slice(0, 60)}`).join("\n");
+  const seen = (p.papers?.items || []).map((x) => x.title).filter(Boolean).slice(-3).map((t) => t.slice(0, 80));
+  return maskPII([`대상자: ${isKid() ? "아동" : "성인"} · 진단명: ${(p.dx || "(미입력)").slice(0, 60)}`, goals ? `치료 목표:\n${goals}` : "치료 목표: 없음",
+    used.length ? `지금까지 한 중재: ${used.join(", ")}` : "지금까지 한 중재: 기록 없음", "이 대상자에게 새로 적용할 치료기법 논문을 찾아 주세요.",
+    seen.length ? `이미 소개한 논문(제외): ${seen.join(" | ")}` : ""].filter(Boolean).join("\n")).slice(0, 780);
+}
+let freeFor = null;
+function askFree(p) {
+  freeFor = p.id; const text = freeInput(p);
+  $("#dlgMore").innerHTML = `<div style="padding:22px 20px 20px"><h2 style="margin:0 0 6px;letter-spacing:-0.03em">논문 찾기 · 하루 1번 무료</h2>
+    <p style="margin:0 0 8px;line-height:1.55">아래 글만 AI 서버(국외)로 보내 논문을 찾아요. <b>기록 내용·이름은 보내지 않아요.</b> 보낸 글은 저장하지 않고, 하루 1번을 세려고 이 기기의 임의 번호만 30일 보관해요.</p>
+    <pre style="white-space:pre-wrap;word-break:keep-all;background:var(--bg);border-radius:12px;padding:10px 12px;margin:0;font:inherit;font-size:13px;max-height:34vh;overflow:auto">${esc(text)}</pre>
+    <p class="muted small" style="margin:8px 0 0">${who()}를 알아볼 수 있는 말이 보이면 '취소'하고 진단명·목표를 고쳐 주세요.</p>
+    <div class="row" style="gap:8px;margin-top:14px"><button class="btn" data-free="no" style="flex:1">취소</button><button class="btn primary" data-free="yes" style="flex:1.5">확인하고 찾기</button></div></div>`;
+  $("#dlgMore").showModal();
+}
+async function freePapers(p) {
+  papersBusy = true; if (cardFor === p.id) renderCard();
+  try {
+    let res;
+    try { res = await fetch(`${RELAY_URL}/papers`, { method: "POST", headers: { Authorization: `Bearer ${RELAY_KEY}`, apikey: RELAY_KEY, "x-device-id": db.settings.deviceId, "Content-Type": "application/json" },
+      body: JSON.stringify({ role: role(), text: freeInput(p) }) }); }
+    catch { throw new Error("인터넷 연결을 확인해 주세요."); }
+    const r = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(r.error === "free_daily" ? "오늘 무료 논문 찾기(하루 1번)를 이미 썼어요. 내일 다시 쓸 수 있어요." : r.error === "free_cap" ? "이번 달 무료 사용이 모두 끝났어요. 다음 달에 다시 열려요."
+      : res.status === 503 ? NOT_READY : "논문을 찾지 못했어요. 잠시 뒤 다시 해 주세요.");
+    const seen = (p.papers?.items || []).map((x) => x.title); const x = normPaper(r.paper);
+    (p.papers = p.papers?.items ? p.papers : { items: [], day: today() }).day = today();
+    if (x && !seen.includes(x.title)) { p.papers.items.push(x); save(); } else { save(); toast("맞는 논문을 찾지 못했어요. 진단명·목표를 더 채우면 잘 찾아요."); }
+  } catch (err) { toast(err.message); }
+  papersBusy = false; if (cardFor === p.id) renderCard();
+}
 /** 내 환자에게 맞는 해외 치료기법 논문 (서버 papers op, 웹 검색) */
 function papersCard(p) {
   if (!p.active) return "";
+  if (freeOn() && !p.sample) { const items = p.papers?.items || [];
+    return `<details class="card" id="papersCard" data-papers ${papersBusy || items.length ? "open" : ""}><summary class="acc-sum row"><b class="acc-title">📄 이 ${who()}에게 맞는 논문</b><span class="spacer acc-sumtext muted small">하루 1번 무료</span><span class="acc-arrow">▾</span></summary>
+    <p class="muted small" style="margin:8px 0 0">비슷한 대상자를 다룬 최근 치료 논문 한 편을 찾아 5줄로 요약해요. 진단명·목표·중재 이름만 보내고(기록 내용 없음), 보내기 전에 보낼 글을 보여 드려요. 병원판에서는 더 깊게, 더 자주 찾아요.</p>
+    <button class="btn block" data-c="freePapers" style="margin-top:8px" ${papersBusy || !p.dx ? "disabled" : ""}>${papersBusy ? '<span class="spin"></span>논문을 찾는 중… (20~40초)' : !p.dx ? "진단명을 적으면 찾을 수 있어요" : "논문 1편 찾기"}</button>
+    ${items.map((x, i) => `<div class="sv-item" style="margin-top:10px"><b>${esc(x.technique || x.title)}</b> <span class="muted small">${esc([x.year, x.journal].filter(Boolean).join(" · "))}</span><br>
+      <span class="muted small">${esc([x.title, x.authors].filter(Boolean).join(" — "))}</span><br>${(x.three || []).map((t) => `${esc(t)}<br>`).join("")}
+      <a href="${esc(x.url)}" target="_blank" rel="noopener" data-ext style="font-size:13px">초록 보기 ↗</a><button class="chip" data-pcopy="${i}" style="height:28px;padding:0 10px;font-size:12.5px;margin-left:8px">복사</button></div>`).join("")}
+    ${items.length ? `<p class="muted small" style="margin:8px 0 0">AI가 웹 검색으로 찾은 결과예요. <b>원문·출처를 꼭 확인</b>하고, 적용은 치료사가 판단하세요.</p>` : ""}</details>`; }
   if (!aiOn()) return `<div class="card" data-papers><div class="row"><b class="acc-title">📄 이 ${who()}에게 맞는 논문</b><span class="spacer"></span><span class="muted small">새 치료기법 찾기</span></div>${aiLockBtn("논문 1편 찾기")}</div>`;
   const items = p.papers?.items || [];
   const nEv = evalDays(p).length; const nDone = sessionsOf(p).filter(({ s }) => s.finalized).length; const nGoal = (p.goals || []).length;
@@ -4066,7 +4165,7 @@ function superviseCard(p) {
 let hoBusy = "", hoView = null; // hoView: { pid, kind, editing }
 const hoLabel = (k) => (k === "compare" ? "치료 전후 비교" : `${endWord()} 후 주의사항`);
 const hoTitle = (k) => (k === "compare" ? "치료 전후 변화 안내" : `${endWord()} 후 생활 안내`);
-const LOWER_BETTER = /(^|[^A-Za-z])(NRS|VAS|MAS|ODI|NDI|SPADI|mRS|PAS|FDS|VDS|RMDQ|DASH|DHI|VHI|MACS|CDR|S?GDS|TUG|WOMAC|GMFCS|CBCL|CDI 2|RCMAS|ARS|PSI|CARS|SRS|SPM)(?![A-Za-z])/; // 낮을수록 좋은 도구. 낱말 단위로 본다(MASA·K-WPPSI·K M-B CDI는 해당 없음)
+const LOWER_BETTER = /(^|[^A-Za-z])(NRS|VAS|MAS|ODI|NDI|SPADI|mRS|PAS|FDS|VDS|RMDQ|DASH|DHI|VHI|MACS|CDR|S?GDS|TUG|WOMAC|GMFCS|CBCL|CDI 2|RCMAS|ARS|PSI|CARS|SRS|SPM|QuickDASH|EAT|CHAT|SCQ|UPDRS|Hoehn|EDACS|CFCS|YSR|TRF)(?![A-Za-z])/; // 낮을수록 좋은 도구. 낱말 단위로 본다(MASA·K-WPPSI·K M-B CDI는 해당 없음)
 const NO_DIR = /^(HR|BP|SpO2|Borg)/;
 /** 도구별 처음 점수와 마지막 점수 (기록 그대로) */
 /** r = { from, to }(평가 날짜)를 주면 그 구간의 점수만으로 처음·마지막을 잡는다 — 환자용 보고서의 '비교할 두 시점' */
@@ -4853,9 +4952,10 @@ const aiIco = (s = 16) => `<img class="ai-ico" src="./design/logo-ai.png" alt="A
 /** AI가 꺼진 모든 상태(개인판·기관 미로그인·관리자 꺼둠)에서 버튼을 숨기지 않고 비활성으로 보여 준다 */
 const aiLockBtn = (label) => `<button class="btn block" data-ailock style="margin-top:8px;opacity:.55">${aiIco(14)}${label} <span class="small" style="font-weight:600">· AI</span></button>`;
 document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-prlock]")) { toast("병원판에서 사용할 수 있어요. 견본으로 완성본을 볼 수 있어요."); return; }
   if (!e.target.closest("[data-ailock]")) return;
   e.stopPropagation();
-  toast(PERSONAL ? "AI Rehab노트(기관판)에서 쓸 수 있어요"
+  toast(PERSONAL ? "병원판에서 사용할 수 있어요"
     : !inst()?.session ? "기관 로그인하면 쓸 수 있어요 · 설정 › AI Rehab노트 기관판"
     : "관리자가 기관 관리에서 AI를 켜면 쓸 수 있어요");
 }, true);
@@ -4870,6 +4970,9 @@ function openCard(pid, chart, mode) {
 }
 // 환자·보호자용 치료 보고서로 들어가는 카드: 환자 정보와 보고서 화면(칸 → 보고서) 두 곳에 둔다 — 앱의 핵심이라 한 곳에만 두면 못 찾는다
 function prEntryCard(p) {
+  if (PERSONAL && !p.sample) return `<div class="card" data-area="report"><div class="row"><b>📘 ${who()}·보호자용 치료 보고서</b><span class="spacer"></span><span class="muted small">병원판</span></div>
+        <p class="muted small" style="margin:8px 0 0">평가 전후 비교와 그래프, 치료 경과, 집에서 이어 갈 내용을 A4 문서로 정리해요. 병원판에서 사용할 수 있어요. 완성된 모습은 견본 ${who()}에서 볼 수 있어요.</p>
+        <button class="btn block" data-prlock style="margin-top:8px;opacity:.55">보고서 만들기 <span class="small" style="font-weight:600">· 병원판</span></button></div>`;
   return sessionsOf(p).some(({ s }) => s.finalized) ? `<div class="card" data-area="report"><div class="row"><b>📘 ${who()}·보호자용 치료 보고서</b><span class="spacer"></span><span class="muted small">A4 3쪽 · 이미지·인쇄</span></div>
         <p class="muted small" style="margin:8px 0 0">평가 전후 비교와 그래프, 치료 경과, 집에서 이어 갈 내용을 A4 문서로 정리해요. '지금 상태'와 맞춤 가정 안내는 보고서 안에서 AI 초안으로 만들 수 있어요. 쪽마다 확인한 뒤에만 내보낼 수 있어요.</p>
         <div class="row" style="gap:8px;margin-top:8px"><button class="btn" data-c="prMid" style="flex:1">중간용 보기</button><button class="btn primary" data-c="prEnd" style="flex:1">${endWord()}용 보기</button></div></div>` : "";
@@ -5078,6 +5181,7 @@ $("#dlgPatient").addEventListener("click", async (e) => {
     if (g) { (p.goals ||= []).push({ type: goalTypes().includes(g.kind) ? g.kind : "단기", text: g.text, done: false }); save(); renderCard(); toast("목표에 추가했어요"); }
     return;
   }
+  if (b.dataset.c === "freePapers") { if (freeOn()) askFree(p); return; }
   if (b.dataset.c === "aiPapers") { // 해외 논문 찾기: 누를 때마다 1편, 이미 소개한 것은 제외 (웹 검색 포함, 오래 걸림)
     papersBusy = true; renderCard();
     try {
@@ -5317,7 +5421,7 @@ async function sbLogout() { const t = inst()?.session?.access; if (t) await sbFe
 async function loadOrg(orgId) {
   const me = inst().session.uid;
   const [m] = await sbUser(`/rest/v1/org_members?org_id=eq.${orgId}&user_id=eq.${me}&select=role,active`);
-  const [o] = await sbUser(`/rest/v1/organizations?id=eq.${orgId}&select=id,name,kind,ai_basis,ai_enabled,patient_retention_days,show_names,ai_tier`);
+  const [o] = await sbUser(`/rest/v1/organizations?id=eq.${orgId}&select=id,name,kind,ai_basis,ai_enabled,patient_retention_days,show_names,ai_tier,shared_tools`);
   return m?.active && o ? { ...o, role: m.role } : null;
 }
 async function enterOrg(orgId) {
@@ -5362,7 +5466,7 @@ function instCheck(force) {
       const [m] = await sbUser(`/rest/v1/org_members?org_id=eq.${i.org.id}&user_id=eq.${me}&select=role,active`);
       const [dv] = i.deviceRow ? await sbUser(`/rest/v1/devices?id=eq.${i.deviceRow}&select=revoked_at`) : [null];
       if (!m?.active || (i.deviceRow && (!dv || dv.revoked_at))) { wipeInst("기관에서 해지되어 이 폰의 기관 기록을 지웠어요"); return; }
-      const [o] = await sbUser(`/rest/v1/organizations?id=eq.${i.org.id}&select=id,name,kind,ai_basis,ai_enabled,patient_retention_days,show_names,ai_tier`);
+      const [o] = await sbUser(`/rest/v1/organizations?id=eq.${i.org.id}&select=id,name,kind,ai_basis,ai_enabled,patient_retention_days,show_names,ai_tier,shared_tools`);
       if (o) i.org = { ...o, role: m.role };
       if (i.deviceRow) await sbUser(`/rest/v1/devices?id=eq.${i.deviceRow}`, { method: "PATCH", body: { last_seen_at: new Date().toISOString() }, prefer: "return=minimal" });
       for (const p of db.patients) if (p.refSync) syncRef(p); // 오프라인 때 못 보낸 퇴원·재입원
@@ -5396,7 +5500,7 @@ async function syncConsents(p) {
 function aiGate(pid, quiet) {
   const o = instOrg();
   // 개인판·기관 미가입: 환자에게 국외 이전을 알리고 동의받는 절차가 없으므로 AI로는 아무것도 보내지 않는다
-  if (PERSONAL || !o) throw new Error("AI 기능은 기관판에서만 쓸 수 있어요. 환자 동의 절차가 있어야 기록을 밖으로 보낼 수 있어요.");
+  if (PERSONAL || !o) throw new Error(PERSONAL ? "병원판에서 사용할 수 있어요." : "기관에 로그인하면 쓸 수 있어요. 환자 동의 절차가 있어야 기록을 밖으로 보낼 수 있어요.");
   if (!o.ai_enabled) throw new Error("기관 설정에서 AI가 꺼져 있어요. 탭 기록·복사는 그대로 쓸 수 있어요.");
   const p = db.patients.find((x) => x.id === pid);
   const need = o.ai_basis === "per_patient_consent";
@@ -5653,6 +5757,7 @@ function logDetail(x) {
   if (d.kind) parts.push(AI_KIND_KO[d.kind] || d.kind);
   if ("ai_enabled" in d) parts.push(`AI ${d.ai_enabled ? "켬" : "끔"}`);
   if ("show_names" in d) parts.push(`환자 이름 사용 ${d.show_names ? "켬" : "끔"}`);
+  if (d.shared_tools) parts.push("기관 공용 평가 도구 바꿈");
   if ("ai_tier" in d) parts.push(`AI 등급 ${d.ai_tier === "pro" ? "프리미엄" : "기본"}`);
   if (d.ai_basis) parts.push(d.ai_basis === "notice" ? "근거: 기관 고지" : "근거: 환자별 동의");
   if (d.role) parts.push(ROLE_KO[d.role] || d.role);
@@ -5697,6 +5802,12 @@ function renderAdmin() {
       <div class="card"><b>${who()} 이름 사용</b> <span class="muted small">기기 안에만 · 서버·AI·PC로 보내지 않음</span>
         <div class="seg" style="margin:10px 0 6px">${[["on", "켬"], ["off", "끔"]].map(([k, v]) => `<button class="${(o.show_names ? "on" : "off") === k ? "on" : ""}" data-names="${k}">${v}</button>`).join("")}</div>
         <p class="muted small" style="margin:6px 0 0">켜면 치료사가 ${who()} 이름으로 기록을 관리해요. 이름은 그 기기 안에만 저장되고 서버·AI·PC 받기함으로 나가지 않아요(앱 잠금을 켜야 적을 수 있고, 목록에서는 가운데 글자를 가려요). 등록번호·주민번호·연락처·주소는 받지 않아요. 병원 정보보호 규정에 맞춰 정하세요.</p>
+      </div>
+      <div class="card"><b>기관 공용 평가 도구</b> <span class="muted small">도구 이름만 · 직무별</span>
+        <p class="muted small" style="margin:8px 0 8px">여기 올린 도구는 같은 직무 구성원의 평가 탭 맨 앞 '기관 도구' 묶음에 떠요(다음에 앱을 열 때). 지금 직무: <b>${esc(ROLE[role()].name)}</b></p>
+        <p style="margin:0 0 10px;line-height:1.5">${orgTools().length ? esc(orgTools().join(" · ")) : `<span class="muted">아직 올린 도구가 없어요</span>`}</p>
+        <button class="btn block" data-a="shareTools" ${myTools().length ? "" : "disabled"}>${myTools().length ? `내 '우리 도구' ${myTools().length}가지를 공용으로 올리기` : "먼저 마이 › 설정에서 '우리 평가 도구'를 골라 주세요"}</button>
+        ${orgTools().length ? `<button class="btn ghost block" data-a="clearTools" style="margin-top:6px">이 직무의 공용 목록 비우기</button>` : ""}
       </div>
       <div class="card"><b>AI 사용</b>
         <div class="seg" style="margin:10px 0 6px">${[["on", "켜기"], ["off", "끄기"]].map(([k, v]) => `<button class="${(o.ai_enabled ? "on" : "off") === k ? "on" : ""}" data-aion="${k}">${v}</button>`).join("")}</div>
@@ -5751,6 +5862,12 @@ $("#dlgAdmin").addEventListener("click", async (e) => {
         if (!row) throw new Error("권한이 없어요");
         Object.assign(o, patch); save(); toast("저장했어요 · 구성원 폰에는 다음에 앱을 열 때 반영돼요"); await loadAdmin();
       }
+    }
+    if (b.dataset.a === "shareTools" || b.dataset.a === "clearTools") { // 도구 이름만 올린다 (직무별로 덮어씀)
+      const st = { ...(o.shared_tools || {}) }; if (b.dataset.a === "shareTools") st[role()] = myTools().slice(0, 60); else delete st[role()];
+      const [row] = await sbUser(`/rest/v1/organizations?id=eq.${o.id}`, { method: "PATCH", body: { shared_tools: st }, prefer: "return=representation" });
+      if (!row) throw new Error("권한이 없어요");
+      o.shared_tools = st; save(); toast("저장했어요 · 구성원 폰에는 다음에 앱을 열 때 반영돼요"); await loadAdmin();
     }
     if (b.dataset.remove) { await rpc("remove_member", { p_org: o.id, p_user: b.dataset.remove }); toast("해지했어요"); await loadAdmin(); }
   } catch (err) { toast(err.message); }
