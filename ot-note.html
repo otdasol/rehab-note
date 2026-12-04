@@ -3319,7 +3319,8 @@ function renderGo() {
       ["soap", "S", "SOAP", Object.values(s.draft?.soap || {}).some((v) => (v || "").trim()) ? "작성됨" : "아직 없음", "var(--soap)"],
       ["report", "▤", "보고서", !ev ? "평가가 있어야 열려요" : done ? `${done} 작성됨` : "아직 없음", "var(--report)"], ["info", "i", `${who()} 정보`, "›", "#6b7775"]];
     body = `<h2 style="margin:6px 0 2px;letter-spacing:-0.03em">${esc(`${s.time} ${nm(s, true)}`)}${p.evalLater && !ev ? ' <span class="pill warn" style="padding:2px 7px">초기 평가 없음</span>' : ""}</h2>
-      <p class="muted small" style="margin:0 0 6px">${esc([s.dx, s.precaution && `⚠ ${s.precaution}`].filter(Boolean).join(" · "))}</p>
+      <p class="muted small" style="margin:0 0 6px">${esc(s.dx || "")}</p>
+      ${keepCard(p) || (s.precaution ? `<p class="small" style="margin:0 0 6px;color:var(--warn);font-weight:700">⚠ ${esc(s.precaution)}</p>` : "")}
       ${rows.map(([k, ic, t, st, c]) => `<button class="go-row ${k === "report" && !ev ? "dim" : ""}" data-go="${s.id}" data-k="${k}"><i style="background:${c}">${ic}</i>${t}<small>${esc(st)}</small></button>`).join("")}
       ${s.status === "empty" && currentDay >= today() ? `<button class="btn ghost block" data-gx="absent" style="margin-top:10px;color:var(--rec)">결석 처리</button>` : ""}`;
   }
@@ -3666,6 +3667,25 @@ function prevScore(s, name) {
 }
 function reevalDue(p) { const w = p.reevalWeeks ?? defWeeks(); return w ? addDays(lastEvalDay(p), w * 7) : null; }
 function isDue(p) { const d = p && p.active && reevalDue(p); return !!d && d <= currentDay; }
+/** 환자 카드·칸 팝업 맨 위 '살펴볼 점': 기기 안 기록만으로 센다(서버·AI 없음).
+ *  기준 숫자를 새로 만들지 않는다 — 재평가 주기(치료사가 정한 값)·직전 평가보다 나빠진 방향·연속 결석처럼 기록 그대로인 것만. 방향을 모르는 도구는 말하지 않는다. */
+function watchList(p) {
+  if (!p?.active) return [];
+  const out = [];
+  if (isDue(p) && evalDays(p).length) out.push(`재평가 시기예요 · 마지막 평가 ${md(lastEvalDay(p))}`);
+  for (const x of scoreRows(p)) { const n = x.pts.length; if (n < 2 || !x.better) continue;
+    const a = parseFloat(x.pts[n - 2].v), b = parseFloat(x.pts[n - 1].v);
+    if (a !== b && (x.better === "낮을수록 좋음" ? b > a : b < a)) out.push(`${x.name} · 직전 평가보다 나빠진 방향이에요 (${a} → ${b})`); }
+  const past = sessionsOf(p).filter((x) => x.day <= today() && (x.s.finalized || x.s.status === "absent")); let k = 0;
+  while (k < past.length && past.at(-1 - k).s.status === "absent") k++;
+  if (k > 1) out.push(`최근 ${k}회 연속 결석이에요`);
+  return out;
+}
+/** 주의사항과 살펴볼 점을 한 상자로 — 환자 카드 맨 위와 칸 팝업에 고정해서 보여 준다 */
+function keepCard(p) {
+  const w = watchList(p); if (!p?.precaution?.trim() && !w.length) return "";
+  return `<div class="note-tip warn" data-keep style="margin:10px 0">${p.precaution?.trim() ? `<b>⚠ 주의사항</b> ${esc(p.precaution.trim())}` : ""}${w.length ? `${p.precaution?.trim() ? "<br>" : ""}<b>살펴볼 점</b>${w.map((x) => `<br>· ${esc(x)}`).join("")}` : ""}</div>`;
+}
 function goalText(p) {
   return (p?.goals || []).map((g) => `- ${g.type}: ${g.text}${g.done ? " (달성)" : ""}${g.copm && (g.copm.p0 || g.copm.p1) ? ` (COPM 수행도 ${g.copm.p0 || "?"}→${g.copm.p1 || "?"}, 만족도 ${g.copm.s0 || "?"}→${g.copm.s1 || "?"})` : ""}`).join("\n");
 }
@@ -4721,6 +4741,7 @@ function renderCard() {
           <div class="muted small">${esc([p.dx, `${md(p.since)} 등록`, `${done.length}회기 기록`, p.dischargedAt ? `${md(p.dischargedAt)} ${endWord()}` : weekSummary(p), isCenter() && p.pay].filter(Boolean).join(" · "))}</div></div>
       </div>
 
+      ${keepCard(p)}
       <div class="card" data-tour="p-basic"><div class="row"><span class="pill teal" style="font-weight:800">기본</span><b>의뢰·초기 정보</b><span class="spacer"></span><span class="muted small">평가 전 참고</span></div>
         ${PERSONAL ? "" : `<label class="fl">이름 · 이 기기 안에만 저장돼요</label><input data-pf="name" value="${esc(nameOf(p))}" maxlength="30" ${namesOn() ? "" : `disabled placeholder="${esc(nameHint().split(".")[0])}"`}>`}
         <label class="fl">진단명</label><input data-pf="dx" value="${esc(p.dx || "")}">
