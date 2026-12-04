@@ -2112,6 +2112,7 @@ function slotSub(s) {
   return bits.join(" · ") || "탭해서 기록";
 }
 
+let csEmptyOpen = false; // 센터 홈의 빈 시간 칸 펼침(저장하지 않음)
 function renderToday() {
   const all = sorted();
   const now = nowMinutes();
@@ -2119,7 +2120,9 @@ function renderToday() {
   // 센터의 근무 끝 이후(저녁) 칸은 비어 있으면 접어 둔다. 아동이 들어 있는 칸은 늘 보인다.
   const endM = toMin(workHours().end);
   const lateEmpty = all.filter((s) => isCenter() && toMin(s.time) >= endM && !s.label && s.status === "empty");
-  const list = db.settings.eveningOpen ? all : all.filter((s) => !lateEmpty.includes(s));
+  // 센터 홈은 낮의 빈 칸도 접어 둔다(일정은 '일정 추가'·주간 일정으로 넣는다). 펼치면 예전처럼 빈 칸을 눌러 넣을 수 있다.
+  const dayEmpty = all.filter((s) => isCenter() && toMin(s.time) < endM && !s.label && s.status === "empty");
+  const list = all.filter((s) => (db.settings.eveningOpen || !lateEmpty.includes(s)) && (csEmptyOpen || !dayEmpty.includes(s)));
   let nowShown = !isToday;
   const sameTime = (s) => (s.label ? list.filter((x) => x.time === s.time && x.label && x.status !== "absent").length : 0);
   // 처음 쓰는 사람에게: 환자를 요일별로 한 번 등록해 두면 매일 저절로 채워진다는 것만 알려 준다
@@ -2152,6 +2155,7 @@ function renderToday() {
       </div>
     </div>`;
   }
+  if (dayEmpty.length) html += `<button class="btn ghost block evening-toggle" data-emptyopen>${csEmptyOpen ? "빈 시간 칸 접기" : `＋ 빈 시간 칸 펼치기 (${dayEmpty.length}칸)`}</button>`;
   if (lateEmpty.length) html += `<button class="btn ghost block evening-toggle" data-evening>${db.settings.eveningOpen ? "🌙 저녁 시간 접기" : `🌙 저녁 시간 펼치기 (${workHours().end} 이후)`}</button>`;
   $("#slots").innerHTML = html;
   $("#roleArt").hidden = list.some((s) => s.label); // 큰 워터마크 그림은 일정이 빈 날에만 (칸 글자를 가렸다)
@@ -2189,26 +2193,27 @@ function dayText() {
 }
 
 // 센터 기록 탭의 '일지 목록': 완료한 일지를 날짜 거꾸로 보여 주고 이름으로 찾는다. 서류(월간 경과·보호자용 보고서)는 아동 상세의 보고서 탭으로 보낸다
-let noteQ = "", noteShow = 30;
+let noteQ = "", noteM = "", noteShow = 30;
 function noteRows() {
   const q = noteQ.trim();
-  const all = Object.keys(db.days).sort().reverse().flatMap((d) => db.days[d].sessions.filter((x) => x.finalized && (!x.role || x.role === role()) && (!q || nm(x, true).includes(q))).map((x) => ({ d, x })));
+  const all = Object.keys(db.days).sort().reverse().flatMap((d) => db.days[d].sessions.filter((x) => x.finalized && (!x.role || x.role === role()) && (!q || nm(x, true).includes(q))).map((x) => ({ d, x }))).filter((r) => !noteM || r.d.startsWith(noteM));
   return (all.slice(0, noteShow).map(({ d, x }) => `<details class="note acc"><summary class="acc-sum row"><b class="acc-title">${esc(`${md(d)} ${x.time} ${nm(x)}`)}</b><span class="spacer"></span>
-      <button class="btn" style="height:34px;padding:0 12px;font-size:13px" data-nlcopy="${x.id}" data-d="${d}">${icon("copy", 15)}복사</button><span class="acc-arrow">▾</span></summary>
+      <button class="btn" style="height:34px;padding:0 12px;font-size:13px" data-nlopen="${x.id}" data-d="${d}">열기</button><button class="btn" style="height:34px;padding:0 12px;font-size:13px" data-nlcopy="${x.id}" data-d="${d}">${icon("copy", 15)}복사</button><span class="acc-arrow">▾</span></summary>
       <pre class="day-text" style="padding:10px 0 0;max-height:none">${esc(sessionText(x))}</pre></details>`).join("")
-    || `<p class="muted small" style="margin:14px 2px">${q ? "찾는 이름의 일지가 없어요." : "완료한 일지가 아직 없어요."}</p>`)
+    || `<p class="muted small" style="margin:14px 2px">${q || noteM ? "찾는 일지가 없어요." : "완료한 일지가 아직 없어요."}</p>`)
     + (all.length > noteShow ? `<button class="btn block" data-nlmore style="margin-top:8px">더 보기 (${all.length - noteShow}건 남음)</button>` : "");
 }
 function renderNoteList() {
   const kids = activePatients();
-  $("#notesList").innerHTML = `<input id="noteQ" value="${esc(noteQ)}" placeholder="${who()} 이름으로 찾기" style="margin:0 0 10px"><div id="noteRows">${noteRows()}</div>
+  $("#notesList").innerHTML = `<div class="row" style="gap:8px;margin:0 0 10px"><input id="noteQ" class="spacer" value="${esc(noteQ)}" placeholder="${who()} 이름으로 찾기"><input id="noteM" type="month" value="${noteM}" aria-label="달 고르기" style="width:150px;flex:none"></div><div id="noteRows">${noteRows()}</div>
     <div class="section-title" style="margin-top:20px">서류</div>
     <p class="muted small" style="margin:0 0 8px">월간 경과 보고서와 보호자용 치료 보고서는 ${who()}별 보고서 탭에서 만들어요.</p>
     <div class="chips">${kids.map((p) => `<button class="chip" data-nldoc="${p.id}">${esc(nm(p))} ›</button>`).join("") || `<span class="muted small">등록한 ${who()}이 없어요.</span>`}</div>`;
 }
-$("#notesList").addEventListener("input", (e) => { if (e.target.id === "noteQ") { noteQ = e.target.value; noteShow = 30; $("#noteRows").innerHTML = noteRows(); } });
+$("#notesList").addEventListener("input", (e) => { if (e.target.id === "noteQ" || e.target.id === "noteM") { if (e.target.id === "noteQ") noteQ = e.target.value; else noteM = e.target.value; noteShow = 30; $("#noteRows").innerHTML = noteRows(); } });
 $("#notesList").addEventListener("click", (e) => {
   const c = e.target.closest("[data-nlcopy]"); if (c) { e.preventDefault(); copy(sessionText(db.days[c.dataset.d].sessions.find((x) => x.id === c.dataset.nlcopy))); return; } // summary 안 버튼: 접힘 토글 막기
+  const o = e.target.closest("[data-nlopen]"); if (o) { e.preventDefault(); switchTab("today"); goDay(o.dataset.d); slotTap(findSession(o.dataset.nlopen)); return; } // 그 날 홈으로 가서 칸 팝업을 연다(고치기는 거기서)
   if (e.target.closest("[data-nlmore]")) { noteShow += 30; $("#noteRows").innerHTML = noteRows(); return; }
   const k = e.target.closest("[data-nldoc]"); if (k) { openCard(k.dataset.nldoc); cardTab = "report"; renderCard(); }
 });
@@ -3306,6 +3311,7 @@ $("#slots").addEventListener("click", (e) => {
   if (b?.dataset.weekhint !== undefined) { openWeek(); return; }
   if (b?.dataset.sample !== undefined) { addSample(); return; }
   if (b?.dataset.pendday) { currentDay = b.dataset.pendday; $("#day").value = currentDay; renderAll(); window.scrollTo({ top: 0 }); return; }
+  if (b?.dataset.emptyopen !== undefined) { csEmptyOpen = !csEmptyOpen; renderToday(); return; }
   if (b?.dataset.evening !== undefined) { db.settings.eveningOpen = !db.settings.eveningOpen; save(); renderToday(); return; }
   if (b?.dataset.mk) { openMakeup(b.dataset.mk); return; }
   if (b?.dataset.chartp) {
@@ -3472,6 +3478,7 @@ function csShell() {
   $("#tabCal").hidden = !on; for (const t of ["kids", "my"]) $(`.tab[data-tab="${t}"]`).hidden = !on;
   $("#tabTodayT").textContent = on ? "홈" : "오늘"; $("#tabNotesT").textContent = on ? "기록" : "마감";
   $("#csQuick").hidden = $("#csPend").hidden = !on;
+  $("#btnSettings").hidden = on; // 센터는 마이 탭에 설정이 있다(톱니 둘이 겹쳤음)
   $("#nmList").hidden = !on; if (!on && notesMode === "list") notesMode = "day";
   if (!on && (tab === "kids" || tab === "my")) { tab = "today"; for (const v of VIEWS) $(`#view-${v}`).hidden = v !== tab; document.querySelectorAll(".tab[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab)); }
   document.querySelector(".headline").style.display = tab === "kids" || tab === "my" ? "none" : ""; // 아동·마이 탭에는 날짜 줄이 필요 없다
