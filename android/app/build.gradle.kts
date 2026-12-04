@@ -18,8 +18,8 @@ android {
     defaultConfig {
         minSdk = 28
         targetSdk = 35
-        versionCode = 61
-        versionName = "0.61"
+        versionCode = 62
+        versionName = "0.62"
     }
 
     // 앱 두 개: 개인판(Rehab노트, 무료판)은 기록을 밖으로 보내지 않는다. 서버로 나가는 것은 '논문 찾기'(낱말 몇 줄, 하루 1번) 하나뿐이고 기관 로그인이 없다.
