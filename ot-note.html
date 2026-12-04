@@ -444,6 +444,7 @@
   .pick-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 4px; border-bottom: 1px solid var(--line); text-align: left; }
   .role-card { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 18px; border-radius: 22px; background: var(--surface); border: 1.5px solid var(--line); margin-bottom: 12px; }
   .role-card:active { border-color: var(--primary); }
+  #dlgPatient[data-pt="info"] [data-pt]:not([data-pt="info"]), #dlgPatient[data-pt="log"] [data-pt]:not([data-pt="log"]), #dlgPatient[data-pt="goal"] [data-pt]:not([data-pt="goal"]), #dlgPatient[data-pt="eval"] [data-pt]:not([data-pt="eval"]), #dlgPatient[data-pt="report"] [data-pt]:not([data-pt="report"]) { display: none; } /* 센터 아동 상세: 고른 탭의 묶음만 보인다 */
   .kid-roles .role-card.on { border-color: var(--primary); background: var(--primary-soft); }
   .kid-roles .role-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
   #onboardRoles .role-card .emo { display: none; }
@@ -2599,6 +2600,8 @@ function feeWarnings(s) {
 }
 
 // ---------- 치료 아이디어 (초보 치료사 가이드) ----------
+/** 아동마다 체크해 두는 치료 세부 영역: 중재 아이디어 초점 낱말(KID_FOCUS)을 그대로 쓴다. 기기에만 저장(p.areas), AI·서버로 보내지 않는다 */
+const kidAreas = () => (KID_FOCUS[role()] || []).filter((x) => x !== "자동" && x !== "보호자 교육");
 const FOCUS = {
   POT: ["자동", "감각통합", "소근육·시지각", "자조", "섭식", "인지", "보호자 교육"],
   SLPA: ["자동", "실어증", "마비말장애", "연하", "인지-의사소통", "보호자 교육"],
@@ -4681,7 +4684,7 @@ function docCard(p) {
 }
 
 
-let cardFor = null, cardBusy = false, goalType = "단기";
+let cardFor = null, cardBusy = false, goalType = "단기", cardTab = "info";
 let cardMode = "info"; // info = 환자 정보 · report = 보고서 전용 (두 화면을 분리)
 let goalEdit = null; // 고치는 중인 목표 번호
 const isYmd = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || "");
@@ -4707,7 +4710,7 @@ function openCard(pid, chart, mode) {
   cardMode = mode || "info";
   const p = db.patients.find((x) => x.id === pid);
   consentForm = null; if (p) syncConsents(p);
-  cardFor = pid; goalType = goalTypes()[0]; pastShow = 10; reportShow = 8; chartType = chart || (p ? defaultChart(p) : "초기"); renderCard(); // 아동은 보호자 목표(COPM)부터
+  cardFor = pid; cardTab = "info"; goalType = goalTypes()[0]; pastShow = 10; reportShow = 8; chartType = chart || (p ? defaultChart(p) : "초기"); renderCard(); // 아동은 보호자 목표(COPM)부터
   if (!$("#dlgPatient").open) $("#dlgPatient").showModal();
   $("#dlgPatient").scrollTo({ top: 0 });
   if (chart) $("#chartCard")?.scrollIntoView({ block: "start" }); // 평가 탭에서 왔으면 차트부터
@@ -4719,6 +4722,7 @@ function renderCard() {
   const due = reevalDue(p); const left = due ? Math.round((new Date(due + "T00:00") - new Date(today() + "T00:00")) / 864e5) : null;
   const goals = p.goals || [];
   if (!goalTypes().includes(goalType)) goalType = goalTypes()[0];
+  if (isCenter() && cardMode !== "report") $("#dlgPatient").dataset.pt = cardTab; else delete $("#dlgPatient").dataset.pt; // 센터만 탭으로 나눈다(병원 직무는 긴 카드 그대로)
   if (cardMode === "report") { // 보고서 전용 화면 (환자 정보와 분리)
     $("#dlgPatient").innerHTML = `
       <div class="full-head"><div class="wrap row">
@@ -4743,8 +4747,9 @@ function renderCard() {
           <div class="muted small">${esc([p.dx, `${md(p.since)} 등록`, `${done.length}회기 기록`, p.dischargedAt ? `${md(p.dischargedAt)} ${endWord()}` : weekSummary(p), isCenter() && p.pay].filter(Boolean).join(" · "))}</div></div>
       </div>
 
+      ${isCenter() ? `<div class="seg" style="margin:12px 0 4px">${[["info", "정보"], ["log", "일지"], ["goal", "목표"], ["eval", "평가"], ["report", "보고서"]].map(([k, t]) => `<button type="button" data-ptab="${k}" class="${cardTab === k ? "on" : ""}">${t}</button>`).join("")}</div>` : ""}
       ${keepCard(p)}
-      <div class="card" data-tour="p-basic"><div class="row"><span class="pill teal" style="font-weight:800">기본</span><b>의뢰·초기 정보</b><span class="spacer"></span><span class="muted small">평가 전 참고</span></div>
+      <div class="card" data-pt="info" data-tour="p-basic"><div class="row"><span class="pill teal" style="font-weight:800">기본</span><b>의뢰·초기 정보</b><span class="spacer"></span><span class="muted small">평가 전 참고</span></div>
         ${PERSONAL ? "" : `<label class="fl">이름 · 이 기기 안에만 저장돼요</label><input data-pf="name" value="${esc(nameOf(p))}" maxlength="30" ${namesOn() ? "" : `disabled placeholder="${esc(nameHint().split(".")[0])}"`}>`}
         <label class="fl">진단명</label><input data-pf="dx" value="${esc(p.dx || "")}">
         <div class="row" style="gap:8px;align-items:flex-end">
@@ -4755,11 +4760,12 @@ function renderCard() {
         <label class="fl">주호소 (의뢰 시 호소)</label><input data-pf="cc" value="${esc(p.cc || "")}">
         <label class="fl">과거력·기저질환</label><input data-pf="pmh" value="${esc(p.pmh || "")}" placeholder="예: 고혈압, 당뇨">
         <label class="fl">주의사항</label><input data-pf="precaution" value="${esc(p.precaution || "")}" placeholder="${isKid() ? "예: 큰 소리에 놀람, 견과류 알레르기" : "예: 어깨 아탈구 주의"}">
+        ${isCenter() ? `<label class="fl">치료 세부 영역 · 이 ${who()}에게 해당하는 것</label><div class="chips">${kidAreas().map((a) => `<button type="button" class="chip ${p.areas?.includes(a) ? "on" : ""}" data-parea="${a}" style="height:36px;padding:0 12px;font-size:13.5px">${a}</button>`).join("")}</div>` : ""}
         ${PERSONAL ? aiLockBtn("📷 차트 사진으로 자동 입력") : aiOn() ? `<button class="btn block" data-c="chartp" style="margin-top:8px">📷 차트 사진으로 자동 입력</button>` : ""}
       </div>
-      ${!PERSONAL && instOrg()?.ai_basis === "per_patient_consent" && p.active && !activeConsent(p) ? `<button class="note-tip warn" data-c="toConsent" style="width:100%;text-align:left;margin:0 0 10px">AI 처리 동의 기록이 없어요 · 눌러서 동의 기록하기 ↓</button>` : ""}
+      ${!PERSONAL && instOrg()?.ai_basis === "per_patient_consent" && p.active && !activeConsent(p) ? `<button class="note-tip warn" data-pt="info" data-c="toConsent" style="width:100%;text-align:left;margin:0 0 10px">AI 처리 동의 기록이 없어요 · 눌러서 동의 기록하기 ↓</button>` : ""}
 
-      <div class="card" data-area="coach" data-tour="p-goals"><div class="row"><span class="pill warn" style="font-weight:800">목표</span><b>치료 목표</b><span class="spacer"></span><span class="muted small">${PERSONAL ? "보고서에 들어가요" : "AI가 기록·SOAP에 반영해요"}</span></div>
+      <div class="card" data-pt="goal" data-area="coach" data-tour="p-goals"><div class="row"><span class="pill warn" style="font-weight:800">목표</span><b>치료 목표</b><span class="spacer"></span><span class="muted small">${PERSONAL ? "보고서에 들어가요" : "AI가 기록·SOAP에 반영해요"}</span></div>
         ${goals.map((g, i) => `<div class="goal ${g.done ? "done" : ""}"><button class="goal-check" data-gdone="${i}" aria-label="달성 표시">${g.done ? "✓" : ""}</button>
           <button class="pill ${g.type === "장기" ? "info" : g.type === "단기" ? "teal" : "warn"}" data-gcycle="${i}" aria-label="목표 종류 바꾸기" style="border:0;cursor:pointer">${g.type}</button>
           ${goalEdit === i ? `<input class="spacer" data-gtext="${i}" value="${esc(g.text)}" style="height:38px;font-size:14.5px">`
@@ -4778,20 +4784,22 @@ function renderCard() {
           <p class="muted small" style="margin:6px 0 0">(제안) 기록을 근거로 만든 초안이에요. 최종 목표는 치료사가 정하세요.</p></div>` : ""}
       </div>
 
-      <div class="card" data-area="eval"><div class="row"><span class="pill info" style="font-weight:800">평가</span><b>평가 점수 변화</b></div>
+      <div class="card" data-pt="eval" data-area="eval"><div class="row"><span class="pill info" style="font-weight:800">평가</span><b>평가 점수 변화</b></div>
         ${trends.length ? trends.map(([n, t]) => `<div class="trend"><div class="spacer"><div style="font-weight:700">${esc(n)}</div>
           <div class="muted small">${t.points.map((x) => `${esc(x.v)}<span style="opacity:.6">(${md(x.day)})</span>`).join(" → ")}${t.max ? ` / ${t.max}` : esc(t.unit || "")}</div>${judgeHtml(mcidJudge(p, n))}</div>${sparkline(t.points, t.max)}</div>`).join("")
           + (trends.some(([n]) => mcidOf(n)) ? `<p class="muted small" style="margin:8px 0 0">기준값은 연구마다 다르고 주로 뇌졸중 연구 값이에요(통증·척추는 근골격계). 판단을 돕는 참고로 써 주세요.</p>` : "")
           : `<p class="muted small" style="margin:8px 0 0">세션의 평가 탭에서 점수를 넣으면 여기에 변화가 쌓여요.</p>`}
       </div>
 
-      <div class="card"><b>재평가</b>
+      <div class="card" data-pt="eval"><b>재평가</b>
         <p style="margin:8px 0 0">${due ? `마지막 평가 ${md(lastEvalDay(p))} · 다음 <b>${md(due)}</b> ${left <= 0 ? '<span class="pill warn">재평가 시기</span>' : `<span class="muted">(${left}일 남음)</span>`}` : "재평가 알림 꺼짐"}</p>
         <div class="chips" style="margin-top:10px">${(isCenter() ? [4, 12, 24, 0] : [2, 4, 8, 0]).map((w) => `<button class="chip ${(p.reevalWeeks ?? defWeeks()) === w ? "on" : ""}" data-rw="${w}">${w ? `${w}주마다` : "끄기"}</button>`).join("")}</div>
         <p class="muted small" style="margin:8px 0 0">평가 점수를 입력한 날부터 셉니다. 시기가 되면 오늘 일정에 '재평가' 표시가 떠요.</p>
       </div>
 
-      ${pastCard(p)}
+      ${isCenter() && p.areas?.length ? `<div class="card" data-pt="eval"><div class="row"><b>치료 세부 영역</b><span class="spacer"></span><span class="muted small">정보 탭에서 고쳐요</span></div><div class="chips" style="margin-top:8px">${p.areas.map((a) => `<span class="pill teal">${esc(a)}</span>`).join("")}</div></div>` : ""}
+      <div data-pt="log">${pastCard(p) || (isCenter() ? `<p class="muted small" style="margin:14px 2px">완료한 일지가 아직 없어요. 홈의 '일지 작성'에서 시작해요.</p>` : "")}</div>
+      <div data-pt="report">
       ${superviseCard(p)}
       ${papersCard(p)}
       ${isCenter() ? (aiOn() ? reportCard(p) : `<div class="card"><div class="row"><b>월간 경과 보고서</b><span class="spacer"></span><span class="muted small">보호자·센터 제출용</span></div>${aiLockBtn("월간 보고서 초안 만들기")}</div>`) : ""}
@@ -4800,6 +4808,7 @@ function renderCard() {
       ${sessionsOf(p).some(({ s }) => s.finalized) ? `<div class="card" data-area="report"><div class="row"><b>📘 ${who()}·보호자용 치료 보고서</b><span class="spacer"></span><span class="muted small">A4 3쪽 · 이미지·인쇄</span></div>
         <p class="muted small" style="margin:8px 0 0">평가 전후 비교와 그래프, 치료 경과, 집에서 이어 갈 내용을 A4 문서로 정리해요. '지금 상태'와 맞춤 가정 안내는 보고서 안에서 AI 초안으로 만들 수 있어요. 쪽마다 확인한 뒤에만 내보낼 수 있어요.</p>
         <div class="row" style="gap:8px;margin-top:8px"><button class="btn" data-c="prMid" style="flex:1">중간용 보기</button><button class="btn primary" data-c="prEnd" style="flex:1">${endWord()}용 보기</button></div></div>` : ""}
+      </div><div data-pt="info">
       ${p.sample ? `<button class="btn block" data-c="sampleDel" style="margin:0 0 10px;color:var(--rec)">견본 자료 지우기</button>` : ""}
       ${consentCard(p)}
       ${saveBtn()}
@@ -4807,6 +4816,7 @@ function renderCard() {
         <div style="margin:36px 0 28px;padding-top:14px;border-top:1px solid var(--line);text-align:center"><button class="btn" data-c="discharge" style="color:var(--rec);height:36px;padding:0 16px;font-size:13.5px">${endWord()} 처리</button>
           <p class="muted small" style="margin:6px 0 0">일정에서 빠져요. 기록은 남고 되돌릴 수 있어요.</p></div>`
         : `<button class="btn block" data-c="readmit" style="margin:10px 0 28px">${endWord()} 취소</button>`}
+      </div>
     </div>`;
 }
 /** 목표 추가: 여러 줄이면 줄마다 한 목표, "단기:"·"장기:"로 시작하면 그 종류로 넣는다 */
@@ -4835,6 +4845,10 @@ const paperText = (x) => [`${x.technique || x.title}${x.year ? ` (${[x.year, x.j
 const ideasText = (s) => (s.ideas?.items || []).map((it) => [`■ ${it.title}${it.approach ? ` (${it.approach})` : ""}`, it.why, it.theory && `이론: ${it.theory}`, it.goal && `목표: ${it.goal}`, it.materials && `준비물: ${it.materials}`,
   it.steps?.length ? it.steps.map((v, n) => `${n + 1}. ${v}`).join("\n") : it.how, it.easier && `쉽게: ${it.easier}`, it.harder && `어렵게: ${it.harder}`, it.dose && `양·강도: ${it.dose}`, it.observe && `관찰·기록: ${it.observe}`, it.record_example && `기록 예시: ${it.record_example}`].filter(Boolean).join("\n")).join("\n\n");
 $("#dlgPatient").addEventListener("click", async (e) => {
+  const pt = e.target.closest("[data-ptab]"); // 센터 아동 상세 탭: 다시 그리지 않고 보이는 묶음만 바꾼다(적던 글이 남게)
+  if (pt) { cardTab = pt.dataset.ptab; $("#dlgPatient").dataset.pt = cardTab; for (const x of pt.parentNode.children) x.classList.toggle("on", x === pt); return; }
+  const pa = e.target.closest("[data-parea]");
+  if (pa) { const p = db.patients.find((x) => x.id === cardFor), a = pa.dataset.parea; p.areas = (p.areas || []).includes(a) ? p.areas.filter((x) => x !== a) : [...(p.areas || []), a]; save(); renderCard(); return; }
   const ext = e.target.closest("a[data-ext]");
   if (ext && native) { // 안드로이드 WebView는 _blank를 무시한다: 새 앱은 폰 브라우저로, openUrl 없는 옛 앱은 링크 복사로
     e.preventDefault();
