@@ -23,7 +23,7 @@ android {
     }
 
     // 앱 두 개: 개인판(Rehab노트, 무료판)은 기록을 밖으로 보내지 않는다. 서버로 나가는 것은 '논문 찾기'(낱말 몇 줄, 하루 1번) 하나뿐이고 기관 로그인이 없다.
-    // 병원판(AI Rehab노트)은 기관 계약·환자 동의를 거쳐 AI를 쓴다. 저장 공간도 서로 따로다.
+    // 병원판(Rehab노트 (올인원))은 기관 계약·환자 동의를 거쳐 AI를 쓴다. 저장 공간도 서로 따로다.
     // applicationId는 Play 스토어에 올린 뒤 바꿀 수 없다. 개인판은 지금까지 쓰던 com.rehabnote.app을 그대로 쓴다.
     flavorDimensions += "edition"
     productFlavors {
@@ -35,7 +35,7 @@ android {
         create("hospital") {
             dimension = "edition"
             applicationId = "com.rehabnote.ai"
-            resValue("string", "app_name", "AI Rehab노트")
+            resValue("string", "app_name", "Rehab노트 (올인원)")
         }
     }
 

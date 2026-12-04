@@ -733,10 +733,10 @@
     <button class="btn ghost block" id="obDoneSkip" style="height:40px;margin-top:6px;font-size:14px" hidden>바로 시작</button>
   </div>
   <div class="full-body" id="onboardInst" hidden style="padding-top:calc(48px + env(safe-area-inset-top))">
-    <div class="brand" style="font-size:22px"><img class="logo" src="./design/logo.png" alt="" style="width:40px;height:40px;border-radius:12px">AI Rehab노트</div>
+    <div class="brand" style="font-size:22px"><img class="logo" src="./design/logo.png" alt="" style="width:40px;height:40px;border-radius:12px">Rehab노트 (올인원)</div>
     <div class="ob-steps"></div>
     <h1 style="font-size:26px;letter-spacing:-0.04em;margin:20px 0 6px">기관에 연결하고 시작해요</h1>
-    <p class="muted" style="margin:0 0 14px">AI Rehab노트는 병원·센터와 계약해서 쓰는 앱이에요. 로그인하고 기관에 들어가면 AI 기능이 켜져요.</p>
+    <p class="muted" style="margin:0 0 14px">Rehab노트 (올인원)는 병원·센터와 계약해서 쓰는 앱이에요. 로그인하고 기관에 들어가면 AI 기능이 켜져요.</p>
     <div class="inst-card" style="margin-top:0"><div id="obInstBox"></div></div>
     <div class="ob-prev" id="obGain" style="margin-top:0"><b class="small" style="color:var(--primary)">연결하면 켜지는 것</b>
       <p class="small" style="margin:6px 0 0">· 기록 완료 한 번에 정리 → SOAP<br>· 입원·중간·퇴원 보고서 초안<br>· 환자 이름 쓰기 — 기관이 켰을 때만, 이름은 폰 밖으로 나가지 않아요</p></div>
@@ -745,7 +745,7 @@
     <button class="btn ghost block" id="obBack" style="height:36px;margin-top:2px;font-size:13.5px">← 치료사 선택으로</button>
   </div>
   <div class="full-body" id="onboardAdmin" hidden style="padding-top:calc(48px + env(safe-area-inset-top))">
-    <div class="brand" style="font-size:22px"><img class="logo" src="./design/logo.png" alt="" style="width:40px;height:40px;border-radius:12px">AI Rehab노트</div>
+    <div class="brand" style="font-size:22px"><img class="logo" src="./design/logo.png" alt="" style="width:40px;height:40px;border-radius:12px">Rehab노트 (올인원)</div>
     <h1 style="font-size:26px;letter-spacing:-0.04em;margin:24px 0 6px">🔑 관리자 모드</h1>
     <p class="muted" style="margin:0 0 14px">기관 만들기, 초대 코드, AI 켜기, 이름 표시, 구성원 관리는 여기서만 해요. 치료 기록은 치료사 모드에서 하세요(관리자도 치료사로 들어가면 돼요).</p>
     <div class="inst-card" style="margin-top:0"><div id="adminBox"></div></div>
@@ -1779,13 +1779,13 @@ function sectionText(s, k) {
 // ---------- AI 중계 서버 ----------
 // 사용자는 키나 구독 없이 이 서버를 거쳐 AI를 쓴다. 서버는 내용을 저장하지 않고 기기별 하루 사용 횟수만 센다.
 // 아래 키는 공개용(anon) 키라 앱에 넣어도 된다.
-// 판 구분: 개인판(Rehab노트, 무료판)은 기록을 밖으로 보내지 않는다 — 서버로 나가는 것은 '논문 찾기'(진단명·목표·중재 낱말만, 하루 1번, 보내기 전 확인) 하나뿐. 병원판(AI Rehab노트)만 기관 계약·환자 동의를 거쳐 기록에 AI를 쓴다.
+// 판 구분: 개인판(Rehab노트, 무료판)은 기록을 밖으로 보내지 않는다 — 서버로 나가는 것은 '논문 찾기'(진단명·목표·중재 낱말만, 하루 1번, 보내기 전 확인) 하나뿐. 병원판(Rehab노트 (올인원))만 기관 계약·환자 동의를 거쳐 기록에 AI를 쓴다.
 // 소스의 기본값은 개인판이다. 병원판 빌드가 아래 줄을 "hospital"로 바꾸고, 개인판 빌드는 기관 서버 주소(SB_URL)를 지운다(로그인·기관 기능 없음).
 const EDITION = new URLSearchParams(location.search).get("edition") === "hospital" ? "hospital" : "personal";
 const PERSONAL = EDITION === "personal";
-if (!PERSONAL) document.querySelectorAll("img.logo").forEach((im) => { im.src = "./design/logo-ai.png"; }); // AI Rehab노트는 선글라스 로고
+if (!PERSONAL) document.querySelectorAll("img.logo").forEach((im) => { im.src = "./design/logo-ai.png"; }); // Rehab노트 (올인원)는 선글라스 로고
 document.documentElement.classList.toggle("personal", PERSONAL);
-if (!PERSONAL) { document.title = "AI Rehab노트"; document.getElementById("splashPriv").textContent = "환자 이름은 이 기기 안에만 저장되고 서버·AI로 보내지 않아요. 등록번호·연락처는 받지 않아요."; document.querySelectorAll(".brand").forEach((b) => b.childNodes.forEach((n) => { if (n.nodeType === 3 && n.textContent.trim() === "Rehab노트") n.textContent = "AI Rehab노트"; })); }
+if (!PERSONAL) { document.title = "Rehab노트 (올인원)"; document.getElementById("splashPriv").textContent = "환자 이름은 이 기기 안에만 저장되고 서버·AI로 보내지 않아요. 등록번호·연락처는 받지 않아요."; document.querySelectorAll(".brand").forEach((b) => b.childNodes.forEach((n) => { if (n.nodeType === 3 && n.textContent.trim() === "Rehab노트") n.textContent = "Rehab노트 (올인원)"; })); }
 const RELAY_URL = "https://orlabcbhnarulribebvy.supabase.co/functions/v1/ai";
 const RELAY_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9ybGFiY2JobmFydWxyaWJlYnZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI4Mzk5NTEsImV4cCI6MjEwODQxNTk1MX0.Y0hTTjjhm7qIXmxcry3rur4YCjFyzCE_Skx7RMfYKWw";
 const NOT_READY = "AI 연결을 준비하고 있어요. 탭으로 고른 내용과 메모로 기록은 그대로 남길 수 있어요.";
@@ -4947,7 +4947,7 @@ function tidyField(k, v) {
   if (PF_HEAD[k]) x = x.replace(new RegExp(`^(?:${PF_HEAD[k]}[^:：\\s]{0,8}\\s*[:：]\\s*)+`), "").trim();
   return x;
 }
-/** AI 버튼 아이콘: 스파크 대신 AI Rehab노트 로고 */
+/** AI 버튼 아이콘: 스파크 대신 Rehab노트 (올인원) 로고 */
 const aiIco = (s = 16) => `<img class="ai-ico" src="./design/logo-ai.png" alt="AI" style="width:${s + 4}px;height:${s + 4}px;border-radius:6px;flex:none">`;
 /** AI가 꺼진 모든 상태(개인판·기관 미로그인·관리자 꺼둠)에서 버튼을 숨기지 않고 비활성으로 보여 준다 */
 const aiLockBtn = (label) => `<button class="btn block" data-ailock style="margin-top:8px;opacity:.55">${aiIco(14)}${label} <span class="small" style="font-weight:600">· AI</span></button>`;
@@ -4956,7 +4956,7 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest("[data-ailock]")) return;
   e.stopPropagation();
   toast(PERSONAL ? "병원판에서 사용할 수 있어요"
-    : !inst()?.session ? "기관 로그인하면 쓸 수 있어요 · 설정 › AI Rehab노트 기관판"
+    : !inst()?.session ? "기관 로그인하면 쓸 수 있어요 · 설정 › Rehab노트 (올인원)"
     : "관리자가 기관 관리에서 AI를 켜면 쓸 수 있어요");
 }, true);
 function openCard(pid, chart, mode) {
@@ -5620,7 +5620,7 @@ function paintInst() {
   $("#consentInfo").closest(".field").hidden = !o; $("#guideField").hidden = !o; // 기관 미가입이면 AI·안내문이 없다
   $("#instWrap").hidden = PERSONAL; $("#pcWrap").hidden = PERSONAL || !(o && s); // 개인판에는 기관판 메뉴 자체가 없다
   const step = (n) => `<div class="steps">${["① 가입·로그인", "② 기관 들어가기", "③ 사용 중"].map((t, k) => `<span class="${k + 1 < n ? "done" : k + 1 === n ? "now" : ""}">${t}</span>`).join("")}</div>`;
-  const head = (pill, pillCls) => `<div class="inst-head"><div class="ico">🏥</div><div class="spacer"><b>AI Rehab노트 기관판</b><div class="sub">병원·센터 계약용 · AI 기능은 여기서 켜져요</div></div><span class="pill ${pillCls}">${pill}</span></div>`;
+  const head = (pill, pillCls) => `<div class="inst-head"><div class="ico">🏥</div><div class="spacer"><b>Rehab노트 (올인원)</b><div class="sub">병원·센터 계약용 · AI 기능은 여기서 켜져요</div></div><span class="pill ${pillCls}">${pill}</span></div>`;
   let h;
   if (!s) h = `${head(o ? "로그인 필요" : "시작 전", "off")}${step(1)}
     ${o ? `<p><b>${esc(o.name)}</b> · 로그인이 끝났어요. 다시 로그인하면 AI를 쓸 수 있어요.</p>`

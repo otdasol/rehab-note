@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       hospital:
-        description: "병원판(AI Rehab노트) AAB"
+        description: "병원판(Rehab노트 (올인원)) AAB"
         type: boolean
         default: true
       personal:

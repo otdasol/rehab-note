@@ -1,4 +1,6 @@
-# CLAUDE.md — Rehab노트 / AI Rehab노트 개발 지침
+# CLAUDE.md — Rehab노트 / Rehab노트 (올인원) 개발 지침
+
+> **이름(2026-12-04 사용자 결정)**: 무료판은 **Rehab노트**, 병원판은 **Rehab노트 (올인원)**. 'AI Rehab노트'라는 이름은 쓰지 않는다(이 문서 아래쪽의 옛 표기 'AI Rehab노트'는 병원판을 뜻한다). 해외용 영어 이름은 Rehab Note / Rehab Note (All-in-One). 내부 식별값(`com.rehabnote.ai`, flavor `hospital`, APK 파일 이름 `ai-rehabnote-*.apk`, 선글라스 로고 `logo-ai.png`)은 그대로 둔다 — 바꾸면 테스터 폰의 기록이 끊긴다.
 
 작업치료사가 만드는 재활 기록 앱. **답은 항상 한국어**, 바꾼 것은 두 번 확인한다.
 현재 상태·남은 일·대화로만 정한 것은 `PROJECT_HANDOFF.md`에 있다 — 세션을 시작하면 그 문서를 먼저 읽는다.

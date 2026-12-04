@@ -1,4 +1,4 @@
-# 병원판(AI Rehab노트) 웹 테스트판을 GitHub Pages에 올린다 (아이폰 등 APK를 못 받는 테스터용).
+# 병원판(Rehab노트 (올인원)) 웹 테스트판을 GitHub Pages에 올린다 (아이폰 등 APK를 못 받는 테스터용).
 # main에 푸시될 때마다 다시 배포. 주소 https://otdasol.github.io/rehab-note/ 를 열면 바로 병원판이다 (선택 화면 없음).
 # 올라가는 건 화면 파일·병원판 방침·그림뿐이고 android/·server/·개인판은 올라가지 않는다.
 name: pages
@@ -45,10 +45,10 @@ jobs:
               if line.startswith("const EDITION = "):
                   line = 'const EDITION = "hospital";'
               elif 'name="apple-mobile-web-app-title"' in line:
-                  line = '<meta name="apple-mobile-web-app-title" content="AI Rehab노트">'
+                  line = '<meta name="apple-mobile-web-app-title" content="Rehab노트 (올인원)">'
               elif line.strip() == "<title>Rehab노트</title>":
                   # PC·폰에 '앱으로 설치'(웹판만): 설치 정보와 오프라인용 서비스 워커를 여기서만 붙인다. 안드로이드·개인판 파일에는 들어가지 않는다.
-                  line = '<title>AI Rehab노트</title>\n<link rel="manifest" href="manifest.webmanifest">\n<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");</script>'
+                  line = '<title>Rehab노트 (올인원)</title>\n<link rel="manifest" href="manifest.webmanifest">\n<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");</script>'
               out.append(line)
           assert sum(1 for l in out if l == 'const EDITION = "hospital";') == 1, "EDITION 줄을 못 찾았다"
           assert sum(1 for l in out if 'rel="manifest"' in l) == 1, "title 줄을 못 찾아 설치 정보를 못 붙였다"
