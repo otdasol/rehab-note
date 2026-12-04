@@ -528,8 +528,8 @@
   .report-card { border-color: #E3D6F1; background: linear-gradient(180deg, #F8F3FD, #FFFFFF 60%); }
   .report-card .step { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--report); color: #fff; font-size: 12px; font-weight: 800; margin-right: 6px; }
   /* 센터 뼈대(2026-12-04): 아래 탭 다섯(홈·캘린더·아동·기록·마이), 홈은 빠른 버튼 + 오늘의 일정 + 작성할 일지 */
-  html body.cshell .tabbar .inner { grid-template-columns: repeat(5, 1fr); }
-  body.cshell .tab { font-size: 12px; }
+  html body .tabbar .inner { grid-template-columns: repeat(5, 1fr); }
+  body .tab { font-size: 12px; }
   body.cshell #view-today .hero { display: none; }
   .cs-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0 14px; }
   .cs-quick button { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 10px 2px 9px; font-size: 12.5px; font-weight: 700; color: var(--ink); display: grid; justify-items: center; gap: 5px; }
@@ -654,11 +654,11 @@
 <nav class="tabbar">
   <div class="inner">
     <button class="tab on" data-tab="today"><svg class="icon"><use href="#i-cal"/></svg><span id="tabTodayT">오늘</span></button>
-    <button class="tab" id="tabCal" hidden><svg class="icon"><use href="#i-chart"/></svg>캘린더</button>
-    <button class="tab" data-tab="kids" hidden><svg class="icon"><use href="#i-coach"/></svg>아동</button>
+    <button class="tab" id="tabCal"><svg class="icon"><use href="#i-chart"/></svg><span id="tabCalT">캘린더</span></button>
+    <button class="tab" data-tab="kids"><svg class="icon"><use href="#i-coach"/></svg><span id="tabKidsT">아동</span></button>
     <button class="tab" data-tab="report" hidden><svg class="icon"><use href="#i-chart"/></svg>보고서</button>
     <button class="tab" data-tab="notes"><svg class="icon"><use href="#i-doc"/></svg><span id="tabNotesT">마감</span></button>
-    <button class="tab" data-tab="my" hidden><svg class="icon"><use href="#i-gear"/></svg>마이</button>
+    <button class="tab" data-tab="my"><svg class="icon"><use href="#i-gear"/></svg>마이</button>
     <button class="tab" id="tabSettings" hidden><svg class="icon"><use href="#i-gear"/></svg>설정</button> <!-- 설정은 위쪽 톱니 버튼으로 -->
   </div>
 </nav>
@@ -818,7 +818,7 @@
       <div class="row" style="gap:8px;margin-top:6px"><span class="spacer small muted" id="lockInfo"></span><button class="btn" id="btnLock">켜기</button></div>
       <div class="chips" id="lockAfter" style="margin-top:8px;align-items:center" hidden></div>
     </div>
-    <button class="btn block" id="btnMyTools" style="margin-top:14px">우리 평가 도구 고르기</button>
+    <button class="btn block" id="btnMyTools" style="margin-top:14px">우리 평가 도구 · 치료 항목 고르기</button>
     <button class="btn block" id="btnTour" style="margin-top:14px" hidden>튜토리얼 다시 보기 (2분)</button>
     <div class="field" id="nameSet" style="margin-top:14px">환자 이름
       <label class="switch" style="margin:8px 0 0"><input type="checkbox" id="nameFull">목록에서도 이름 전체 보기</label>
@@ -1270,6 +1270,9 @@ setTimeout(() => photoGc().catch(() => {}), 8000);
 if (vaultFailed) setTimeout(() => toast("잠긴 기록을 열 수 없어요. 앱을 껐다 켜 보고, 계속 그러면 문의해 주세요. 새 기록은 저장되지 않아요."), 1500); // 작품 사진 중 어디서도 안 쓰는 것 정리
 const role = () => db.settings.role || "OT";
 const catalog = () => CATALOGS[role()];
+const itemsOff = () => db.settings.itemsOff?.[role()] || [];
+const logItems = () => LOG_ITEMS[role()].filter((x) => !itemsOff().includes(x)); // 치료사가 뺀 치료 항목은 고르는 칸에서 가린다(이미 적은 기록에는 그대로 남는다)
+const obItemChips = () => `<div class="chips">${LOG_ITEMS[role()].map((x) => `<button type="button" class="chip ${itemsOff().includes(x) ? "" : "on"}" data-oi="${esc(x)}">${esc(x)}</button>`).join("")}</div>`;
 /** 좌/우로 나뉜 도구는 한 이름으로 묶어 고른다 (MFT (Rt)·MFT (Lt) → MFT) */
 const toolBase = (n) => n.replace(/ \((Rt|Lt)\)$/, "").replace(/^COPM (수행도|만족도)$/, "COPM"); // 고르는 화면: 좌/우와 COPM 두 점수는 한 이름으로
 const myTools = () => db.settings.myTools?.[role()] || [];
@@ -2821,7 +2824,7 @@ function renderSheetInner() {
   let body = "";
   if (sheetTab === "record") {
     const fees = FEES[role()] || [];
-    const items = [...new Set([...LOG_ITEMS[role()], ...l.items])];
+    const items = [...new Set([...logItems(), ...l.items])];
     const warns = feeWarnings(s);
     const shownItems = itemsMore.has(s.id) || items.length <= 10 ? items : [...new Set([...l.items, ...items.slice(0, 8)])];
     // 접이식 섹션: 채우면 요약 한 줄로 접히고, 치료사가 손으로 연/닫은 상태는 secOpen이 기억한다. 왼쪽 색 띠로 기능을 구분한다.
@@ -3506,12 +3509,11 @@ let csPendTab = "today", csKidQ = "", csMonth = "";
 function csShell() {
   const on = isCenter(); document.body.classList.toggle("cshell", on);
   if (on && !db.settings.stepC) { db.settings.stepC = 1; if (Number(db.settings.slotStep) < 40) { delete db.settings.slotStep; regridUntouchedDays(); save(); } }
-  $("#tabCal").hidden = !on; for (const t of ["kids", "my"]) $(`.tab[data-tab="${t}"]`).hidden = !on;
-  $("#tabTodayT").textContent = on ? "홈" : "오늘"; $("#tabNotesT").textContent = on ? "기록" : "마감";
+  // 아래 탭은 전 직무 다섯(2026-12-04 사용자 지시 — 병원 직무도 환자 목록·주간 일정·마이를 한 번에). 센터만 홈의 빠른 버튼·작성할 일지·일지 목록을 더 쓴다
+  $("#tabTodayT").textContent = on ? "홈" : "오늘"; $("#tabNotesT").textContent = on ? "기록" : "마감"; $("#tabCalT").textContent = on ? "캘린더" : "주간"; $("#tabKidsT").textContent = who();
   $("#csQuick").hidden = $("#csPend").hidden = !on;
-  $("#btnSettings").hidden = on; // 센터는 마이 탭에 설정이 있다(톱니 둘이 겹쳤음)
+  $("#btnSettings").hidden = true; // 설정은 마이 탭에 있다(톱니 둘이 겹쳤음)
   $("#nmList").hidden = !on; if (!on && notesMode === "list") notesMode = "day";
-  if (!on && (tab === "kids" || tab === "my")) { tab = "today"; for (const v of VIEWS) $(`#view-${v}`).hidden = v !== tab; document.querySelectorAll(".tab[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab)); }
   document.querySelector(".headline").style.display = tab === "kids" || tab === "my" ? "none" : ""; // 아동·마이 탭에는 날짜 줄이 필요 없다
   if (!on) return;
   dayData(); // 오늘 칸은 처음 그릴 때 만들어진다 — 먼저 만들어야 '작성할 일지'가 첫 화면부터 맞다
@@ -3561,11 +3563,11 @@ function renderKids() {
   const act = activePatients().filter(hit).sort((a, b) => nm(a, true).localeCompare(nm(b, true), "ko"));
   const gone = db.patients.filter((p) => !p.active && mine(p) && hit(p));
   const list = `<div class="section-title" style="margin-top:12px">${who()} 목록<span class="today-count">${act.length}명</span></div>
-    ${act.length ? act.map(row).join("") : `<p class="muted" style="text-align:center;padding:18px 0">${q ? "찾는 아동이 없어요" : "등록한 아동이 없어요"}</p>`}
+    ${act.length ? act.map(row).join("") : `<p class="muted" style="text-align:center;padding:18px 0">${q ? `찾는 ${who()}가 없어요` : `등록한 ${who()}가 없어요`}</p>`}
     ${gone.length ? `<div class="section-title" style="margin-top:18px">${endWord()}<span class="today-count">${gone.length}명</span></div>${gone.map(row).join("")}` : ""}`;
   if ($("#csKidList")) { $("#csKidList").innerHTML = list; return; } // 검색 칸의 커서를 지키려고 목록만 다시 그린다
   $("#view-kids").innerHTML = `<div class="row" style="gap:8px;margin-top:14px"><input id="csKidQ" placeholder="이름·진단명으로 찾기" value="${esc(csKidQ)}" style="flex:1;min-width:0">
-    <button class="btn primary" data-kidnew style="height:44px;padding:0 14px;flex:none">${icon("plus", 18)}아동 등록</button></div><div id="csKidList">${list}</div>`;
+    <button class="btn primary" data-kidnew style="height:44px;padding:0 14px;flex:none">${icon("plus", 18)}${who()} 등록</button></div><div id="csKidList">${list}</div>`;
 }
 $("#view-kids").addEventListener("input", (e) => { if (e.target.id === "csKidQ") { csKidQ = e.target.value; renderKids(); } });
 $("#view-kids").onclick = (e) => {
@@ -3583,11 +3585,14 @@ function renderMy() {
     <div class="section-title" style="margin-top:18px">나의 활동 현황<span class="spacer"></span><button class="day-nav" data-my="prev" aria-label="전달">‹</button><b style="font-size:14px">${ym.slice(0, 4)}년 ${+ym.slice(5)}월</b><button class="day-nav" data-my="next" aria-label="다음 달" ${ym >= today().slice(0, 7) ? "disabled" : ""}>›</button></div>
     <div class="cs-stat"><div><span>출석 회기</span><b>${came.length}</b><small> / ${ss.length}</small></div><div><span>작성 일지</span><b>${done.length}</b><small> / ${came.length}</small></div><div><span>${who()}</span><b>${activePatients().length}</b><small> 명</small></div></div>
     <p class="muted small" style="margin:8px 0 0">일정에 넣은 칸을 센 숫자예요. 결석 처리한 칸은 출석에서 빠져요.</p>
-    ${centerMonthCards(monthStats(ym)).replace("이번 달 수당", `${+ym.slice(5)}월 예상 수당`)}
-    <p class="muted small" style="margin:8px 0 0">금액은 설정에서 직접 적은 회기당 수당으로만 계산하고, 이 폰 밖으로 나가지 않아요.</p>
+    ${isCenter() ? `${centerMonthCards(monthStats(ym)).replace("이번 달 수당", `${+ym.slice(5)}월 예상 수당`)}
+    <p class="muted small" style="margin:8px 0 0">금액은 설정에서 직접 적은 회기당 수당으로만 계산하고, 이 폰 밖으로 나가지 않아요.</p>` : `<p class="muted small" style="margin:8px 0 0">수가별 월 실적은 마감 탭의 '월 실적'에서 봐요.</p>`}
+    ${TOUR_OK() ? `<button class="btn block" data-my="tour" style="margin-top:14px">튜토리얼 다시 보기 (2분)</button>` : ""}
+    <button class="btn block" data-my="sample" style="margin-top:8px">가상 사례 둘러보기 · AI도 써 볼 수 있어요</button>
     <button class="btn block" data-my="set" style="margin-top:18px">${icon("gear", 18)}설정 · 잠금 · 기관 연결</button>`;
   $("#view-my").onclick = (e) => { const k = e.target.closest("button")?.dataset.my; if (!k) return;
     if (k === "set") return openSettings(); if (k === "role") return $("#roleChip").click();
+    if (k === "tour") { switchTab("today"); return tourStart(); } if (k === "sample") return addSample();
     csMonth = shift(k === "prev" ? -1 : 1); renderMy(); };
 }
 // ---------- 환자 · 주간 일정 화면 ----------
@@ -5209,7 +5214,7 @@ function renderGroup() {
         <div class="chips" style="margin-top:8px">${list.map((s) => chip("ids", s.id, g.ids.includes(s.id), `${s.time} ${nm(s)}`)).join("")}</div></div>
       ${(FEES[role()] || []).length ? `<div class="card"><b>수가</b><div class="chips" style="margin-top:8px">${FEES[role()].map((f) => chip("fees", f.id, g.fees.includes(f.id), f.name)).join("")}</div></div>` : ""}
       <div class="card"><b>치료 시간</b><div class="chips" style="margin-top:8px">${minutesList().map((m) => chip("minutes", String(m), g.minutes === String(m), `${m}분`)).join("")}</div></div>
-      <div class="card"><b>함께 한 활동</b><div class="chips" style="margin-top:8px">${[...new Set([...LOG_ITEMS[role()], ...g.items])].map((v) => chip("items", v, g.items.includes(v))).join("")}</div>
+      <div class="card"><b>함께 한 활동</b><div class="chips" style="margin-top:8px">${[...new Set([...logItems(), ...g.items])].map((v) => chip("items", v, g.items.includes(v))).join("")}</div>
         <div class="row" style="margin-top:8px"><input id="groupItem" placeholder="예: 공 주고받기, 그룹 인지 게임"><button class="btn" data-gx="addItem" style="flex:none">추가</button></div></div>
       ${chosen.map((s) => {
         const p = g.per[s.id] ||= { assist: "", note: "" };
@@ -6595,6 +6600,7 @@ function obToolPaint() {
     const names = [...new Set(g.items.map((x) => toolBase(x.name)))].filter((n) => !seen.has(n) && seen.add(n));
     return names.length ? `<h5>${esc(g.group)}</h5><div class="chips">${names.map((n) => `<button type="button" class="chip ${obPick.has(n) ? "on" : ""}" data-t="${esc(n)}">${esc(n)}</button>`).join("")}</div>` : "";
   }).join("");
+  if (obToolsSet) $("#obToolBox").innerHTML += `<h5>치료 항목 · 안 쓰는 건 눌러서 빼요</h5>${obItemChips()}`;
   $("#obToolGo").textContent = obToolsSet ? "저장" : obPick.size ? `${obPick.size}가지로 시작` : "도구를 골라 주세요";
   $("#obToolGo").disabled = !obToolsSet && !obPick.size;
   $("#obToolLater").textContent = obToolsSet ? "닫기" : "나중에 고르기";
@@ -6607,12 +6613,19 @@ function obToolNext() {
 $("#obToolGo").onclick = () => { (db.settings.myTools ||= {})[role()] = [...obPick]; save(); if (obToolsSet) toast("저장했어요"); obToolNext(); };
 $("#obToolLater").onclick = obToolNext;
 const obTourNext = () => TOUR_OK() && instOrg() && inst()?.session && lockOn() && !db.settings.tutorialDone;
+let obItemsOpen = false;
+function obItemToggle(x) { const off = new Set(itemsOff()); off.has(x) ? off.delete(x) : off.add(x); (db.settings.itemsOff ||= {})[role()] = [...off]; save(); }
+$("#obDoneList").onclick = (e) => {
+  const c = e.target.closest("[data-oi]"); if (c) { obItemToggle(c.dataset.oi); showDone(); return; }
+  const k = e.target.closest("[data-od]")?.dataset.od; if (k === "items") { obItemsOpen = !obItemsOpen; showDone(); } else if (k === "tools") showTools(false);
+};
 function showDone() {
   showOb("#onboardDone");
   const n = myTools().length, linked = instOrg() && inst()?.session;
-  const row = (ok, t, v) => `<div class="${ok ? "" : "wait"}"><i>${ok ? "✓" : "·"}</i>${t}<small>${esc(v)}</small></div>`;
+  const row = (ok, t, v, k) => `<div class="${ok ? "" : "wait"}" ${k ? `data-od="${k}" role="button" style="cursor:pointer"` : ""}><i>${ok ? "✓" : "·"}</i>${t}<small>${esc(v)}${k ? " ›" : ""}</small></div>`;
   $("#obDoneH").textContent = `${ROLE[role()].name} 맞춤으로 준비했어요`;
-  $("#obDoneList").innerHTML = row(1, "치료 항목", `${LOG_ITEMS[role()].length}가지`) + row(n, "우리 평가 도구", n ? `${n}가지 골랐어요` : "나중에 · 설정에서")
+  $("#obDoneList").innerHTML = row(1, "치료 항목", `${logItems().length}가지 · 눌러서 보기`, "items") + (obItemsOpen ? `<div style="display:block;padding:4px 0 12px"><p class="muted small" style="margin:0 0 8px">안 쓰는 항목은 눌러서 빼요. 설정에서 언제든 다시 넣을 수 있어요.</p>${obItemChips()}</div>` : "")
+    + row(n, "우리 평가 도구", n ? `${n}가지 골랐어요` : "눌러서 고르기", "tools")
     + row(1, "치료기록", db.settings.recLen === "short" ? "간단히 쓰기" : "자세히 쓰기")
     + (PERSONAL ? "" : row(linked, "기관 연결", linked ? instOrg().name || "연결됨" : "나중에 · 설정 맨 위") + row(lockOn(), "앱 잠금", lockOn() ? "켜짐" : "나중에"));
   const t = obTourNext();
@@ -6635,6 +6648,7 @@ $("#obRoleGo").onclick = () => {
 };
 $("#onboard").addEventListener("click", (e) => {
   const g = e.target.closest("#obSeg button"); if (g) { obGroup(g.dataset.g); return; }
+  const oi = e.target.closest("#obToolBox [data-oi]"); if (oi) { obItemToggle(oi.dataset.oi); obToolPaint(); return; }
   const t = e.target.closest("#obToolBox [data-t]"); if (t) { obPick.has(t.dataset.t) ? obPick.delete(t.dataset.t) : obPick.add(t.dataset.t); obToolPaint(); return; }
   const b = e.target.closest(".role-card[data-role]"); if (b) obRolePick(b.dataset.role); // 역할 카드만. body[data-role](직무별 배경)까지 매칭되면 온보딩 안 모든 클릭이 역할 재선택으로 먹통이 된다
 });
