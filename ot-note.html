@@ -2152,7 +2152,7 @@ function renderToday() {
   const endM = toMin(workHours().end);
   const lateEmpty = all.filter((s) => isCenter() && toMin(s.time) >= endM && !s.label && s.status === "empty");
   // 센터 홈은 낮의 빈 칸도 접어 둔다(일정은 '일정 추가'·주간 일정으로 넣는다). 펼치면 예전처럼 빈 칸을 눌러 넣을 수 있다.
-  const emptyOpen = csEmptyOpen || !activePatients().length; // 아동이 아직 없으면 접지 않는다(첫 화면이 텅 비고 '빈 칸을 눌러' 안내와 어긋남)
+  const emptyOpen = csEmptyOpen || !!tour || !activePatients().length; // 아동이 아직 없으면 접지 않는다(첫 화면이 텅 비고 '빈 칸을 눌러' 안내와 어긋남)
   const dayEmpty = all.filter((s) => isCenter() && toMin(s.time) < endM && !s.label && s.status === "empty");
   const list = all.filter((s) => (db.settings.eveningOpen || !lateEmpty.includes(s)) && (emptyOpen || !dayEmpty.includes(s)));
   let nowShown = !isToday;
@@ -4575,29 +4575,11 @@ const SAMPLE_CASES = {
       parent: "집에서 소파 잡고 옆으로 걷기 하루 2번 안내",
       soap: { S: "보호자: \"집에서 소파를 잡고 혼자 일어나요\"라고 함.", O: "36회기. 가구 잡고 옆으로 5걸음, 손 떼고 서기 8초. 재평가: GMFM-88 55/100, 소아 균형척도 20/56, WeeFIM 66/126.", A: "GMFM-88 48→55, 균형척도 14→20으로 향상됨. 잡고 옆으로 걷기 단기 목표에 도달함.", P: "주 3회 지속. 보행기 보행 연습 추가, 보호자에게 가정 운동 안내. 3개월 뒤 재평가." } },
   };
-function sampleFromCase(v) {
-  const center = !v.fee, [d0, d1] = v.days, mid = Math.round((d0 + d1) / 2), ago = (n) => addDays(today(), -n);
-  const p = { id: uid(), label: freeLabels(1)[0] || "견본", vname: v.name, sample: true, sampleV: 7, role: role(), active: true, since: ago(d0), admit: ago(d0), onset: ago(d0 + 30), dx: v.dx, cc: v.cc, pmh: v.pmh, precaution: v.precaution, alias: "",
-    slots: [], notes: [], evals: [], consents: [], goals: v.goals.map(([type, text]) => ({ type, text, done: false })), ...(center ? { pay: v.pay } : {}) };
-  db.patients.push(p);
-  const tools = (i) => v.tools.map(([name, max, unit, text], j) => ({ name, max: max || null, unit: unit || "", score: String(v.scores[i][j]), note: i === 0 && j === v.noteAt ? v.evalNote : "", text: !!text, norm: "", areas: [] })).filter((t) => t.score !== "" || t.note || t.text);
-  const ses = (n, k, ev, extra = {}) => { const day = ago(n); if (!db.days[day]) db.days[day] = { sessions: buildSlots(day) };
-    const s = { ...newSlot("10:00"), pid: p.id, label: p.label, dx: p.dx, precaution: p.precaution, tools: ev == null ? [] : tools(ev), status: "final", finalized: true, sample: true, role: role(), ...extra };
-    const l = s.log, a = v.assist[k < 3 ? 0 : 1]; l.assist = a; l.note = v.notes[k]; l.minutes = center ? v.min : v.fee[1];
-    if (center) { l.acts = v.acts.map(([name, min, ok, tr, prompt, level, tags, note]) => ({ name, min, ok, try: tr, prompt: k < 3 ? prompt : prompt && "언어", level, tags, note: k === 0 ? note : "" })); l.parentNote = v.parent; s.kind = "정규"; }
-    else { l.items = [...v.items]; l.done = { [v.items[0]]: a }; l.fees = [v.fee[0]]; l.feeMin = { [v.fee[0]]: v.fee[1] }; if (v.parent) l.parentNote = v.parent; }
-    db.days[day].sessions.push(s); };
-  ses(d0, 0, 0); ses(mid + 7, 1); ses(mid, 2);
-  ses(d1, 3, 1, { draft: { soap: { ...v.soap }, interventions: [], assessments: [], session_info: { session_number: "", duration: "" }, condition: "", events: [], questions: [] } });
-  ses(1, 4, 2);
-  return p;
-}
 function addSample() {
   const mine = (x) => x.sample && (x.role || "OT") === role();
   let p = db.patients.find(mine);
   if (p && p.sampleV !== 7) { removeSample(p); p = null; } // 옛 견본은 새 내용으로 다시 만든다
   if (!p && TOUR_OK()) { tourBuild(); p = db.patients.find(mine); save(); renderAll(); }
-  if (!p && SAMPLE_CASES[role()]) { p = sampleFromCase(SAMPLE_CASES[role()]); save(); renderAll(); }
   if (!p) {
     const kid = isKid(); const items = LOG_ITEMS[role()].slice(0, 3);
     const its = catalog().flatMap((g) => g.items).filter((x) => x.max && !x.table && !x.text).slice(0, 5); if (!its.length) its.push({ name: "수행 점수", max: 10 });
@@ -5985,7 +5967,7 @@ function kindCard(s) {
 /** 아동 활동 카드: 활동을 누르면 아래에 시간·반응 칸이 생긴다 */
 function actsCard(s) {
   const acts = s.log.acts || [];
-  return `<div class="card"><b>오늘 한 활동</b> <span class="muted small">누르기만 해도 기록에 들어가요 · 시간·촉구는 지난 회기 값</span>
+  return `<div class="card" data-tour="acts"><b>오늘 한 활동</b> <span class="muted small">누르기만 해도 기록에 들어가요 · 시간·촉구는 지난 회기 값</span>
     <div class="chips" style="margin-top:8px">${(KID_ACTS[role()] || []).map((v) => `<button class="chip ${acts.some((a) => a.name === v) ? "on" : ""}" data-act="${esc(v)}">${esc(v)}</button>`).join("")}</div>
     <div class="row" style="margin-top:8px"><input id="customAct" placeholder="목록에 없는 활동"><button class="btn" data-x="addAct" style="flex:none">추가</button></div>
     ${acts.map((a, i) => { const key = `act:${a.name}`; const open = secOpen[key] ?? (i === acts.length - 1); renderedAcc[key] = open; // 마지막 활동만 펼침 — 화면이 길어지지 않게
@@ -6809,7 +6791,7 @@ $("#splash").onclick = () => { if (db.settings.role) leaveSplash(); };
 // ---------- 첫 로그인 튜토리얼 (2026-12-03 지시문) ----------
 // 가상 환자 김영수의 입원→치료→재평가→퇴원을 '다음'만 눌러 따라간다. 자료는 메모리에서만 돌고(save·relay가 막힘) 끝나면 실제 자료로 되돌린다.
 // 강조 대상은 data-tour 속성으로만 잡는다. AI 결과는 아래 TV에 적어 둔 글을 그대로 보여 준다(서버를 부르지 않는다).
-const TOUR_OK = () => !PERSONAL && !!TVS[role()]; // shortcut: 시나리오가 작업치료·물리치료뿐, 다른 직무는 결과 글 검수 뒤 TVS에 추가
+const TOUR_OK = () => !PERSONAL && !!(TVS[role()] || SAMPLE_CASES[role()]); // shortcut: 시나리오가 작업치료·물리치료뿐, 다른 직무는 결과 글 검수 뒤 TVS에 추가
 // 가상 환자 자료 — 튜토리얼과 '견본 환자로 둘러보기'가 같이 쓴다(정의는 여기 한 곳). 임상 내용은 교수 검수 대상, 새로 지어내지 않는다.
 const TVS = { OT: {
   name: "김영수", dx: "Rt. hemiplegia (Lt. MCA infarction)", cc: "오른손으로 숟가락질이 안 돼요. 혼자 밥 먹고 싶어요", pmh: "고혈압, 당뇨", precaution: "혈압약 복용 중, Rt. 어깨 아탈구 주의, 낙상 주의",
@@ -6872,7 +6854,10 @@ let TV = TVS.OT;
 const tourP = () => db.patients.find((p) => p.tour);
 const tourS = () => (db.days[today()]?.sessions || []).find((s) => s.pid === tourP()?.id);
 const tvTools = (i) => TV.tools.map(([name, max, unit], j) => ({ name, max, unit, score: String(TV.scores[i][j]), note: i === 0 && j === TV.noteAt ? TV.evalNote : "", text: false, norm: "", areas: [] }));
-const tvLog = (s, assist, note) => Object.assign(s.log, { items: [...TV.items], done: { [TV.items[0]]: assist }, assist, note, minutes: TV.fee[1] });
+const tvLog = (s, assist, note) => (TV.acts // 센터: 수가·치료 항목 대신 활동
+  ? Object.assign(s.log, { acts: TV.acts.map(([name, min, ok, tr, prompt, level, tags]) => ({ name, min, ok, try: tr, prompt, level, tags, note: "" })), assist, note, minutes: TV.min, parentNote: TV.parent || "" })
+  : Object.assign(s.log, { items: [...TV.items], done: { [TV.items[0]]: assist }, assist, note, minutes: TV.fee[1], ...(TV.parent ? { parentNote: TV.parent } : {}) }));
+const tvA = (i) => TV[`a${i}`] || ["min A", "SBA"][i];
 /** 오늘 칸을 n일 전으로 옮긴다(날짜가 지난 것처럼). 오늘에는 새 빈 칸이 다시 생긴다. */
 function tvShift(n) {
   const p = tourP(), s = tourS(), day = addDays(today(), -n); if (!s) return;
@@ -6888,25 +6873,25 @@ const TD = {
     const p = { id: uid(), label: freeLabels(1)[0] || "견본", sample: true, tour: true, sampleV: 7, vname: "", role: role(), active: true, since: today(), dx: "", alias: "", precaution: "", slots: [{ wd, time: "10:00" }], notes: [], evals: [], consents: [], goals: [] };
     db.patients.push(p); if (!db.days[today()]) db.days[today()] = { sessions: buildSlots(today()) }; syncFixed(p.id); },
   info() { const p = tourP(), wd = weekday(today());
-    Object.assign(p, { vname: TV.name, dx: TV.dx, cc: TV.cc, pmh: TV.pmh, precaution: TV.precaution, onset: addDays(today(), -27), admit: today(), slots: sortWd([...new Set([1, 3, 5, wd])]).map((w) => ({ wd: w, time: "10:00" })) }); propagate(p); },
+    Object.assign(p, { vname: TV.name, dx: TV.dx, cc: TV.cc, pmh: TV.pmh, precaution: TV.precaution, ...(TV.pay ? { pay: TV.pay } : {}), onset: addDays(today(), -27), admit: today(), slots: sortWd([...new Set([1, 3, 5, wd])]).map((w) => ({ wd: w, time: "10:00" })) }); propagate(p); },
   goal(i) { tourP().goals.push({ type: TV.goals[i][0], text: TV.goals[i][1], done: false }); },
   eval1() { tourS().tools = tvTools(0); },
-  fee() { const f = FEES[role()].find((x) => TV.fee[0].test(x.name)); const l = tourS().log; l.fees = [f.id]; l.feeMin = { [f.id]: TV.fee[1] }; l.minutes = TV.fee[1]; secOpen.fee = true; },
-  items() { const s = tourS(); tvLog(s, "min A", s.log.note || ""); },
+  fee() { if (TV.acts) return; const f = FEES[role()].find((x) => (typeof TV.fee[0] === "string" ? x.id === TV.fee[0] : TV.fee[0].test(x.name))); const l = tourS().log; l.fees = [f.id]; l.feeMin = { [f.id]: TV.fee[1] }; l.minutes = TV.fee[1]; secOpen.fee = true; },
+  items() { const s = tourS(); tvLog(s, tvA(0), s.log.note || ""); },
   memo() { tourS().log.note = TV.memo; secOpen.items = false; },
-  rec() { const s = tourS(); s.rec = { text: TV.rec, questions: [], answers: {} }; s.status = "final"; s.finalized = true; },
-  idea() { tourS().ideas = { items: [TV.idea], caution: "", tip: "", at: Date.now() }; },
+  rec() { const s = tourS(); s.rec = { text: TV.rec || composeRecord(s), questions: [], answers: {} }; s.status = "final"; s.finalized = true; },
+  idea() { if (TV.idea) tourS().ideas = { items: [TV.idea], caution: "", tip: "", at: Date.now() }; },
   jump() { const p = tourP(); tvShift(21); for (const a of TV.past) tvPast(...a);
     Object.assign(p, { since: addDays(today(), -22), admit: addDays(today(), -22), onset: addDays(today(), -49) }); },
-  reEval() { const s = tourS(); s.tools = tvTools(1); tvLog(s, "SBA", TV.reNote); },
+  reEval() { const s = tourS(); s.tools = tvTools(1); tvLog(s, tvA(1), TV.reNote); },
   soap() { const s = tourS(); s.draft = { soap: { ...TV.soap }, interventions: [], assessments: [], session_info: { session_number: "", duration: "" }, condition: "", events: [], questions: [] }; s.status = "final"; s.finalized = true; secOpen.soapA = true; },
-  report() { Object.assign(rpNotes(tourP(), "중간"), TV.report); },
-  sv() { const p = tourP(); p.svNote = TV.svNote; p.supervision = { ...TV.sv, day: today() }; },
+  report() { if (TV.report) Object.assign(rpNotes(tourP(), "중간"), TV.report); },
+  sv() { if (!TV.sv) return; const p = tourP(); p.svNote = TV.svNote; p.supervision = { ...TV.sv, day: today() }; },
   pf: (k) => () => { const p = tourP(); if (k === "name") p.vname = TV.name; else p[k] = TV[k]; if (k === "dx") Object.assign(p, { onset: addDays(today(), -27), admit: today() }); propagate(p); },
   tool: (n, i) => () => { const s = tourS(), t = tvTools(n)[i]; if (s.tools[i]) Object.assign(s.tools[i], { score: t.score, note: t.note }); else s.tools.push(t); secOpen.evalPick = false; },
-  item: (i) => () => { const s = tourS(); tvLog(s, "min A", s.log.note || ""); s.log.items = s.log.items.slice(0, i + 1); secOpen.fee = false; secOpen.items = true; },
-  reBlank() { const s = tourS(); s.tools = tvTools(1).map((t) => ({ ...t, score: "", note: "" })); tvLog(s, "SBA", TV.reNote); },
-  end() { tvShift(8); const s = tourS(); s.tools = tvTools(2); tvLog(s, "SBA", TV.endNote); s.status = "final"; s.finalized = true; },
+  item: (i) => () => { const s = tourS(); tvLog(s, tvA(0), s.log.note || ""); if (TV.acts) s.log.acts = s.log.acts.slice(0, i + 1); else s.log.items = s.log.items.slice(0, i + 1); secOpen.fee = false; secOpen.items = true; },
+  reBlank() { const s = tourS(); s.tools = tvTools(1).map((t) => ({ ...t, score: "", note: "" })); tvLog(s, tvA(1), TV.reNote); },
+  end() { tvShift(8); const s = tourS(); s.tools = tvTools(2); tvLog(s, tvA(1), TV.endNote); s.status = "final"; s.finalized = true; },
 };
 /** 완성된 견본 환자(지금 직무의 시나리오)를 지금 자료에 만든다 — '견본 환자로 둘러보기'와 튜토리얼 마지막의 '남겨 두기'가 쓴다 */
 function tourBuild() {
@@ -6918,9 +6903,10 @@ function tourBuild() {
 const tourShut = () => { for (const id of ["#dlgGo", "#dlgHandout", "#dlgPatient", "#dlgWeek", "#sheet", "#dlgSettings"]) if ($(id).open) $(id).close(); };
 const tourHome = () => { tourShut(); if (tab !== "today") switchTab("today"); };
 const tourSheet = (t) => () => { for (const id of ["#dlgGo", "#dlgHandout", "#dlgPatient", "#dlgWeek"]) if ($(id).open) $(id).close(); const s = tourS(); if (sheetFor !== s.id || sheetTab !== t || !$("#sheet").open) openSheet(s.id, t); };
-const tourCard = (chart, mode) => () => { for (const id of ["#dlgGo", "#dlgHandout", "#sheet"]) if ($(id).open) $(id).close(); if (!$("#dlgPatient").open || cardFor !== tourP().id || cardMode !== (mode || "info")) openCard(tourP().id, chart, mode); };
+const tourCard = (chart, mode, ptab) => () => { for (const id of ["#dlgGo", "#dlgHandout", "#sheet"]) if ($(id).open) $(id).close(); if (!$("#dlgPatient").open || cardFor !== tourP().id || cardMode !== (mode || "info")) openCard(tourP().id, chart, mode);
+  if (isCenter() && !mode && cardTab !== (ptab || "info")) { cardTab = ptab || "info"; renderCard(); } };
 const pf = (k) => `#dlgPatient [data-pf="${k}"]`;
-const tGo = { home: tourHome, info: tourCard(), ev: tourSheet("eval"), rec: tourSheet("record"), soap: tourSheet("soap"), rp: tourCard("중간", "report"),
+const tGo = { home: tourHome, info: tourCard(), goal: tourCard(undefined, undefined, "goal"), rpt: tourCard(undefined, undefined, "report"), ev: tourSheet("eval"), rec: tourSheet("record"), soap: tourSheet("soap"), rp: tourCard("중간", "report"),
   pr: () => { for (const id of ["#dlgGo", "#sheet"]) if ($(id).open) $(id).close(); if (!$("#dlgHandout").open) openPatientReport(tourP(), "end"); },
   pick: () => tourPop(tourS() || dayData().sessions.find((x) => x.time === "10:00") || dayData().sessions[0], "pick"), menu: () => tourPop(tourS(), "menu") };
 /** 홈에서 칸을 누르면 뜨는 팝업을 그대로 보여 준다 — 어디를 눌러 그 화면으로 가는지 알려 주려고 */
@@ -6930,49 +6916,62 @@ const gk = (k) => `#dlgGo [data-k="${k}"]`, tab2 = (k) => `#sheet [data-tab2="${
 // 쪽(page)처럼 넘기는 튜토리얼: '다음' 한 번 = 한 칸이 채워지고 강조가 그 칸으로 옮겨 간다. 앱을 실제로 쓰는 게 아니라 채워지는 모습을 보여 준다.
 // at(강조할 data-tour 또는 CSS 선택자) · go(그 화면) · pre(화면을 열기 전 자료) · type(타자 치듯 채울 칸) · fill(자료 변화) · ai(0.8초 'AI가 정리하는 중') · d(말풍선 — 어디를 누르고 무슨 기능인지)
 /** 지금 직무의 시나리오로 바꾸고 쪽 목록을 다시 짠다(쪽 글이 TV를 읽으므로 시작할 때마다) */
-function tourUse() { TV = TVS[role()] || TVS.OT; TOUR = tourPages(); }
+function tourUse() { TV = TVS[role()] || tvFromCase(SAMPLE_CASES[role()]) || TVS.OT; TOUR = tourPages(); }
+/** 직무별 가상 사례 → 튜토리얼 시나리오. 세 번 모두 점수가 있는 도구만 쓰고, AI 결과 글(코치 노트·보고서 초안·케이스 상담)은 검수한 글이 없어 그 쪽을 건너뛴다 */
+function tvFromCase(v) {
+  if (!v) return null;
+  const idx = v.tools.map((_, j) => j).filter((j) => !v.tools[j][3] && v.scores.every((r) => r[j] !== ""));
+  return { ...v, tools: idx.map((j) => [v.tools[j][0], v.tools[j][1] || "", v.tools[j][2]]), scores: v.scores.map((r) => idx.map((j) => r[j])), noteAt: Math.max(0, idx.indexOf(v.noteAt)),
+    toolSay: idx.map((_, i) => (i === 0 ? " 도구를 눌렀어요. 원내 평가지로 평가한 뒤 <b>총점만</b> 옮겨 적으면 돼요. 점수 아래 칸에는 치료사 해석을 한 줄 적어 둘 수 있어요." : i === idx.length - 1 ? "까지 넣으면 평가는 끝이에요." : "도 같은 방법으로 넣어요.")),
+    fee: v.fee || ["", v.min], items: v.items || v.acts.map((a) => a[0]), a0: v.assist[0], a1: v.assist[1],
+    past: [[15, v.assist[0], v.notes[1]], [11, v.assist[0], v.notes[2]]], memo: v.notes[0], reNote: v.notes[3], endNote: v.notes[4] };
+}
 let TOUR = [];
-const tourPages = () => [
-  { card: 1, t: "2분만 따라와 보세요", d: "오늘 입원한 김영수 님(가상)의 기록이 퇴원까지 어떻게 채워지는지 보여 드릴게요. 오른쪽 <b>다음</b>만 누르면 돼요." },
-  { at: "slot", go: tGo.home, d: "여기가 <b>오늘 일정</b>이에요. 빈 시간 칸을 누르면 그 시간에 환자를 넣을 수 있어요. 10시 칸에 새 환자를 넣어 볼게요." },
-  { at: '#dlgGo [data-gx="new"]', go: tGo.pick, d: "칸을 누르면 이 창이 떠요. 이름을 적고 <b>새 환자로 시작</b>을 누르면 환자 정보 화면으로 이어져요." },
-  { at: pf("name"), go: tGo.info, pre: [TD.patient], type: [[pf("name"), TV.name]], fill: [TD.pf("name")], d: "환자 추가 첫 칸은 <b>이름</b>이에요. 이름은 이 폰 안에만 저장되고 밖으로 나가지 않아요." },
+const tourPages = () => { const W = who(), N = `${TV.name}${isKid() ? "" : " 님"}`, C = isCenter(), last = TV.tools.length - 1, Wro = isKid() ? `${W}으로` : `${W}로`; return [
+  { card: 1, t: "2분만 따라와 보세요", d: `오늘 ${C ? "처음 온" : "입원한"} ${N}(가상)의 기록이 ${endWord()}까지 어떻게 채워지는지 보여 드릴게요. 오른쪽 <b>다음</b>만 누르면 돼요.` },
+  { at: "slot", go: tGo.home, d: `여기가 <b>오늘 일정</b>이에요. 빈 시간 칸을 누르면 그 시간에 ${whoObj()} 넣을 수 있어요. 10시 칸에 새 ${whoObj()} 넣어 볼게요.` },
+  { at: '#dlgGo [data-gx="new"]', go: tGo.pick, d: `칸을 누르면 이 창이 떠요. 이름을 적고 <b>새 ${Wro} 시작</b>을 누르면 ${W} 정보 화면으로 이어져요.` },
+  { at: pf("name"), go: tGo.info, pre: [TD.patient], type: [[pf("name"), TV.name]], fill: [TD.pf("name")], d: `${W} 추가 첫 칸은 <b>이름</b>이에요.` + " 이름은 이 폰 안에만 저장되고 밖으로 나가지 않아요." },
   { at: pf("dx"), go: tGo.info, type: [[pf("dx"), TV.dx]], fill: [TD.pf("dx")], d: "<b>진단명</b>을 적어요. 이름과 진단명만 있어도 바로 기록을 시작할 수 있어요." },
-  { at: pf("cc"), go: tGo.info, type: [[pf("cc"), TV.cc]], fill: [TD.pf("cc")], d: "<b>주호소</b>는 환자가 한 말 그대로 적어요. 목표와 보고서의 출발점이 돼요." },
+  { at: pf("cc"), go: tGo.info, type: [[pf("cc"), TV.cc]], fill: [TD.pf("cc")], d: `<b>주호소</b>는 ${isKid() ? "보호자가" : "환자가"} 한 말 그대로 적어요. 목표와 보고서의 출발점이 돼요.` },
   { at: pf("precaution"), go: tGo.info, type: [[pf("pmh"), TV.pmh], [pf("precaution"), TV.precaution]], fill: [TD.pf("pmh"), TD.pf("precaution")], d: "<b>과거력·주의사항</b>이에요. 주의사항은 기록 화면 맨 위에 늘 보여서 놓치지 않아요." },
-  { at: "p-goals", go: tGo.info, fill: [() => TD.goal(0)], d: "아래 <b>치료 목표</b> 칸에 목표를 적고 '추가'를 눌러요. 먼저 단기 목표 하나." },
-  { at: "p-goals", go: tGo.info, fill: [() => TD.goal(1)], d: "단기 목표를 하나 더 넣었어요. 넣은 목표는 눌러서 고칠 수 있어요." },
-  { at: "p-goals", go: tGo.info, fill: [() => TD.goal(2), () => TD.goal(3)], d: "<b>장기 목표</b>도 넣었어요. 기록·SOAP·보고서가 모두 이 목표를 따라가요." },
-  { at: "slot", go: tGo.home, d: "환자 정보를 저장하면 홈으로 돌아와요. 이제 <b>김영수 님 칸</b>을 눌러요." },
+  { at: "p-goals", go: tGo.goal, fill: [() => TD.goal(0)], d: `${C ? "<b>목표</b> 탭의" : "아래"} <b>치료 목표</b> 칸에 목표를 적고 '추가'를 눌러요. 먼저 단기 목표 하나.` },
+  { at: "p-goals", go: tGo.goal, fill: [() => TD.goal(1)], d: "단기 목표를 하나 더 넣었어요. 넣은 목표는 눌러서 고칠 수 있어요." },
+  { at: "p-goals", go: tGo.goal, fill: [() => TD.goal(2), () => TD.goal(3)], d: "<b>장기 목표</b>도 넣었어요. 기록·SOAP·보고서가 모두 이 목표를 따라가요." },
+  { at: "slot", go: tGo.home, d: `${W} 정보를 저장하면 홈으로 돌아와요. 이제 <b>${N} 칸</b>을 눌러요.` },
   { at: gk("eval"), go: tGo.menu, d: "칸을 누르면 할 일을 고르는 창이 떠요. 먼저 <b>평가</b>를 눌러요." },
   { at: "eval-pick", go: tGo.ev, d: "<b>평가</b> 화면이 열렸어요. 영역을 고르고 <b>도구 이름을 누르면</b> 점수 칸이 생겨요." },
   ...TV.tools.map(([name], i) => ({ at: `tool-${i}`, go: tGo.ev, fill: [TD.tool(0, i)], d: `<b>${name}</b>${TV.toolSay[i]}` })),
   { at: tab2("record"), go: tGo.ev, d: "평가를 다 적었으면 위의 <b>치료기록</b> 탭을 눌러요. 이 탭으로 치료기록·평가·SOAP을 오갈 수 있어요." },
-  { at: "acc-fee", go: tGo.rec, fill: [TD.fee], d: `<b>치료기록</b> 화면이에요. <b>수가</b>를 누르면 치료 시간(${TV.fee[1]}분)이 같이 들어가요.` },
-  { at: "acc-items", go: tGo.rec, fill: [TD.item(0)], d: `<b>새로 한 치료</b>에서 '${TV.items[0]}'을 누르고 보조 수준(min A)을 골랐어요. 누르기만 하면 기본 문장이 만들어져요.` },
-  { at: "acc-items", go: tGo.rec, fill: [TD.item(1)], d: `'${TV.items[1]}'도 하나 더. 문장을 바꾸고 싶을 때만 '상세'를 열면 돼요.` },
+  ...(C ? [{ at: "acts", go: tGo.rec, fill: [TD.item(0)], d: `<b>일지</b> 화면이에요. <b>오늘 한 활동</b>에서 '${TV.items[0]}' 활동을 눌렀어요. 시간과 촉구 수준도 눌러서 골라요.` },
+    { at: "acts", go: tGo.rec, fill: [TD.item(1)], d: `'${TV.items[1]}'도 하나 더. 누르기만 해도 일지에 들어가요.` }]
+  : [{ at: "acc-fee", go: tGo.rec, fill: [TD.fee], d: `<b>치료기록</b> 화면이에요. <b>수가</b>를 누르면 치료 시간(${TV.fee[1]}분)이 같이 들어가요.` },
+    { at: "acc-items", go: tGo.rec, fill: [TD.item(0)], d: `<b>새로 한 치료</b>에서 '${TV.items[0]}' 항목을 누르고 ${assistWord()} 수준(${tvA(0)})을 골랐어요. 누르기만 하면 기본 문장이 만들어져요.` },
+    { at: "acc-items", go: tGo.rec, fill: [TD.item(1)], d: `'${TV.items[1]}'도 하나 더. 문장을 바꾸고 싶을 때만 '상세'를 열면 돼요.` }]),
   { at: "note", go: tGo.rec, type: [["#noteInput", TV.memo]], fill: [TD.memo], d: "치료가 끝나면 달라진 점을 이 <b>특이사항</b> 칸에 한 줄 적어요. 횟수·보조 수준 같은 숫자를 적어 두면 기록이 정확해져요." },
   { at: "complete", go: tGo.rec, d: "이제 맨 아래 <b>기록 완료</b>를 한 번 누르면 끝이에요. AI가 문장으로 정리해 줘요. 실제로는 AI가 10~20초 걸려요." },
-  { at: "rec-text", go: tGo.rec, ai: 1, fill: [TD.rec], d: "<b>치료기록</b>이 문장으로 정리됐어요. 오른쪽 위 복사 버튼으로 복사해서 병원 차트에 붙이면 돼요." },
-  { at: "coach", go: tGo.rec, ai: 1, fill: [TD.idea], d: "기록 아래 <b>코치 노트</b>를 열면, 다음 회기에 뭘 할지 근거 이론과 함께 제안해 줘요." },
+  { at: "rec-text", go: tGo.rec, ai: 1, fill: [TD.rec], d: `<b>${C ? "일지</b>가" : "치료기록</b>이"} 문장으로 정리됐어요. 오른쪽 위 복사 버튼으로 복사해 쓰면 돼요.` },
+  TV.idea ? { at: "coach", go: tGo.rec, ai: 1, fill: [TD.idea], d: "기록 아래 <b>코치 노트</b>를 열면, 다음 회기에 뭘 할지 근거 이론과 함께 제안해 줘요." }
+    : { at: "coach", go: tGo.rec, d: "기록 아래 <b>코치 노트</b>를 열면, 다음 회기에 뭘 할지 근거 이론과 함께 AI가 제안해 줘요. 가상 사례로도 눌러 볼 수 있어요." },
   { card: 1, go: tGo.home, fill: [TD.jump], t: "3주 뒤 · 9회기째", d: "그사이 기록이 쌓였어요. 이제 재평가를 해 볼게요." },
-  { at: gk("eval"), go: tGo.menu, d: "재평가하는 날도 똑같아요. 환자 칸을 누르고 <b>평가</b>를 골라요." },
+  { at: gk("eval"), go: tGo.menu, d: `재평가하는 날도 똑같아요. ${W} 칸을 누르고 <b>평가</b>를 골라요.` },
   { at: "re-eval", go: tGo.ev, d: "평가 화면의 <b>재평가 시작</b>을 누르면 지난번 도구가 그대로 깔려요." },
   { at: "tool-0", go: tGo.ev, fill: [TD.reBlank], d: "도구는 그대로, <b>점수 칸만 비어</b> 있어요. 지난 점수는 아래에 회색으로 보여요." },
-  ...TV.tools.map(([name], i) => ({ at: `tool-${i}`, go: tGo.ev, fill: [TD.tool(1, i)], d: `<b>${name}</b> 새 점수를 적었어요.${i === 3 ? " 지난 점수와 나란히 비교돼요." : ""}` })),
+  ...TV.tools.map(([name], i) => ({ at: `tool-${i}`, go: tGo.ev, fill: [TD.tool(1, i)], d: `<b>${name}</b> 새 점수를 적었어요.${i === last ? " 지난 점수와 나란히 비교돼요." : ""}` })),
   { at: tab2("soap"), go: tGo.ev, d: "점수를 다 적었으면 위의 <b>SOAP</b> 탭을 눌러요." },
   { at: "ai-soap", go: tGo.soap, d: "<b>SOAP</b> 화면이에요. 평가한 날은 이 버튼을 눌러요. 오늘 기록과 평가 점수로 S·O·A·P 초안을 만들어요." },
   { at: "soapA", go: tGo.soap, ai: 1, fill: [TD.soap], d: "<b>S·O·A·P</b>가 채워졌어요. 칸을 눌러 펼쳐서 읽고, 고쳐서 쓰면 돼요." },
-  { at: gk("report"), go: tGo.menu, d: "보고서를 쓸 때는 홈에서 환자 칸을 누르고 <b>보고서</b>를 골라요." },
-  { at: "rp-draft", go: tGo.rp, d: "<b>입원·중간·퇴원 보고서</b> 화면이에요. 평가와 기록에서 자동으로 채우고, 이 버튼을 누르면 빈 칸은 AI가 초안을 써요." },
-  { at: '#dlgPatient [data-rpk="opinion"]', go: tGo.rp, ai: 1, fill: [TD.report], d: "빈 칸에 <b>초안</b>이 들어왔어요. 내용은 꼭 읽고 고쳐 주세요. 최종 판단은 선생님이 합니다." },
-  { at: gk("info"), go: tGo.menu, d: "치료가 막힐 때는 환자 칸을 누르고 <b>환자 정보</b>로 들어가요." },
-  { at: "sv", go: tGo.info, d: "환자 정보 아래쪽의 <b>케이스 상담</b>을 눌러요. 기록 전체를 보고 왜 안 되는지 같이 짚어 줘요." },
-  { at: "sv", go: tGo.info, ai: 1, fill: [TD.sv, TD.end], d: "고민되는 점을 적고 상담받으면, <b>왜 정체됐는지 가설</b>과 <b>바꿔 볼 것</b>이 나와요." },
-  { at: '#dlgPatient [data-c="prEnd"]', go: tGo.info, d: "퇴원하는 날에는 같은 화면의 치료 보고서에서 <b>퇴원용 보기</b>를 눌러요." },
-  { at: "pr", go: tGo.pr, d: "<b>환자·보호자용 보고서</b>가 열렸어요. 평가 변화와 그래프가 들어가고, 쪽마다 확인한 뒤 이미지로 저장하거나 인쇄할 수 있어요." },
-  { card: 1, go: tGo.home, last: 1, t: "이제 선생님 환자로 시작해 보세요", d: "① 환자 칸을 누르고 고르기<br>② 수가·치료 누르고 기록 완료<br>③ 평가만 넣으면 SOAP·보고서·치료 보고서까지" },
-];
+  { at: gk("report"), go: tGo.menu, d: `보고서를 쓸 때는 홈에서 ${W} 칸을 누르고 <b>보고서</b>를 골라요.` },
+  { at: "rp-draft", go: tGo.rp, d: `<b>${Object.values(REPORT_WORD()).join("·")} 보고서</b> 화면이에요. 평가와 기록에서 자동으로 채우고, 이 버튼을 누르면 빈 칸은 AI가 초안을 써요.` },
+  TV.report && { at: '#dlgPatient [data-rpk="opinion"]', go: tGo.rp, ai: 1, fill: [TD.report], d: "빈 칸에 <b>초안</b>이 들어왔어요. 내용은 꼭 읽고 고쳐 주세요. 최종 판단은 선생님이 합니다." },
+  { at: gk("info"), go: tGo.menu, d: `치료가 막힐 때는 ${W} 칸을 누르고 <b>${W} 정보</b>로 들어가요.` },
+  { at: "sv", go: tGo.rpt, d: `${C ? "<b>보고서</b> 탭의" : `${W} 정보 아래쪽의`} <b>케이스 상담</b>을 눌러요. 기록 전체를 보고 왜 안 되는지 같이 짚어 줘요.` },
+  TV.sv ? { at: "sv", go: tGo.rpt, ai: 1, fill: [TD.sv, TD.end], d: "고민되는 점을 적고 상담받으면, <b>왜 정체됐는지 가설</b>과 <b>바꿔 볼 것</b>이 나와요." }
+    : { at: "sv", go: tGo.rpt, fill: [TD.end], d: "고민되는 점을 적고 상담받으면, AI가 <b>왜 정체됐는지 가설</b>과 <b>바꿔 볼 것</b>을 정리해 줘요." },
+  { at: '#dlgPatient [data-c="prEnd"]', go: tGo.rpt, d: `${endWord()}하는 날에는 같은 화면의 치료 보고서에서 <b>${endWord()}용 보기</b>를 눌러요.` },
+  { at: "pr", go: tGo.pr, d: `<b>${W}·보호자용 보고서</b>가 열렸어요. 평가 변화와 그래프가 들어가고, 쪽마다 확인한 뒤 이미지로 저장하거나 인쇄할 수 있어요.` },
+  { card: 1, go: tGo.home, last: 1, t: `이제 선생님 ${Wro} 시작해 보세요`, d: `① ${W} 칸을 누르고 고르기<br>② ${C ? "활동" : "수가·치료"} 누르고 기록 완료<br>③ 평가만 넣으면 SOAP·보고서·치료 보고서까지` },
+].filter(Boolean); };
 const tourCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tourWait = (ms) => new Promise((r) => setTimeout(r, tourCalm() ? 0 : ms));
 function homeHello() {
@@ -7021,7 +7020,7 @@ function tourPaint(msg, again) {
   const [hole, top, tip, next] = g.children;
   g.classList.toggle("t-card", !el);
   const ends = tour.i === 0 || st.last;
-  top.innerHTML = tour.i === 0 ? "" : `<span class="pill" style="color:#fff">가상 환자 · 연습</span><span class="spacer"></span><span>${tour.i + 1}/${TOUR.length}</span>${st.last ? "" : `<button data-t="prev">이전</button><button data-t="skip">건너뛰기</button>`}`;
+  top.innerHTML = tour.i === 0 ? "" : `<span class="pill" style="color:#fff">가상 ${who()} · 연습</span><span class="spacer"></span><span>${tour.i + 1}/${TOUR.length}</span>${st.last ? "" : `<button data-t="prev">이전</button><button data-t="skip">건너뛰기</button>`}`;
   const btns = tour.i === 0 ? `<div class="t-btns two"><button data-t="skip">써 본 적 있어요, 건너뛰기</button><button class="go" data-t="next">시작하기 (2분)</button></div>`
     : st.last ? `<div class="t-btns two"><button data-t="keep">견본 환자로 남겨 두기</button><button class="go" data-t="done">시작하기</button></div><p class="small muted" style="text-align:center;margin:10px 0 0;font-size:12.5px">설정에서 언제든 다시 볼 수 있어요.</p>` : "";
   tip.classList.toggle("say", !ends); next.hidden = ends;
