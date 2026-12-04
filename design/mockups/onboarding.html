@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>첫 화면(직무 → 기관 → 잠금) 목업 — Rehab노트</title>
+<style>
+  :root {
+    --bg: #FCF6EF; --surface: #FFFFFF; --surface-2: #F7EFE3; --ink: #15282C; --ink-2: #3B4D52; --muted: #6E7F84; --line: #EEE3D1;
+    --primary: #0E7C7B; --primary-soft: #E2F3F1; --ok: #0A8754; --ok-soft: #E1F5EB; --warn: #C2660A; --warn-soft: #FFF2DE;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E9E6DE; color: var(--ink); font: 14px/1.5 "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; word-break: keep-all; }
+  header.top { padding: 22px 24px 6px; max-width: 1560px; margin: 0 auto; }
+  header.top h1 { margin: 0 0 4px; font-size: 20px; }
+  header.top p { margin: 0; color: var(--ink-2); max-width: 70ch; }
+  .row-phones { display: flex; gap: 22px; padding: 18px 24px 40px; overflow-x: auto; max-width: 1560px; margin: 0 auto; align-items: flex-start; }
+  figure { margin: 0; flex: 0 0 auto; }
+  figcaption { margin: 10px 4px 0; width: 360px; color: var(--ink-2); font-size: 13px; }
+  figcaption b { display: block; color: var(--ink); font-size: 14px; margin-bottom: 2px; }
+  .phone { width: 360px; height: 740px; background: var(--bg); border-radius: 28px; border: 1px solid #CFC9BB; box-shadow: 0 12px 30px rgba(21,40,44,.14); overflow: hidden; display: flex; flex-direction: column; }
+  .scr { flex: 1; overflow: hidden; padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 12px; }
+  h2 { margin: 0; font-size: 23px; letter-spacing: -.03em; line-height: 1.3; text-wrap: balance; }
+  .muted { color: var(--muted); font-size: 12.5px; margin: 0; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+  .brand i { width: 26px; height: 26px; border-radius: 8px; background: var(--primary); display: block; }
+
+  /* 단계 표시 */
+  .steps { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .steps span { display: flex; align-items: center; gap: 5px; }
+  .steps i { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--surface); display: grid; place-items: center; font-style: normal; font-size: 11px; }
+  .steps .on { color: var(--primary); } .steps .on i { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .steps .done { color: var(--ink-2); } .steps .done i { background: var(--primary-soft); border-color: var(--primary-soft); color: var(--primary); }
+  .steps hr { flex: 1; border: 0; border-top: 1.5px solid var(--line); margin: 0; }
+
+  .seg { display: flex; background: var(--surface-2); border-radius: 12px; padding: 3px; }
+  .seg div { flex: 1; text-align: center; padding: 7px; border-radius: 10px; font-weight: 700; font-size: 13px; color: var(--ink-2); }
+  .seg .on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(21,40,44,.1); }
+
+  .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .role { background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 9px 10px; }
+  .role b { display: block; font-size: 14px; }
+  .role span { color: var(--muted); font-size: 11.5px; }
+  .role.on { border-color: var(--primary); background: var(--primary-soft); }
+  .role.wide { grid-column: 1 / -1; }
+
+  .prev { background: var(--surface); border: 1px dashed #D9CDB8; border-radius: 14px; padding: 11px 12px; }
+  .prev h4 { margin: 0 0 6px; font-size: 12px; color: var(--primary); letter-spacing: .01em; }
+  .prev pre { margin: 0; font: 12.5px/1.55 inherit; font-family: inherit; white-space: pre-wrap; color: var(--ink-2); }
+  .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .tag { background: var(--surface-2); border-radius: 999px; padding: 2px 9px; font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
+
+  .field { border: 1.5px solid var(--line); background: var(--surface); border-radius: 12px; padding: 11px 12px; color: var(--muted); font-size: 13.5px; }
+  label { font-size: 12.5px; font-weight: 700; color: var(--ink-2); display: block; margin-bottom: 5px; }
+  .btn { border-radius: 14px; padding: 13px; text-align: center; font-weight: 800; background: var(--primary); color: #fff; }
+  .btn.ghost { background: transparent; color: var(--ink-2); font-weight: 700; padding: 8px; }
+  .grow { flex: 1; }
+
+  .gain { display: flex; flex-direction: column; gap: 8px; }
+  .gain div { display: flex; gap: 9px; align-items: flex-start; font-size: 13px; color: var(--ink-2); }
+  .gain i { flex: 0 0 20px; height: 20px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 800; }
+  .gain b { color: var(--ink); }
+
+  .pin { display: flex; gap: 10px; justify-content: center; padding: 6px 0; }
+  .pin i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #CDBFA6; display: block; }
+  .pin i.f { background: var(--ink); border-color: var(--ink); }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pad div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 9px 0; text-align: center; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .pad .x { background: transparent; border-color: transparent; color: var(--muted); font-size: 13px; padding-top: 13px; }
+
+  .check { display: flex; flex-direction: column; }
+  .check div { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .check div:first-child { border-top: 0; }
+  .check i { flex: 0 0 22px; height: 22px; border-radius: 50%; background: var(--ok-soft); color: var(--ok); display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 13px; }
+  .check small { margin-left: auto; color: var(--muted); font-size: 12px; }
+  .check .wait i { background: var(--surface-2); color: var(--muted); }
+  .check .wait { color: var(--muted); }
+  .grp h5 { margin: 0 0 5px; font-size: 12px; color: var(--muted); } .grp .tags { margin: 0; } .grp .tag { background: var(--surface); border: 1.5px solid var(--line); padding: 4px 11px; font-size: 12.5px; }
+  .grp .tag.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+  .steps { font-size: 11.5px; gap: 4px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 4px 14px; }
+  .note { background: var(--warn-soft); color: var(--warn); border-radius: 12px; padding: 8px 11px; font-size: 12.5px; font-weight: 600; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>첫 화면 목업 — 직무 → 평가 → 기관 → 잠금 → 준비 완료</h1>
+  <p>지금은 직무 카드 열 장이 한 줄로 길게 나오고, 기관 연결·잠금이 따로따로 뜹니다. 단계 표시 하나로 묶고, 고른 것의 결과를 바로 아래에 보여 주는 안입니다. 색·글자·아이콘은 지금 앱 그대로이고 새 서버 기능·새 입력 항목은 없습니다.</p>
+</header>
+
+<div class="row-phones">
+
+  <figure>
+    <div class="phone"><div class="scr">
+      <div class="brand"><i></i>AI Rehab노트</div>
+      <div class="steps"><span class="on"><i>1</i>직무</span><hr><span><i>2</i>평가</span><hr><span><i>3</i>기관</span><hr><span><i>4</i>잠금</span></div>
+      <h2>어떤 치료사이신가요?</h2>
+      <div class="seg"><div class="on">병원</div><div>아동발달센터</div></div>
+      <div class="roles">
+        <div class="role on"><b>작업치료사</b><span>ADL · 상지 · 인지 · 연하</span></div>
+        <div class="role"><b>물리치료사</b><span>보행 · 균형 · 근력 · 통증</span></div>
+        <div class="role"><b>소아 작업치료사</b><span>감각통합 · 소근육 · 섭식</span></div>
+        <div class="role"><b>소아 물리치료사</b><span>대운동 · 자세 · 보행</span></div>
+        <div class="role wide"><b>언어재활사 (성인)</b><span>실어증 · 마비말장애 · 연하</span></div>
+      </div>
+      <div class="prev">
+        <h4>작업치료사는 이렇게 기록돼요 (예시)</h4>
+<pre>■ 치료 내용
+상지 기능 훈련, 일상생활동작 훈련 시행함.
+■ 수행 수준·반응
+중등도 보조로 수행함. 협조적임.</pre>
+        <div class="tags"><span class="tag">치료 항목 14</span><span class="tag">평가 도구 22</span><span class="tag">수가 6</span></div>
+      </div>
+      <div class="grow"></div>
+      <div class="btn">작업치료사로 시작</div>
+      <p class="muted" style="text-align:center">설정에서 언제든 바꿀 수 있어요.</p>
+    </div></div>
+    <figcaption><b>① 직무</b>병원/센터를 먼저 나눠 카드를 다섯 장씩만 보여 줍니다. 카드를 누르면 바로 넘어가지 않고, 아래에 그 직무의 기록 예시와 들어 있는 항목 수가 나옵니다(설정의 미리보기 함수 그대로). 숫자는 표에서 세어 넣습니다.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone"><div class="scr">
+      <div class="brand"><i></i>AI Rehab노트</div>
+      <div class="steps"><span class="done"><i>✓</i>직무</span><hr><span class="on"><i>2</i>평가</span><hr><span><i>3</i>기관</span><hr><span><i>4</i>잠금</span></div>
+      <h2>치료실에서 쓰는 평가를 골라 주세요</h2>
+      <p class="muted">고른 도구가 평가 화면 맨 앞에 나와요. 나머지도 그대로 있어서 언제든 쓸 수 있어요.</p>
+      <div class="grp"><h5>인지</h5><div class="tags"><span class="tag on">K-MMSE</span><span class="tag">K-MMSE-2</span><span class="tag on">MoCA-K</span><span class="tag">LOTCA</span></div></div>
+      <div class="grp"><h5>ADL</h5><div class="tags"><span class="tag on">K-MBI</span><span class="tag">FIM</span><span class="tag">WeeFIM</span></div></div>
+      <div class="grp"><h5>상지기능</h5><div class="tags"><span class="tag on">MFT</span><span class="tag">FMA-UE</span><span class="tag on">Box &amp; Block</span><span class="tag">9-Hole Peg</span><span class="tag">Jebsen-Taylor</span><span class="tag">ARAT</span></div></div>
+      <div class="grp"><h5>근력·긴장도</h5><div class="tags"><span class="tag on">Grip</span><span class="tag">Pinch</span><span class="tag on">MAS</span><span class="tag">Brunnstrom</span></div></div>
+      <div class="grp"><h5>연하</h5><div class="tags"><span class="tag">FDS</span><span class="tag">PAS</span><span class="tag">ASHA-NOMS</span><span class="tag">MASA</span></div></div>
+      <div class="grp"><h5>기타</h5><div class="tags"><span class="tag">COPM</span><span class="tag">MVPT</span></div></div>
+      <div class="grow"></div>
+      <div class="btn">7가지로 시작</div>
+      <div class="btn ghost">나중에 고르기</div>
+    </div></div>
+    <figcaption><b>② 평가 도구 (새로 넣는 장)</b>도구 이름만 고릅니다. 이 폰에만 저장되고, 평가 탭 '＋ 평가도구 추가'에 '우리 도구' 묶음으로 맨 앞에 나옵니다. 좌/우가 있는 도구는 한 칩으로 묶어 고릅니다. 설정에서 언제든 바꿉니다.</figcaption>
+  </figure>
+
+
+  <figure>
+    <div class="phone"><div class="scr">
+      <div class="brand"><i></i>AI Rehab노트</div>
+      <div class="steps"><span class="done"><i>✓</i>직무</span><hr><span class="done"><i>✓</i>평가</span><hr><span class="on"><i>3</i>기관</span><hr><span><i>4</i>잠금</span></div>
+      <h2>기관에 연결하고 시작해요</h2>
+      <p class="muted">병원·센터와 계약해서 쓰는 앱이에요. 기관에서 받은 계정으로 로그인해 주세요.</p>
+      <div><label>이메일</label><div class="field">기관에서 받은 이메일</div></div>
+      <div><label>비밀번호</label><div class="field">••••••••</div></div>
+      <div class="prev">
+        <h4>연결하면 켜지는 것</h4>
+        <div class="gain">
+          <div><i>1</i><span><b>기록 완료 한 번에 정리 → SOAP</b></span></div>
+          <div><i>2</i><span><b>입원·중간·퇴원 보고서 초안</b></span></div>
+          <div><i>3</i><span><b>환자 이름 쓰기</b> — 기관이 켰을 때만, 이름은 폰 밖으로 나가지 않아요</span></div>
+        </div>
+      </div>
+      <div class="grow"></div>
+      <div class="btn">로그인</div>
+      <div class="btn ghost">나중에 연결하기 — AI 없이 둘러보기</div>
+    </div></div>
+    <figcaption><b>③ 기관</b>로그인 칸은 지금 것 그대로. 달라지는 건 위 단계 표시와 "연결하면 켜지는 것" 세 줄입니다. 건너뛰기는 지금처럼 남깁니다.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone"><div class="scr">
+      <div class="brand"><i></i>AI Rehab노트</div>
+      <div class="steps"><span class="done"><i>✓</i>직무</span><hr><span class="done"><i>✓</i>평가</span><hr><span class="done"><i>✓</i>기관</span><hr><span class="on"><i>4</i>잠금</span></div>
+      <h2>앱 잠금을 정해 주세요</h2>
+      <p class="muted">기관판은 잠금이 꼭 필요해요. 폰을 잠깐 내려놔도 기록이 보이지 않아요.</p>
+      <div class="pin"><i class="f"></i><i class="f"></i><i></i><i></i></div>
+      <div class="pad">
+        <div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div>
+        <div class="x">지문 쓰기</div><div>0</div><div class="x">지우기</div>
+      </div>
+      <div class="note">번호를 잊으면 환자 이름은 다시 열 수 없어요(웹판).</div>
+      <div class="grow"></div>
+      <p class="muted" style="text-align:center">번호 네 자리를 두 번 눌러 확인해요.</p>
+    </div></div>
+    <figcaption><b>④ 잠금</b>지금은 연결 뒤 따로 뜨는 잠금 설정을 세 번째 단계로 붙입니다. 번호판·지문은 지금 기능 그대로, 경고 한 줄은 웹판에서만.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone"><div class="scr">
+      <div class="brand"><i></i>AI Rehab노트</div>
+      <div class="steps"><span class="done"><i>✓</i>직무</span><hr><span class="done"><i>✓</i>평가</span><hr><span class="done"><i>✓</i>기관</span><hr><span class="done"><i>✓</i>잠금</span></div>
+      <h2>작업치료사 맞춤으로 준비했어요</h2>
+      <div class="card check">
+        <div><i>✓</i>치료 항목<small>14가지</small></div>
+        <div><i>✓</i>우리 평가 도구<small>7가지 골랐어요</small></div>
+        <div><i>✓</i>기본 문장<small>자세히 쓰기</small></div>
+        <div><i>✓</i>기관 연결<small>○○재활병원</small></div>
+        <div><i>✓</i>앱 잠금<small>번호 + 지문</small></div>
+      </div>
+      <p class="muted">가상 환자 한 명으로 기록 → 평가 → SOAP → 보고서를 한 바퀴 보여 드려요. 2분쯤 걸리고, 실제 자료는 저장되지 않아요.</p>
+      <div class="grow"></div>
+      <div class="btn">튜토리얼 보기</div>
+      <div class="btn ghost">바로 시작</div>
+    </div></div>
+    <figcaption><b>⑤ 준비 완료</b>정한 것을 한 번에 확인하고 튜토리얼로 이어집니다(튜토리얼은 OT·PT만 — 다른 직무는 '바로 시작' 하나). 건너뛴 단계는 회색 "나중에"로 표시합니다.</figcaption>
+  </figure>
+
+</div>
+</body>
+</html>

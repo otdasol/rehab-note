@@ -444,6 +444,26 @@
   .pick-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 4px; border-bottom: 1px solid var(--line); text-align: left; }
   .role-card { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 18px; border-radius: 22px; background: var(--surface); border: 1.5px solid var(--line); margin-bottom: 12px; }
   .role-card:active { border-color: var(--primary); }
+  .kid-roles .role-card.on { border-color: var(--primary); background: var(--primary-soft); }
+  .kid-roles .role-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  #onboardRoles .role-card .emo { display: none; }
+  .ob-steps { display: flex; align-items: center; gap: 6px; margin: 16px 0 0; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+  .ob-steps:empty { display: none; }
+  .ob-steps span { display: flex; align-items: center; gap: 5px; }
+  .ob-steps i { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--surface); display: grid; place-items: center; font-style: normal; font-size: 11.5px; }
+  .ob-steps .on { color: var(--primary); } .ob-steps .on i { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+  .ob-steps .done { color: var(--ink-2); } .ob-steps .done i { background: var(--primary-soft); border-color: var(--primary-soft); color: var(--primary); }
+  .ob-steps hr { flex: 1; border: 0; border-top: 1.5px solid var(--line); margin: 0; }
+  .ob-prev { margin: 14px 0; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 16px; background: var(--surface); }
+  .ob-prev pre { margin: 6px 0; font: inherit; font-size: 13px; line-height: 1.55; white-space: pre-wrap; color: var(--ink-2); }
+  .ob-tools h5 { margin: 14px 0 6px; font-size: 12.5px; color: var(--muted); }
+  .ob-tools .chip { height: 36px; padding: 0 13px; font-size: 13.5px; background: var(--surface); border: 1.5px solid var(--line); }
+  .ob-tools .chip.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+  .ob-check > div { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); }
+  .ob-check > div:first-child { border-top: 0; }
+  .ob-check i { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 13px; }
+  .ob-check small { margin-left: auto; color: var(--muted); font-size: 12.5px; text-align: right; }
+  .ob-check .wait { color: var(--muted); } .ob-check .wait i { background: var(--surface-2); color: var(--muted); }
   .role-card .emo { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; font-size: 26px; background: var(--surface-2); flex: none; }
   .switch { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); margin-bottom: 14px; font-weight: 700; font-size: 14px; }
   .switch input { width: 22px; height: 22px; flex: none; accent-color: var(--primary); }
@@ -675,29 +695,52 @@
   <div class="full-body" id="onboardRoles" style="position:relative;padding-top:calc(48px + env(safe-area-inset-top))">
     <div class="brand" style="font-size:22px"><img class="logo" src="./design/logo.png" alt="" style="width:40px;height:40px;border-radius:12px">Rehab노트</div>
     <button class="btn" id="btnAdminMode" style="position:absolute;right:16px;top:calc(14px + env(safe-area-inset-top));height:36px;padding:0 12px;font-size:13.5px" hidden>🔑 관리자 모드</button>
-    <h1 style="font-size:28px;letter-spacing:-0.04em;margin:28px 0 6px">어떤 치료사이신가요?</h1>
-    <p class="muted" style="margin:0 0 20px">직무에 맞는 평가도구와 일지 양식으로 시작해요. 설정에서 언제든 바꿀 수 있어요.</p>
-    <p class="onb-group">🏥 병원</p>
-    <button class="role-card" data-role="OT"><span class="emo">🖐️</span><span class="spacer"><b style="font-size:17px">작업치료사</b><br><span class="muted small">ADL · 상지기능 · 인지 · 연하</span></span></button>
-    <button class="role-card" data-role="PT"><span class="emo">🦵</span><span class="spacer"><b style="font-size:17px">물리치료사</b><br><span class="muted small">보행 · 균형 · 근력 · 통증 · 이학요법</span></span></button>
-    <button class="role-card" data-role="POT"><span class="emo">🧒</span><span class="spacer"><b style="font-size:17px">소아 작업치료사 (병원)</b><br><span class="muted small">감각통합 · 소근육 · 섭식 · 자조 · 수가 기록</span></span></button>
-    <button class="role-card" data-role="PPT"><span class="emo">🧸</span><span class="spacer"><b style="font-size:17px">소아 물리치료사 (병원)</b><br><span class="muted small">대운동 발달 · 자세 조절 · 보행 · 보조기 · 수가 기록</span></span></button>
-    <button class="role-card" data-role="SLPA"><span class="emo">🗣️</span><span class="spacer"><b style="font-size:17px">언어재활사 (성인)</b><br><span class="muted small">실어증 · 마비말장애 · 연하</span></span></button>
-    <p class="onb-group">🧸 아동발달센터</p>
-    <div class="kid-roles">
+    <div class="ob-steps"></div>
+    <h1 style="font-size:28px;letter-spacing:-0.04em;margin:20px 0 6px">어떤 치료사이신가요?</h1>
+    <p class="muted" style="margin:0">직무에 맞는 평가도구와 일지 양식으로 시작해요. 설정에서 언제든 바꿀 수 있어요.</p>
+    <div class="seg" id="obSeg"><button type="button" data-g="h" class="on">🏥 병원</button><button type="button" data-g="c">🧸 아동발달센터</button></div>
+    <div class="kid-roles" data-g="h">
+      <button class="role-card kid-role" data-role="OT"><span class="emo">🖐️</span><span class="spacer"><b>작업치료사</b><br><span class="muted small">ADL · 상지기능 · 인지 · 연하</span></span></button>
+      <button class="role-card kid-role" data-role="PT"><span class="emo">🦵</span><span class="spacer"><b>물리치료사</b><br><span class="muted small">보행 · 균형 · 근력 · 통증 · 이학요법</span></span></button>
+      <button class="role-card kid-role" data-role="POT"><span class="emo">🧒</span><span class="spacer"><b>소아 작업치료사 (병원)</b><br><span class="muted small">감각통합 · 소근육 · 섭식 · 자조 · 수가 기록</span></span></button>
+      <button class="role-card kid-role" data-role="PPT"><span class="emo">🧸</span><span class="spacer"><b>소아 물리치료사 (병원)</b><br><span class="muted small">대운동 발달 · 자세 조절 · 보행 · 보조기 · 수가 기록</span></span></button>
+      <button class="role-card kid-role" data-role="SLPA"><span class="emo">🗣️</span><span class="spacer"><b>언어재활사 (성인)</b><br><span class="muted small">실어증 · 마비말장애 · 연하</span></span></button>
+    </div>
+    <div class="kid-roles" data-g="c" hidden>
       <button class="role-card kid-role" data-role="SI"><span class="emo">🛝</span><span><b>감각통합</b><br><span class="muted small">작업치료 · 감각조절 · 자조</span></span></button>
       <button class="role-card kid-role" data-role="SLP"><span class="emo">🗣️</span><span><b>언어치료</b><br><span class="muted small">수용·표현 · 조음 · 화용</span></span></button>
       <button class="role-card kid-role" data-role="PLAY"><span class="emo">🎈</span><span><b>놀이치료</b><br><span class="muted small">정서 · 사회성 · ABA</span></span></button>
       <button class="role-card kid-role" data-role="ART"><span class="emo">🎨</span><span><b>미술치료</b><br><span class="muted small">그림 평가 · 정서 표현</span></span></button>
       <button class="role-card kid-role" data-role="COG"><span class="emo">🧩</span><span><b>인지치료</b><br><span class="muted small">주의 · 기억 · 문제해결</span></span></button>
     </div>
+    <div class="ob-prev" id="obPrev" hidden><b class="small" id="obPrevT" style="color:var(--primary)"></b><pre id="obPrevPre"></pre><span class="muted small" id="obPrevN"></span></div>
+    <button class="btn primary block" id="obRoleGo" style="height:52px;font-size:17px" hidden></button>
     <p class="muted small" id="splashPriv" style="margin-top:24px">환자 이름·등록번호는 앱에 저장하지 않아요. 모든 기록은 이 휴대폰 안에만 있어요.</p>
+  </div>
+  <div class="full-body" id="onboardTools" hidden style="padding-top:calc(48px + env(safe-area-inset-top))">
+    <div class="ob-steps"></div>
+    <h1 style="font-size:26px;letter-spacing:-0.04em;margin:20px 0 6px">치료실에서 쓰는 평가를 골라 주세요</h1>
+    <p class="muted" style="margin:0">고른 도구가 평가 화면 맨 앞 '우리 도구'에 나와요. 나머지도 그대로 있어서 언제든 쓸 수 있어요. 이 폰에만 저장돼요.</p>
+    <div class="ob-tools" id="obToolBox" style="margin-bottom:18px"></div>
+    <button class="btn primary block" id="obToolGo" style="height:52px;font-size:17px"></button>
+    <button class="btn ghost block" id="obToolLater" style="height:40px;margin-top:6px;font-size:14px"></button>
+  </div>
+  <div class="full-body" id="onboardDone" hidden style="padding-top:calc(48px + env(safe-area-inset-top))">
+    <div class="ob-steps"></div>
+    <h1 id="obDoneH" style="font-size:26px;letter-spacing:-0.04em;margin:20px 0 12px"></h1>
+    <div class="card ob-check" id="obDoneList" style="padding:4px 14px"></div>
+    <p class="muted" id="obDoneP" style="margin:12px 0 18px"></p>
+    <button class="btn primary block" id="obDoneGo" style="height:52px;font-size:17px"></button>
+    <button class="btn ghost block" id="obDoneSkip" style="height:40px;margin-top:6px;font-size:14px" hidden>바로 시작</button>
   </div>
   <div class="full-body" id="onboardInst" hidden style="padding-top:calc(48px + env(safe-area-inset-top))">
     <div class="brand" style="font-size:22px"><img class="logo" src="./design/logo.png" alt="" style="width:40px;height:40px;border-radius:12px">AI Rehab노트</div>
-    <h1 style="font-size:26px;letter-spacing:-0.04em;margin:24px 0 6px">기관에 연결하고 시작해요</h1>
+    <div class="ob-steps"></div>
+    <h1 style="font-size:26px;letter-spacing:-0.04em;margin:20px 0 6px">기관에 연결하고 시작해요</h1>
     <p class="muted" style="margin:0 0 14px">AI Rehab노트는 병원·센터와 계약해서 쓰는 앱이에요. 로그인하고 기관에 들어가면 AI 기능이 켜져요.</p>
     <div class="inst-card" style="margin-top:0"><div id="obInstBox"></div></div>
+    <div class="ob-prev" id="obGain" style="margin-top:0"><b class="small" style="color:var(--primary)">연결하면 켜지는 것</b>
+      <p class="small" style="margin:6px 0 0">· 기록 완료 한 번에 정리 → SOAP<br>· 입원·중간·퇴원 보고서 초안<br>· 환자 이름 쓰기 — 기관이 켰을 때만, 이름은 폰 밖으로 나가지 않아요</p></div>
     <button class="btn primary block" id="obStart" style="height:52px;font-size:17px" disabled>시작하기</button>
     <button class="btn ghost block" id="obLater" style="height:40px;margin-top:6px;font-size:14px">나중에 할게요 (설정 맨 위에서 언제든)</button>
     <button class="btn ghost block" id="obBack" style="height:36px;margin-top:2px;font-size:13.5px">← 치료사 선택으로</button>
@@ -773,6 +816,7 @@
       <div class="row" style="gap:8px;margin-top:6px"><span class="spacer small muted" id="lockInfo"></span><button class="btn" id="btnLock">켜기</button></div>
       <div class="chips" id="lockAfter" style="margin-top:8px;align-items:center" hidden></div>
     </div>
+    <button class="btn block" id="btnMyTools" style="margin-top:14px">우리 평가 도구 고르기</button>
     <button class="btn block" id="btnTour" style="margin-top:14px" hidden>튜토리얼 다시 보기 (2분)</button>
     <div class="field" id="nameSet" style="margin-top:14px">환자 이름
       <label class="switch" style="margin:8px 0 0"><input type="checkbox" id="nameFull">목록에서도 이름 전체 보기</label>
@@ -1179,6 +1223,15 @@ setTimeout(() => photoGc().catch(() => {}), 8000);
 if (vaultFailed) setTimeout(() => toast("잠긴 기록을 열 수 없어요. 앱을 껐다 켜 보고, 계속 그러면 문의해 주세요. 새 기록은 저장되지 않아요."), 1500); // 작품 사진 중 어디서도 안 쓰는 것 정리
 const role = () => db.settings.role || "OT";
 const catalog = () => CATALOGS[role()];
+/** 좌/우로 나뉜 도구는 한 이름으로 묶어 고른다 (MFT (Rt)·MFT (Lt) → MFT) */
+const toolBase = (n) => n.replace(/ \((Rt|Lt)\)$/, "");
+const myTools = () => db.settings.myTools?.[role()] || [];
+/** 평가 탭의 도구 묶음: 치료사가 고른 '우리 도구'(settings.myTools, 이 폰에만 저장)를 맨 앞에 붙인다. 나머지 묶음은 그대로 */
+function catalogMine() {
+  const m = myTools(), seen = new Set(); if (!m.length || tour) return catalog(); // 튜토리얼은 정해진 묶음 순서로 보여 준다
+  const items = catalog().flatMap((g) => g.items).filter((x) => m.includes(toolBase(x.name)) && !seen.has(x.name) && seen.add(x.name));
+  return items.length ? [{ group: "우리 도구", items }, ...catalog()] : catalog();
+}
 let saving = Promise.resolve();
 let tour = null; // 첫 로그인 튜토리얼이 도는 동안만 값이 있다 { i, done, keep }
 /** 저장은 순서대로 이어서 한다. 끝났는지 기다려야 하는 곳(복원 후 새로고침)은 돌려받은 약속을 기다린다. */
@@ -2738,7 +2791,7 @@ function renderSheetInner() {
       ${reviewCard(s, isBusy)}
       ${ideasCard(s, isBusy, prev)}`;
   } else if (sheetTab === "eval") {
-    const cat = catalog();
+    const cat = catalogMine();
     const group = cat.find((g) => g.group === catGroup) || cat[0];
     const pt0 = patientOf(s); const sDay = dayOfSession(s);
     // 이미 완료한 회기의 평가는 읽기 전용: 재평가하다가 처음 점수를 덮어쓰는 사고를 막는다 ("수정"을 눌러야 고친다)
@@ -5283,6 +5336,7 @@ function paintInst() {
   const onboarding = !$("#onboardInst").hidden && $("#onboard").open;
   $("#instBox").innerHTML = onboarding ? "" : h;
   $("#obInstBox").innerHTML = onboarding ? h : "";
+  $("#obGain").hidden = !!(o && s); obSteps("#onboardInst", !(o && s) ? 2 : lockOn() ? 4 : 3);
   $("#obStart").disabled = !(o && s && lockOn()); if (onboarding && o && s) $("#obStart").scrollIntoView({ block: "nearest" });
   if (o && s) {
     $("#pcBox").innerHTML = `<div class="inst-head"><div class="ico">🖥️</div><div class="spacer"><b>PC 받기함</b><div class="sub">폰에서 복사한 기록을 병원 PC 화면으로</div></div><span class="pill ${i.pc?.code ? "on" : "wait"}">${i.pc?.code ? "연결됨" : "연결 전"}</span></div>
@@ -6269,13 +6323,15 @@ $("#payOther").oninput = (e) => { draftPay = Number(e.target.value.replace(/[^0-
 $("#dlgSettings").addEventListener("click", (e) => { if (e.target === $("#dlgSettings")) $("#dlgSettings").close(); });
 $("#setRecLen").onclick = (e) => { const b = e.target.closest("button"); if (b) for (const x of $("#setRecLen").children) x.classList.toggle("on", x === b); recPreview(); };
 /** 설정의 '치료기록 길이' 아래 예시: 고른 길이·직무로 가짜 회기 하나를 실제 조립 함수(composeRecord)에 넣어 보여 준다. 저장하지 않고, 설정 값은 곧바로 되돌린다 */
-function recPreview() {
+function recExample(r, len) {
   const keep = { role: db.settings.role, recLen: db.settings.recLen };
-  try { db.settings.role = draftRole || keep.role; db.settings.recLen = $("#setRecLen .on")?.dataset.v || "full";
+  try { db.settings.role = r; db.settings.recLen = len;
     const it = LOG_ITEMS[role()].slice(0, 2), lv = assistList()[2] || assistList()[0];
-    $("#setRecPrev").textContent = composeRecord({ id: "preview", log: { ...emptyLog(), items: it, done: { [it[0]]: lv }, assist: lv, response: ["협조적"], note: "특이사항 없음" }, tools: [], precaution: "", transcript: "" }) || "–";
-  } catch (e) { $("#setRecPrev").textContent = "–"; } finally { Object.assign(db.settings, keep); }
+    return composeRecord({ id: "preview", log: { ...emptyLog(), items: it, done: { [it[0]]: lv }, assist: lv, response: ["협조적"], note: "특이사항 없음" }, tools: [], precaution: "", transcript: "" }) || "–";
+  } catch (e) { return "–"; } finally { Object.assign(db.settings, keep); }
 }
+function recPreview() { $("#setRecPrev").textContent = recExample(draftRole || db.settings.role, $("#setRecLen .on")?.dataset.v || "full"); }
+$("#btnMyTools").onclick = () => { $("#dlgSettings").close(); showTools(true); };
 $("#btnSettingsClose").onclick = () => {
   Object.assign(db.settings, { role: draftRole, recLen: $("#setRecLen .on")?.dataset.v || "full", style: $("#setStyle").value.trim(), payRate: draftPay, tax33: $("#tax33").checked,
     centers: draftCenters.filter((c) => c.name.trim()).map((c) => ({ id: c.id, name: c.name.trim(), rate: Number(String(c.rate).replace(/[^0-9]/g, "")) || 0 })),
@@ -6286,31 +6342,91 @@ $("#btnSettingsClose").onclick = () => {
 
 // 처음 켜면 직무만 고르고 바로 오늘 일정으로 들어간다. 이날이 인사 멘트의 1일차가 된다.
 $("#onboard").addEventListener("cancel", (e) => e.preventDefault());
-$("#onboard").addEventListener("click", (e) => {
-  const b = e.target.closest(".role-card[data-role]"); if (!b) return; // 역할 카드만. body[data-role](직무별 배경)까지 매칭되면 온보딩 안 모든 클릭이 역할 재선택→입력칸 재렌더로 먹통이 된다
-  db.settings.role = b.dataset.role;
+// 첫 화면 순서: 직무(카드를 누르면 기록 예시가 보이고 '시작'으로 넘어감) → 우리 평가 도구 → (병원판) 기관·잠금 → 준비 완료
+let obRole = null, obFirst = false, obPick = new Set(), obToolsSet = false;
+function obSteps(id, n) {
+  const names = PERSONAL ? ["직무", "평가"] : ["직무", "평가", "기관", "잠금"];
+  $(id + " .ob-steps").innerHTML = n < 0 ? "" : names.map((x, i) => `<span class="${i < n ? "done" : i === n ? "on" : ""}"><i>${i < n ? "✓" : i + 1}</i>${x}</span>`).join("<hr>");
+}
+function obGroup(g) {
+  for (const b of $("#obSeg").children) b.classList.toggle("on", b.dataset.g === g);
+  for (const x of document.querySelectorAll("#onboardRoles .kid-roles")) x.hidden = x.dataset.g !== g;
+}
+function obRolePick(r) {
+  obRole = r;
+  for (const b of document.querySelectorAll("#onboardRoles .role-card")) b.classList.toggle("on", b.dataset.role === r);
+  $("#obPrevT").textContent = `${ROLE[r].name} · 이렇게 기록돼요 (예시)`;
+  $("#obPrevPre").textContent = recExample(r, db.settings.recLen || "full");
+  $("#obPrevN").textContent = `치료 항목 ${LOG_ITEMS[r].length}가지 · 평가 도구 ${new Set(CATALOGS[r].flatMap((g) => g.items).map((x) => toolBase(x.name))).size}가지가 들어 있어요`;
+  $("#obPrev").hidden = false; $("#obRoleGo").hidden = false; $("#obRoleGo").textContent = `${ROLE[r].name} · 시작하기`;
+  $("#obRoleGo").scrollIntoView({ block: "nearest" });
+}
+function obToolPaint() {
+  const seen = new Set();
+  $("#obToolBox").innerHTML = catalog().map((g) => {
+    const names = [...new Set(g.items.map((x) => toolBase(x.name)))].filter((n) => !seen.has(n) && seen.add(n));
+    return names.length ? `<h5>${esc(g.group)}</h5><div class="chips">${names.map((n) => `<button type="button" class="chip ${obPick.has(n) ? "on" : ""}" data-t="${esc(n)}">${esc(n)}</button>`).join("")}</div>` : "";
+  }).join("");
+  $("#obToolGo").textContent = obToolsSet ? "저장" : obPick.size ? `${obPick.size}가지로 시작` : "도구를 골라 주세요";
+  $("#obToolGo").disabled = !obToolsSet && !obPick.size;
+  $("#obToolLater").textContent = obToolsSet ? "닫기" : "나중에 고르기";
+}
+function showTools(fromSet) { obToolsSet = fromSet; obPick = new Set(myTools()); showOb("#onboardTools"); }
+function obToolNext() {
+  if (obToolsSet) { endOnboardInst(); openSettings(); return; }
+  if (!PERSONAL && !(instOrg() && inst()?.session && lockOn())) showOnboardInst(); else showDone();
+}
+$("#obToolGo").onclick = () => { (db.settings.myTools ||= {})[role()] = [...obPick]; save(); if (obToolsSet) toast("저장했어요"); obToolNext(); };
+$("#obToolLater").onclick = obToolNext;
+const obTourNext = () => TOUR_OK() && instOrg() && inst()?.session && lockOn() && !db.settings.tutorialDone;
+function showDone() {
+  showOb("#onboardDone");
+  const n = myTools().length, linked = instOrg() && inst()?.session;
+  const row = (ok, t, v) => `<div class="${ok ? "" : "wait"}"><i>${ok ? "✓" : "·"}</i>${t}<small>${esc(v)}</small></div>`;
+  $("#obDoneH").textContent = `${ROLE[role()].name} 맞춤으로 준비했어요`;
+  $("#obDoneList").innerHTML = row(1, "치료 항목", `${LOG_ITEMS[role()].length}가지`) + row(n, "우리 평가 도구", n ? `${n}가지 골랐어요` : "나중에 · 설정에서")
+    + row(1, "치료기록", db.settings.recLen === "short" ? "간단히 쓰기" : "자세히 쓰기")
+    + (PERSONAL ? "" : row(linked, "기관 연결", linked ? instOrg().name || "연결됨" : "나중에 · 설정 맨 위") + row(lockOn(), "앱 잠금", lockOn() ? "켜짐" : "나중에"));
+  const t = obTourNext();
+  $("#obDoneP").textContent = t ? "가상 환자 한 명으로 기록 → 평가 → SOAP → 보고서를 한 바퀴 보여 드려요. 2분쯤 걸리고, 실제 자료는 저장되지 않아요." : "직무·평가 도구·기록 길이는 설정에서 언제든 바꿀 수 있어요.";
+  $("#obDoneGo").textContent = t ? "튜토리얼 보기 (2분)" : "시작하기"; $("#obDoneSkip").hidden = !t;
+}
+function obFinish(skipTour) {
+  obFirst = false; if (skipTour) { db.settings.tutorialDone = today(); save(); }
+  endOnboardInst(); toast(`${ROLE[role()].name} 모드로 시작해요`); setTimeout(homeHello, 600);
+}
+$("#obDoneGo").onclick = () => obFinish(false);
+$("#obDoneSkip").onclick = () => obFinish(true);
+$("#obRoleGo").onclick = () => {
+  if (!obRole) return;
+  db.settings.role = obRole;
   regridUntouchedDays();
   db.settings.joinedAt = db.settings.joinedAt || today();
-  save();
-  if (!PERSONAL && !(instOrg() && inst()?.session)) { showOnboardInst(); renderAll(); return; }
-  $("#onboard").close(); renderAll();
-  toast(`${ROLE[role()].name} 모드로 시작해요`);
+  save(); obFirst = true; renderAll(); showTools(false);
+};
+$("#onboard").addEventListener("click", (e) => {
+  const g = e.target.closest("#obSeg button"); if (g) { obGroup(g.dataset.g); return; }
+  const t = e.target.closest("#obToolBox [data-t]"); if (t) { obPick.has(t.dataset.t) ? obPick.delete(t.dataset.t) : obPick.add(t.dataset.t); obToolPaint(); return; }
+  const b = e.target.closest(".role-card[data-role]"); if (b) obRolePick(b.dataset.role); // 역할 카드만. body[data-role](직무별 배경)까지 매칭되면 온보딩 안 모든 클릭이 역할 재선택으로 먹통이 된다
 });
 /** 첫 화면(직무 선택·기관 연결·관리자 모드) 사이를 오간다. 병원판은 기관으로만 쓰므로 기관이 없으면 기관 연결부터 */
-const OB_PANELS = ["#onboardRoles", "#onboardInst", "#onboardAdmin"];
+const OB_PANELS = ["#onboardRoles", "#onboardTools", "#onboardInst", "#onboardDone", "#onboardAdmin"];
 function showOb(id) {
   for (const x of OB_PANELS) $(x).hidden = x !== id;
   $("#btnAdminMode").hidden = PERSONAL;
   if (!$("#onboard").open) $("#onboard").showModal(); // 먼저 열어야 paintInst가 온보딩 쪽 상자에 그린다
   if (id === "#onboardInst") paintInst(); if (id === "#onboardAdmin") paintAdmin();
+  if (id === "#onboardRoles") obSteps(id, 0); if (id === "#onboardDone") obSteps(id, -1); // 건너뛴 단계가 있을 수 있어 단계 표시는 빼고 아래 목록으로 보여 준다
+  if (id === "#onboardTools") { obSteps(id, obToolsSet ? -1 : 1); obToolPaint(); }
+  $("#onboard").scrollTop = 0;
 }
 function showOnboardInst() { showOb("#onboardInst"); }
 function showRoleScreen() { showOb("#onboardRoles"); }
 function endOnboardInst() {
   if ($("#onboard").open) $("#onboard").close(); showOb("#onboardRoles"); $("#onboard").close(); paintInst(); renderAll();
 }
-$("#obStart").onclick = () => { endOnboardInst(); toast(`${instOrg()?.name || ""} · ${ROLE[role()].name} 모드로 시작해요`); setTimeout(homeHello, 600); };
-$("#obLater").onclick = () => { db.settings.instSkipDay = today(); save(); endOnboardInst(); toast("설정 맨 위 '기관판'에서 언제든 연결할 수 있어요"); };
+$("#obStart").onclick = () => { if (obFirst) return showDone(); endOnboardInst(); toast(`${instOrg()?.name || ""} · ${ROLE[role()].name} 모드로 시작해요`); setTimeout(homeHello, 600); };
+$("#obLater").onclick = () => { db.settings.instSkipDay = today(); save(); if (obFirst) return showDone(); endOnboardInst(); toast("설정 맨 위 '기관판'에서 언제든 연결할 수 있어요"); };
 $("#obBack").onclick = () => showRoleScreen();
 $("#admBack").onclick = () => showRoleScreen();
 $("#btnAdminMode").onclick = () => showOb("#onboardAdmin");
