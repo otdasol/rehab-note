@@ -3498,6 +3498,8 @@ function renderMy() {
     <div class="section-title" style="margin-top:18px">나의 활동 현황<span class="spacer"></span><button class="day-nav" data-my="prev" aria-label="전달">‹</button><b style="font-size:14px">${ym.slice(0, 4)}년 ${+ym.slice(5)}월</b><button class="day-nav" data-my="next" aria-label="다음 달" ${ym >= today().slice(0, 7) ? "disabled" : ""}>›</button></div>
     <div class="cs-stat"><div><span>출석 회기</span><b>${came.length}</b><small> / ${ss.length}</small></div><div><span>작성 일지</span><b>${done.length}</b><small> / ${came.length}</small></div><div><span>${who()}</span><b>${activePatients().length}</b><small> 명</small></div></div>
     <p class="muted small" style="margin:8px 0 0">일정에 넣은 칸을 센 숫자예요. 결석 처리한 칸은 출석에서 빠져요.</p>
+    ${centerMonthCards(monthStats(ym)).replace("이번 달 수당", `${+ym.slice(5)}월 예상 수당`)}
+    <p class="muted small" style="margin:8px 0 0">금액은 설정에서 직접 적은 회기당 수당으로만 계산하고, 이 폰 밖으로 나가지 않아요.</p>
     <button class="btn block" data-my="set" style="margin-top:18px">${icon("gear", 18)}설정 · 잠금 · 기관 연결</button>`;
   $("#view-my").onclick = (e) => { const k = e.target.closest("button")?.dataset.my; if (!k) return;
     if (k === "set") return openSettings(); if (k === "role") return $("#roleChip").click();
