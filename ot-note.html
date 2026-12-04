@@ -1144,7 +1144,22 @@ const ACT_LEVELS = ["쉬움", "적정", "어려움"];
 // 아동 얼굴은 찍지 않도록 안내한다. 활동을 빼거나 1년 지난 기록을 지울 때 함께 지운다.
 const PHOTO_ROLES = new Set(["ART"]);
 const photoCache = {}; // id → dataURL (화면 표시용)
-async function photoUrl(id) { if (!id) return ""; if (photoCache[id] === undefined) photoCache[id] = (idb && await idbGet(`photo:${id}`)) || ""; return photoCache[id]; }
+async function photoUrl(id) { if (!id) return ""; if (photoCache[id] === undefined) { const v = (idb && await idbGet(`photo:${id}`)) || ""; photoCache[id] = v.startsWith("enc1:") ? window.OTNative?.open?.(v.slice(5)) || "" : v; } return photoCache[id]; }
+// 평가기록지 사진(센터 아동 상세 평가 탭, 안드로이드만 — 2026-12-04 사용자 결정): 이름·점수가 찍히므로 Vault로 잠가 이 폰에만 둔다. 웹판은 잠글 수 없어 받지 않는다. 서버·AI·PC·복사 어디에도 들어가지 않는다.
+async function addEvalPhoto(p, file) {
+  if (!idb || !vaultOn()) return;
+  const c = await shrinkImage(file, 1600).catch(() => null); if (!c) { toast("사진을 열지 못했어요"); return; }
+  const url = c.toDataURL("image/jpeg", 0.8), sealed = window.OTNative.seal(url); if (!sealed) { toast("사진을 잠그지 못해 저장하지 않았어요"); return; }
+  const id = crypto.randomUUID(); await idbPut(`photo:${id}`, `enc1:${sealed}`); photoCache[id] = url;
+  (p.evalPhotos ||= []).push({ id, d: today() }); save(); renderCard();
+}
+function evalPhotoCard(p) {
+  const on = vaultOn(), list = p.evalPhotos || [];
+  if (list.length) setTimeout(paintPhotos); // 카드가 화면에 들어간 뒤 그림을 채운다
+  return `<div class="card" data-pt="eval"><div class="row"><b>평가기록지 사진</b><span class="spacer"></span>${on ? `<button class="chip" data-evph style="height:36px;padding:0 12px;font-size:13px">📷 사진 추가</button>` : ""}</div>
+    <p class="muted small" style="margin:6px 0 0">${on ? "이 폰에만 잠가 두고 서버·AI·PC·복사한 기록 어디에도 들어가지 않아요." : "안드로이드 앱에서만 쓸 수 있어요 (웹판은 사진을 잠가 둘 수 없어요)."}</p>
+    ${on && list.length ? `<div class="photo-strip">${list.map((e) => `<div style="text-align:center"><div class="photo-thumb" data-evphview="${e.id}"><img alt="평가기록지" data-photo="${e.id}"><button class="photo-x" data-evphdel="${e.id}" aria-label="사진 지우기">×</button></div><span class="muted small">${md(e.d)}</span></div>`).join("")}</div><img id="evphBig" alt="평가기록지 크게 보기" hidden style="width:100%;margin-top:10px;border-radius:10px">` : ""}</div>`;
+}
 async function addActPhoto(s, i, file) {
   if (!idb) { toast("이 브라우저에서는 사진을 둘 수 없어요"); return; }
   const c = await shrinkImage(file, 720).catch(() => null); if (!c) { toast("사진을 열지 못했어요"); return; }
@@ -1157,6 +1172,7 @@ async function delPhoto(id) { delete photoCache[id]; if (idb) await idbDel(`phot
 async function photoGc() {
   if (!idb) return;
   const used = new Set(); for (const d of Object.values(db.days)) for (const x of d.sessions) for (const a of x.log?.acts || []) for (const id of a.photos || []) used.add(id);
+  for (const p of db.patients) for (const e of p.evalPhotos || []) used.add(e.id);
   for (const k of await idbKeys()) if (typeof k === "string" && k.startsWith("photo:") && !used.has(k.slice(6))) await idbDel(k);
 }
 function photoStrip(a, i) {
@@ -4825,6 +4841,7 @@ function renderCard() {
         <p class="muted small" style="margin:8px 0 0">평가 점수를 입력한 날부터 셉니다. 시기가 되면 오늘 일정에 '재평가' 표시가 떠요.</p>
       </div>
 
+      ${isCenter() ? evalPhotoCard(p) : ""}
       ${isCenter() && p.areas?.length ? `<div class="card" data-pt="eval"><div class="row"><b>치료 세부 영역</b><span class="spacer"></span><span class="muted small">정보 탭에서 고쳐요</span></div><div class="chips" style="margin-top:8px">${p.areas.map((a) => `<span class="pill teal">${esc(a)}</span>`).join("")}</div></div>` : ""}
       <div data-pt="log">${pastCard(p) || (isCenter() ? `<p class="muted small" style="margin:14px 2px">완료한 일지가 아직 없어요. 홈의 '일지 작성'에서 시작해요.</p>` : "")}</div>
       <div data-pt="report">
@@ -4875,6 +4892,14 @@ const ideasText = (s) => (s.ideas?.items || []).map((it) => [`■ ${it.title}${i
 $("#dlgPatient").addEventListener("click", async (e) => {
   const pt = e.target.closest("[data-ptab]"); // 센터 아동 상세 탭: 다시 그리지 않고 보이는 묶음만 바꾼다(적던 글이 남게)
   if (pt) { cardTab = pt.dataset.ptab; $("#dlgPatient").dataset.pt = cardTab; for (const x of pt.parentNode.children) x.classList.toggle("on", x === pt); return; }
+  if (e.target.closest("[data-evph]")) { const p = db.patients.find((x) => x.id === cardFor), inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.onchange = () => { const f = inp.files?.[0]; if (f) addEvalPhoto(p, f); }; inp.click(); return; }
+  const ed = e.target.closest("[data-evphdel]");
+  if (ed) { // 두 번 눌러 지운다
+    if (!ed.dataset.sure) { ed.dataset.sure = 1; ed.textContent = "지움?"; ed.style.cssText = "width:auto;padding:0 6px;border-radius:11px;font-size:11px"; return; }
+    const p = db.patients.find((x) => x.id === cardFor); p.evalPhotos = p.evalPhotos.filter((x) => x.id !== ed.dataset.evphdel); delPhoto(ed.dataset.evphdel); save(); renderCard(); return;
+  }
+  const ev = e.target.closest("[data-evphview]");
+  if (ev) { const big = $("#evphBig"), url = await photoUrl(ev.dataset.evphview); big.hidden = !url || big.src === url && !big.hidden; big.src = url; return; }
   const pa = e.target.closest("[data-parea]");
   if (pa) { const p = db.patients.find((x) => x.id === cardFor), a = pa.dataset.parea; p.areas = (p.areas || []).includes(a) ? p.areas.filter((x) => x !== a) : [...(p.areas || []), a]; save(); renderCard(); return; }
   const ext = e.target.closest("a[data-ext]");
