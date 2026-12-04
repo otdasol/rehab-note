@@ -47,13 +47,16 @@ jobs:
               elif 'name="apple-mobile-web-app-title"' in line:
                   line = '<meta name="apple-mobile-web-app-title" content="AI Rehab노트">'
               elif line.strip() == "<title>Rehab노트</title>":
-                  line = "<title>AI Rehab노트</title>"
+                  # PC·폰에 '앱으로 설치'(웹판만): 설치 정보와 오프라인용 서비스 워커를 여기서만 붙인다. 안드로이드·개인판 파일에는 들어가지 않는다.
+                  line = '<title>AI Rehab노트</title>\n<link rel="manifest" href="manifest.webmanifest">\n<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");</script>'
               out.append(line)
           assert sum(1 for l in out if l == 'const EDITION = "hospital";') == 1, "EDITION 줄을 못 찾았다"
+          assert sum(1 for l in out if 'rel="manifest"' in l) == 1, "title 줄을 못 찾아 설치 정보를 못 붙였다"
           open("_site/index.html", "w", encoding="utf-8").write("\n".join(out))
           EOF
           cp privacy.html _site/
           cp web/pc.html _site/pc.html   # PC 받기함 (https://otdasol.github.io/rehab-note/pc)
+          cp web/manifest.webmanifest web/sw.js _site/   # 앱으로 설치(PC·폰)
           cp web/confirmed.html _site/confirmed.html   # 가입 확인 뒤 안내 (Supabase 리디렉션 주소)
           cp design/splash.webp design/logo.png design/logo-ai.png design/mascot.webp design/mascot-desk.webp _site/design/
           # 홈 화면 아이콘(180px)은 병원판 런처 아이콘(선글라스)에서 만든다.
@@ -62,6 +65,8 @@ jobs:
           from PIL import Image
           im = Image.open("android/app/src/hospital/res/mipmap-xxxhdpi/ic_launcher_foreground.png").convert("RGBA")
           im.resize((180, 180), Image.LANCZOS).save("_site/design/icon-180.png", optimize=True)
+          for n in (192, 512):  # 설치 아이콘(manifest)
+              im.resize((n, n), Image.LANCZOS).save(f"_site/design/icon-{n}.png", optimize=True)
           EOF
           ls -R _site
 

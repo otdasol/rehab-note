@@ -121,6 +121,7 @@ gh run list --workflow=release-apk.yml -L 3
 
 ### 7-2. 아이폰 웹판
 - `main` 푸시 → `.github/workflows/pages.yml` → https://otdasol.github.io/rehab-note/ (병원판 고정). 아이폰은 카톡 링크 → Safari로 열기 → 홈 화면에 추가.
+- PC에서 쓰기(2026-12-04 사용자 결정 — '앱으로 설치만 먼저'): 같은 웹판을 크롬·엣지 주소창의 설치 버튼으로 깔아 쓴다. 설치 정보 `web/manifest.webmanifest`와 오프라인용 `web/sw.js`(같은 주소의 화면 파일만 담음, 새 파일 먼저·끊겼을 때만 담아 둔 것)는 **`pages.yml`이 웹판에만 붙인다** — `ot-note.html`·안드로이드·개인판에는 넣지 않는다. 기록은 기기마다 따로다(폰↔PC 맞추기는 기록을 서버에 올리는 일이라 위탁 계약·법률 검토·사용자 결정 전에는 만들지 않는다). 윈도우 설치 파일(.exe)·PC 넓은 화면 배치는 만들지 않았다.
 
 ### 7-3. 서버 edge function `ai`
 1. 서버 파일을 커밋·푸시하고 SHA를 적는다.
