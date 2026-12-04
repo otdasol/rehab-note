@@ -31,3 +31,5 @@ select version, name, statements from supabase_migrations.schema_migrations orde
 | 20261028 | ai_usage_kind_chart | `ai_usage.kind` 허용값에 `chart`(차트 사진 글 정리) 추가 |
 | 20261030 | org_ai_tier | `organizations.ai_tier`(basic/pro) + update 권한 + 감사 트리거 + `ai_usage.kind`에 `papers` 허용 — 파일 `20261030_org_ai_tier.sql`, **2026-11-04 적용됨(사용자 "배포 허용")**. 같은 날 실수로 중복 생성된 기관 5개도 삭제 |
 | 20261204 | org_shared_tools | `organizations.shared_tools`(jsonb, 직무별 도구 이름 목록 — 기관 공용 평가 도구) + select·update 칸 권한 + 감사 트리거(`shared_tools: true`만 남김) — 파일 `20261204_org_shared_tools.sql`, **2026-12-04 적용됨(사용자 "배포 허용")** |
+
+서버 함수 배포 기록: 2026-12-04 `ai` v28 · `ai-next` v14 (커밋 `6662455` — 무료판 문 `freeGate`, 토큰 없는 요청은 papers만).

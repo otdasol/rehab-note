@@ -40,7 +40,7 @@
 - 치료기록 글(0.43~): `composeRecord` → 자세히면 `composeFull`(■ 치료 내용 / 수행 수준·반응 / 주의·특이사항, 빈 묶음은 뺌 — '목표 대비'·'다음 회기'는 AI record op가 `detail:"full"`일 때만 씀), 간단이면 예전 몇 줄. 항목별 기본 문장은 `BASE_SENT[직무]`(교수 검수 대상, 없는 항목은 "○○ 시행함"). 연하는 큰 버튼 3개(`data-swalp`) + '상세' 접기. 보조 수준은 지난 회기 값을 기본으로 넣는다.
 - 주요 함수: 회기 글 `sessionText`, 완료 `finishWithAi`→`finishExtras`→`doneCard`, 서버 호출 `relay(path, body)`, 평가 해석 `interpret`, PT `vitalFlags`·`ptChange`, 보고서 `renderReports`→`docCard`·`reportAuto`·`draftReport`·`sortReport`·`courseDigest`·`recordDigest`, 차트 사진 `pickChartPhoto`→`maskChart`→`chartApply`, 기관 `paintInst`·`instGate`(서버), 잠금 `lockOn`, 이름 `namesOn`·`pname`.
 - 영역 디자인: `data-area="record|eval|soap|report|coach"`가 `--accent`를 바꾼다. 새 화면은 알맞은 영역에 두고 `.area-head`(아이콘·eyebrow·제목·한 줄 설명)를 붙인다. 환자 정보 카드·기록 완료 버튼은 늘 청록.
-- 서버: Supabase 프로젝트 `orlabcbhnarulribebvy`(서울). edge function `ai` = `server/functions/ai/index.ts`(ops soap/record/ideas/summary/review/report/stt/chart/papers, 기기별 하루 한도 `LIMITS`, 기관 게이트 `instGate`, 등급별 모델 `MODELS[plan][tier]`: `basic` Haiku/Sonnet, `pro`도 Sonnet — 2026-11-04 Opus 제거(수지타산), 운영 배포 전). 표·함수 목록은 `server/migrations/README.md`. 새 마이그레이션은 README 표에 한 줄 추가.
+- 서버: Supabase 프로젝트 `orlabcbhnarulribebvy`(서울). edge function `ai` = `server/functions/ai/index.ts`(ops soap/record/ideas/summary/review/report/stt/chart/papers, 기기별 하루 한도 `LIMITS`, 기관 게이트 `instGate`, 등급별 모델 `MODELS[plan][tier]`: `basic` Haiku/Sonnet, `pro`도 Sonnet — 2026-11-04 Opus 제거(수지타산). 토큰 없는 요청은 무료판 문 `freeGate`가 papers만 연다 — 운영 v28). 표·함수 목록은 `server/migrations/README.md`. 새 마이그레이션은 README 표에 한 줄 추가.
 - `src/<flavor>/assets`는 빌드 때 만들어지므로 git에 없다.
 
 ## 4. 설계 원칙·기존 기능 보호
