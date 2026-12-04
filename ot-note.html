@@ -4768,6 +4768,12 @@ function openCard(pid, chart, mode) {
   $("#dlgPatient").scrollTo({ top: 0 });
   if (chart) $("#chartCard")?.scrollIntoView({ block: "start" }); // 평가 탭에서 왔으면 차트부터
 }
+// 환자·보호자용 치료 보고서로 들어가는 카드: 환자 정보와 보고서 화면(칸 → 보고서) 두 곳에 둔다 — 앱의 핵심이라 한 곳에만 두면 못 찾는다
+function prEntryCard(p) {
+  return sessionsOf(p).some(({ s }) => s.finalized) ? `<div class="card" data-area="report"><div class="row"><b>📘 ${who()}·보호자용 치료 보고서</b><span class="spacer"></span><span class="muted small">A4 3쪽 · 이미지·인쇄</span></div>
+        <p class="muted small" style="margin:8px 0 0">평가 전후 비교와 그래프, 치료 경과, 집에서 이어 갈 내용을 A4 문서로 정리해요. '지금 상태'와 맞춤 가정 안내는 보고서 안에서 AI 초안으로 만들 수 있어요. 쪽마다 확인한 뒤에만 내보낼 수 있어요.</p>
+        <div class="row" style="gap:8px;margin-top:8px"><button class="btn" data-c="prMid" style="flex:1">중간용 보기</button><button class="btn primary" data-c="prEnd" style="flex:1">${endWord()}용 보기</button></div></div>` : "";
+}
 function renderCard() {
   const p = db.patients.find((x) => x.id === cardFor); if (!p) return;
   const done = sessionsOf(p).filter(({ s }) => s.finalized);
@@ -4784,6 +4790,7 @@ function renderCard() {
       </div></div>
       <div class="full-body" data-area="report">
         <p class="muted small" style="margin:6px 0 10px">가장 최근 평가·기록이 자동으로 들어가요. 기본 정보는 <b>환자 정보</b>에서 고쳐요.</p>
+        ${prEntryCard(p)}
         ${docCard(p)}
       </div>`;
     return;
@@ -4859,9 +4866,7 @@ function renderCard() {
       ${isCenter() ? (aiOn() ? reportCard(p) : `<div class="card"><div class="row"><b>월간 경과 보고서</b><span class="spacer"></span><span class="muted small">보호자·센터 제출용</span></div>${aiLockBtn("월간 보고서 초안 만들기")}</div>`) : ""}
       ${aiOn() ? handoutCard(p) : `<div class="card"><div class="row"><b>👨‍👩‍👧 보호자 안내문</b><span class="spacer"></span><span class="muted small">쉬운 말로 설명</span></div>${aiLockBtn("보호자 안내문 만들기")}</div>`}
 
-      ${sessionsOf(p).some(({ s }) => s.finalized) ? `<div class="card" data-area="report"><div class="row"><b>📘 ${who()}·보호자용 치료 보고서</b><span class="spacer"></span><span class="muted small">A4 3쪽 · 이미지·인쇄</span></div>
-        <p class="muted small" style="margin:8px 0 0">평가 전후 비교와 그래프, 치료 경과, 집에서 이어 갈 내용을 A4 문서로 정리해요. '지금 상태'와 맞춤 가정 안내는 보고서 안에서 AI 초안으로 만들 수 있어요. 쪽마다 확인한 뒤에만 내보낼 수 있어요.</p>
-        <div class="row" style="gap:8px;margin-top:8px"><button class="btn" data-c="prMid" style="flex:1">중간용 보기</button><button class="btn primary" data-c="prEnd" style="flex:1">${endWord()}용 보기</button></div></div>` : ""}
+      ${prEntryCard(p)}
       </div><div data-pt="info">
       ${p.sample ? `<button class="btn block" data-c="sampleDel" style="margin:0 0 10px;color:var(--rec)">견본 자료 지우기</button>` : ""}
       ${consentCard(p)}
