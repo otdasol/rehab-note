@@ -2121,8 +2121,9 @@ function renderToday() {
   const endM = toMin(workHours().end);
   const lateEmpty = all.filter((s) => isCenter() && toMin(s.time) >= endM && !s.label && s.status === "empty");
   // 센터 홈은 낮의 빈 칸도 접어 둔다(일정은 '일정 추가'·주간 일정으로 넣는다). 펼치면 예전처럼 빈 칸을 눌러 넣을 수 있다.
+  const emptyOpen = csEmptyOpen || !activePatients().length; // 아동이 아직 없으면 접지 않는다(첫 화면이 텅 비고 '빈 칸을 눌러' 안내와 어긋남)
   const dayEmpty = all.filter((s) => isCenter() && toMin(s.time) < endM && !s.label && s.status === "empty");
-  const list = all.filter((s) => (db.settings.eveningOpen || !lateEmpty.includes(s)) && (csEmptyOpen || !dayEmpty.includes(s)));
+  const list = all.filter((s) => (db.settings.eveningOpen || !lateEmpty.includes(s)) && (emptyOpen || !dayEmpty.includes(s)));
   let nowShown = !isToday;
   const sameTime = (s) => (s.label ? list.filter((x) => x.time === s.time && x.label && x.status !== "absent").length : 0);
   // 처음 쓰는 사람에게: 환자를 요일별로 한 번 등록해 두면 매일 저절로 채워진다는 것만 알려 준다
@@ -2155,7 +2156,7 @@ function renderToday() {
       </div>
     </div>`;
   }
-  if (dayEmpty.length) html += `<button class="btn ghost block evening-toggle" data-emptyopen>${csEmptyOpen ? "빈 시간 칸 접기" : `＋ 빈 시간 칸 펼치기 (${dayEmpty.length}칸)`}</button>`;
+  if (dayEmpty.length && activePatients().length) html += `<button class="btn ghost block evening-toggle" data-emptyopen>${csEmptyOpen ? "빈 시간 칸 접기" : `＋ 빈 시간 칸 펼치기 (${dayEmpty.length}칸)`}</button>`;
   if (lateEmpty.length) html += `<button class="btn ghost block evening-toggle" data-evening>${db.settings.eveningOpen ? "🌙 저녁 시간 접기" : `🌙 저녁 시간 펼치기 (${workHours().end} 이후)`}</button>`;
   $("#slots").innerHTML = html;
   $("#roleArt").hidden = list.some((s) => s.label); // 큰 워터마크 그림은 일정이 빈 날에만 (칸 글자를 가렸다)
