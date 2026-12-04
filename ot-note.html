@@ -3912,7 +3912,7 @@ function scoreRows(p) {
     // 좋아진 방향을 아는 도구만 판단한다: 만점이 있는 점수, 힘·개수·거리·시간 측정값. SP2처럼 방향이 영역마다 다른 도구는 판단하지 않는다.
     const known = !NO_DIR.test(name) && (lower || !!t.max || ["kg", "개", "m", "m/s", "cm"].includes(t.unit));
     const dir = !b || va === vb || !known ? "same" : (lower ? vb < va : vb > va) ? "up" : "down";
-    return { name, max: t.max, unit: t.unit || "", a, b, dir, better: known ? (lower ? "낮을수록 좋음" : "높을수록 좋음") : "" };
+    return { name, max: t.max, unit: t.unit || "", a, b, pts, dir, better: known ? (lower ? "낮을수록 좋음" : "높을수록 좋음") : "" };
   }).filter(Boolean);
 }
 // 쉬운 말 안내문용 보조 수준 풀이 (값싼 AI가 약어를 잘못 풀지 않게 앱이 먼저 풀어 준다)
@@ -4131,6 +4131,8 @@ const PR_CSS = `
 .pr-week { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 13px; }
 .pr-week th, .pr-week td { height: 27px; padding: 4px; border: 1.5px solid #C6D2E3; text-align: center; } .pr-week th { background: #EEF3FB; color: #184A9A; } .pr-week td:first-child { padding-left: 8px; text-align: left; font-weight: 700; }
 .pr-warn { border-color: #F2BDBB; } .pr-warn h3 { background: #FFF1F0; color: #B3312F; } .pr-warn .pr-ico { color: #B3312F; }
+.pr-sum { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 8px; font-size: 13.5px; } .pr-sum .pr-pill { font-size: 13px; padding: 3px 11px; }
+.pr-lines { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .pr-line b { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pr-line svg { display: block; width: 100%; height: auto; }
 .pr-foot { position: absolute; left: 24px; right: 24px; bottom: 14px; display: flex; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid #E0E7F1; font-size: 11.5px; color: #6E7F84; }
 .pr-sample { position: absolute; right: 22px; top: 18px; padding: 3px 12px; border-radius: 99px; background: #FFE9E8; color: #B3312F; font-size: 13px; font-weight: 800; }`;
 const PR_ICO = { chart: "M4 20V11M10 20V5M16 20v-6M21 20H3", trend: "M3 17l6-6 4 4 8-9M15 6h6v6", goal: "M6 21V4h11l-2.5 4L17 12H6", tx: "M5 12l4 4L19 7", care: "M12 9v5M12 17h.01M4 20h16L12 4z", home: "M4 11l8-7 8 7M6 10v10h12V10", next: "M8 7h11M8 12h11M8 17h11M4 7h.01M4 12h.01M4 17h.01", say: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6", memo: "M5 4h14v16H5zM9 9h6M9 13h6" };
@@ -4154,6 +4156,16 @@ function prRadar(ax) {
       return `<line x1="${cx}" y1="${cy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#D3DDEC"/><text x="${lx.toFixed(1)}" y="${(ly + 4 + up).toFixed(1)}" text-anchor="${an}" font-size="12" font-weight="700" fill="#10264D">${esc(x.name.length > 11 ? `${x.name.slice(0, 10)}…` : x.name)}</text>${x.sub ? `<text x="${lx.toFixed(1)}" y="${(ly + 17 + up).toFixed(1)}" text-anchor="${an}" font-size="10.5" fill="#6E7F84">${esc(x.sub)}</text>` : ""}`; }).join("")}
     <polygon points="${poly((x) => x.a)}" fill="#8FA3A8" fill-opacity=".2" stroke="#7F9499" stroke-width="2" stroke-dasharray="5 4"/><polygon points="${poly((x) => x.b)}" fill="#2F7BE6" fill-opacity=".28" stroke="#2F7BE6" stroke-width="2.5" stroke-linejoin="round"/>
     ${ax.map((x, i) => { const [px, py] = pt(i, R * Math.max(0.04, Math.min(1, x.b))); return `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5" fill="#fff" stroke="#2F7BE6" stroke-width="2.2"/>`; }).join("")}</svg>`;
+}
+/** 회차별 흐름 꺾은선: 세 번 이상 평가한 도구 하나. 세로는 만점이 있으면 0~만점, 없으면 기록한 값의 범위. 기록한 점수만 잇고 해석은 붙이지 않는다 */
+function prLine(x) {
+  const v = x.pts.slice(-8).map((q) => ({ d: q.day, v: parseFloat(q.v) })); const W = 176, H = 78, L = 10, R = 10, T = 16, B = 16;
+  const lo = +x.max > 0 ? 0 : Math.min(...v.map((q) => q.v)), hi = +x.max > 0 ? +x.max : Math.max(...v.map((q) => q.v)), span = hi - lo || 1;
+  const pt = v.map((q, i) => [L + (i * (W - L - R)) / (v.length - 1), T + (1 - (q.v - lo) / span) * (H - T - B)]);
+  const lab = (i, an) => `<text x="${pt[i][0].toFixed(1)}" y="${(pt[i][1] - 6).toFixed(1)}" text-anchor="${an}" font-size="11" font-weight="800" fill="#184A9A">${v[i].v}</text><text x="${pt[i][0].toFixed(1)}" y="${H - 3}" text-anchor="${an}" font-size="9.5" fill="#6E7F84">${md(v[i].d)}</text>`;
+  return `<div class="pr-line"><b>${esc(x.name)}</b><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(x.name)} 회차별 점수"><line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="#D3DDEC"/>
+    <polyline points="${pt.map((q) => q.map((n) => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="#2F7BE6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pt.map((q) => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="2.8" fill="#fff" stroke="#2F7BE6" stroke-width="1.8"/>`).join("")}${lab(0, "start")}${lab(v.length - 1, "end")}</svg></div>`;
 }
 function prPages(p, kind) {
   const done = sessionsOf(p).filter(({ s }) => s.finalized);
@@ -4186,6 +4198,10 @@ function prPages(p, kind) {
   const ax = pairs.filter((x) => +x.max > 0).slice(0, 6).map((x) => { const f = (q) => parseFloat(q.v) / x.max; const low = x.better === "낮을수록 좋음"; return { name: x.name, sub: kindOf(x.name), a: low ? 1 - f(x.a) : f(x.a), b: low ? 1 - f(x.b) : f(x.b) }; });
   const bars = pairs.slice(0, 6).map((x) => { const va = parseFloat(x.a.v), vb = parseFloat(x.b.v), m = +x.max || Math.max(va, vb) || 1; const w = (v) => Math.max(2, Math.min(100, (v / m) * 100));
     return `<div class="pr-bar"><b>${esc(x.name)}<small>${about(x)}</small></b><span><u><i class="a" style="width:${w(va)}%"></i></u><em>${esc(x.a.v)}</em></span><span><u><i class="b" style="width:${w(vb)}%"></i></u><em class="b">${esc(x.b.v)}</em></span></div>`; }).join("");
+  // 전후 요약 한 줄: 두 번 이상 평가한 도구를 방향별로 센다. 좋아진 방향을 모르는 도구는 '변화만 기록'으로 따로 센다 (없는 판단을 만들지 않는다)
+  const moved = (x) => parseFloat(x.a.v) !== parseFloat(x.b.v); const nUp = pairs.filter((x) => x.dir === "up").length, nDown = pairs.filter((x) => x.dir === "down").length, nSame = pairs.filter((x) => !moved(x)).length, nEtc = pairs.length - nUp - nDown - nSame;
+  const sum = pairs.length > 1 ? `<div class="pr-sum"><b>두 번 이상 평가한 ${pairs.length}가지 가운데</b>${nUp ? `<i class="pr-pill up">좋아졌어요 ${nUp}</i>` : ""}${nSame ? `<i class="pr-pill">비슷해요 ${nSame}</i>` : ""}${nDown ? `<i class="pr-pill down">살펴볼 점 ${nDown}</i>` : ""}${nEtc ? `<i class="pr-pill">변화만 기록 ${nEtc}</i>` : ""}</div>` : "";
+  const lines = rows.filter((x) => x.pts.length > 2).slice(0, 4);
   const absent = sessionsOf(p).filter(({ s }) => s.status === "absent").length;
   const order = assistList(); const cue = isKid() ? "촉구" : role() === "SLPA" ? "단서" : "보조";
   const key = (s, n) => { const a = (s.log.acts || []).find((x) => x.name === n); return a ? (a.prompt ? promptWord(a.prompt) : "") : s.log.done?.[n] || s.log.assist || ""; }; // 항목별로 적은 수준이 있으면 그것, 없으면 그 회기 전체 수준
@@ -4206,13 +4222,14 @@ function prPages(p, kind) {
       <div class="pr-kpi"><span>치료 참여</span><b>${done.length}${absent ? ` / ${done.length + absent}` : ""} <small>회</small></b><i class="pr-pill">약 ${weeks}주 동안</i></div></div>
     ${goals.length ? card("goal", "치료 목표", "함께 정한 목표와 지금까지의 진행이에요.", `<div class="pr-goals" style="grid-template-columns:repeat(${goals.length},1fr)">${goals.map((x) => { const n = x.tag === "이루었어요" ? 3 : x.tag === "거의 다 왔어요" ? 2 : 1;
         return `<div class="pr-goal"><b>${x.type ? `<small style="margin-right:6px">${esc(x.type)} 목표</small>` : ""}${esc(x.text)}</b><div class="pr-steps">${[1, 2, 3].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}<span class="pr-pill ${n === 3 ? "up" : ""}">${esc(x.tag)}</span></div>${x.note ? `<p>${esc(x.note)}</p>` : ""}</div>`; }).join("")}</div>`) : ""}
-    ${rows.length ? card("chart", "평가 결과 비교", `${A} · ${B} 점수를 나란히 놓았어요. 점수의 뜻은 담당 선생님이 설명해 드려요.`, `<table class="pr-t"><tr><th>평가</th><th>${A}</th><th>${B}</th><th>변화</th></tr>
+    ${rows.length ? card("chart", "평가 결과 비교", `${A} · ${B} 점수를 나란히 놓았어요. 점수의 뜻은 담당 선생님이 설명해 드려요.`, `${sum}<table class="pr-t"><tr><th>평가</th><th>${A}</th><th>${B}</th><th>변화</th></tr>
       ${rows.slice(0, 6).map((x) => `<tr><td><b>${esc(x.name)}</b><small>${about(x)}</small></td><td>${esc(x.a.v)}<small>(${md(x.a.day)})</small></td><td class="now">${x.b ? esc(x.b.v) : "–"}<small>${x.b ? `(${md(x.b.day)})` : "다음 평가 뒤에 비교해요"}</small></td><td>${pill(x)}</td></tr>`).join("")}</table>`) : ""}
     ${pairs.length ? card("trend", "전후 비교 그래프", `<i class="pr-key a"></i>${A} &nbsp;<i class="pr-key b"></i>${B}`, `<div class="${ax.length > 2 ? "pr-ba" : ""}">${ax.length > 2 ? `<div>${prRadar(ax)}<p class="pr-cap">만점 대비 비율이에요. 바깥쪽일수록 좋은 상태예요${pairs.some((x) => x.better === "낮을수록 좋음" && +x.max) ? "(낮을수록 좋은 평가는 뒤집어 그렸어요)" : ""}.</p></div>` : ""}<div>${bars}<p class="pr-cap">막대는 기록한 점수 그대로예요.</p></div></div>`) : ""}
 </div>`;
   const seen = done.length > 7 ? [done[0], ...done.slice(-6)] : done; // 회기가 많으면 처음 1회 + 최근 6회
   const pm = `${band("치료 경과와 달라진 점", `어떤 치료를 했고 수행 수준이 어떻게 달라졌는지 정리했어요. &nbsp;|&nbsp; ${fmt(first)} ~ ${fmt(last)} (총 ${done.length}회)`)}    <div class="pr-two">${card("tx", "주요 변화", "", changes.length ? changes.map((x) => check(x)).join("") : `<div class="pr-write"></div>`)}
       ${card("say", "치료사가 본 현재 상태", "", say ? `<div class="pr-say">${say}</div>` : `<div class="pr-write"></div>`)}</div>
+    ${lines.length ? card("trend", "회차별 점수 흐름", "세 번 이상 평가한 항목이에요. 기록한 점수를 날짜 순서로 이었어요.", `<div class="pr-lines">${lines.map(prLine).join("")}</div>`) : ""}
     ${top.length ? card("home", "중재별 수행 수준 변화", `같은 중재를 처음 한 회기와 가장 최근 회기에 담당 치료사가 기록한 ${cue} 수준이에요.`, `<table class="pr-t"><tr><th style="width:21%">중재</th><th style="width:9%">횟수</th><th>처음 수행 수준</th><th>최근 수행 수준</th><th style="width:17%">변화</th></tr>
       ${top.map(([n, c]) => { const ss = done.filter(({ s }) => acts(s).includes(n)); const a = key(ss[0].s, n), b = key(ss.at(-1).s, n);
         return `<tr><td><b>${esc(n)}</b></td><td>${c}회</td><td class="pr-lv">${lv(a)}</td><td class="pr-lv now" style="font-size:inherit">${lv(b)}</td><td>${ss.length > 1 ? step(a, b) : "–"}</td></tr>`; }).join("")}</table>`) : ""}
