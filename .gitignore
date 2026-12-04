@@ -22,3 +22,6 @@ android/keystore.properties
 # 비밀값은 절대 올리지 않는다 (AI 키는 Supabase 서버 비밀값에만 있다)
 .env
 .env.*
+
+# 창업·학교 관련 개인 문서 (공개 저장소에 올리지 않는다)
+docs/private/
