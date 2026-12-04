@@ -757,6 +757,8 @@
     <div class="field">치료기록 길이
       <div class="seg" id="setRecLen" style="margin:6px 0 0"><button type="button" data-v="full">자세히 (묶음별 정리)</button><button type="button" data-v="short">간단 (몇 줄)</button></div>
       <p class="muted small" style="margin:6px 0 0">자세히는 치료 내용·수행 수준·특이사항으로 나눠 써요. 짧은 기록을 쓰는 기관은 간단으로.</p>
+      <div class="muted small" style="margin:8px 0 2px;font-weight:700">이렇게 써져요 (예시)</div>
+      <pre id="setRecPrev" style="margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);font:inherit;font-size:13px;line-height:1.55;white-space:pre-wrap;color:var(--ink)"></pre>
     </div>
     <label class="field">일지 문체·병원 양식 메모 (선택)<textarea id="setStyle" rows="3" placeholder="예: 개조식, '~함' 체로. O에는 평가점수 먼저."></textarea></label>
     <button class="btn primary block" id="btnSettingsClose">저장</button>
@@ -6227,12 +6229,13 @@ function openSettings() {
   paintRole();
   $("#setStyle").value = db.settings.style || "";
   for (const x of $("#setRecLen").children) x.classList.toggle("on", x.dataset.v === (db.settings.recLen || "full"));
+  recPreview();
   $("#backupPw").value = ""; paintBackup(); paintLock(); paintStudent(); paintConsent(); paintInst();
   if (!$("#dlgSettings").open) $("#dlgSettings").showModal();
 }
 $("#btnSettings").onclick = openSettings;
 $("#setBig").onchange = (e) => { db.settings.bigText = e.target.checked; save(); document.documentElement.classList.toggle("big", e.target.checked); };
-$("#setRole").onclick = (e) => { const b = e.target.closest("button"); if (b) { draftRole = b.dataset.r; paintRole(); } };
+$("#setRole").onclick = (e) => { const b = e.target.closest("button"); if (b) { draftRole = b.dataset.r; paintRole(); recPreview(); } };
 // 상단 직무 배지 → 직무 바꾸기 (감각통합·언어처럼 두 가지 하는 치료사용). 환자·일정은 그대로, 회기에 직무가 남는다.
 const ROLE_ORDER = ["OT", "PT", "POT", "PPT", "SLPA", ...CENTER_ROLES];
 $("#roleChip").onclick = () => {
@@ -6264,7 +6267,15 @@ $("#centerRows").onclick = (e) => { const b = e.target.closest("[data-cdel]"); i
 $("#lockAfter").onclick = (e) => { const b = e.target.closest("[data-la]"); if (b) { db.settings.lockAfter = +b.dataset.la; save(); paintLock(); } };
 $("#payOther").oninput = (e) => { draftPay = Number(e.target.value.replace(/[^0-9]/g, "")) || 0; paintRole(); };
 $("#dlgSettings").addEventListener("click", (e) => { if (e.target === $("#dlgSettings")) $("#dlgSettings").close(); });
-$("#setRecLen").onclick = (e) => { const b = e.target.closest("button"); if (b) for (const x of $("#setRecLen").children) x.classList.toggle("on", x === b); };
+$("#setRecLen").onclick = (e) => { const b = e.target.closest("button"); if (b) for (const x of $("#setRecLen").children) x.classList.toggle("on", x === b); recPreview(); };
+/** 설정의 '치료기록 길이' 아래 예시: 고른 길이·직무로 가짜 회기 하나를 실제 조립 함수(composeRecord)에 넣어 보여 준다. 저장하지 않고, 설정 값은 곧바로 되돌린다 */
+function recPreview() {
+  const keep = { role: db.settings.role, recLen: db.settings.recLen };
+  try { db.settings.role = draftRole || keep.role; db.settings.recLen = $("#setRecLen .on")?.dataset.v || "full";
+    const it = LOG_ITEMS[role()].slice(0, 2), lv = assistList()[2] || assistList()[0];
+    $("#setRecPrev").textContent = composeRecord({ id: "preview", log: { ...emptyLog(), items: it, done: { [it[0]]: lv }, assist: lv, response: ["협조적"], note: "특이사항 없음" }, tools: [], precaution: "", transcript: "" }) || "–";
+  } catch (e) { $("#setRecPrev").textContent = "–"; } finally { Object.assign(db.settings, keep); }
+}
 $("#btnSettingsClose").onclick = () => {
   Object.assign(db.settings, { role: draftRole, recLen: $("#setRecLen .on")?.dataset.v || "full", style: $("#setStyle").value.trim(), payRate: draftPay, tax33: $("#tax33").checked,
     centers: draftCenters.filter((c) => c.name.trim()).map((c) => ({ id: c.id, name: c.name.trim(), rate: Number(String(c.rate).replace(/[^0-9]/g, "")) || 0 })),
