@@ -40,9 +40,24 @@ async function take(device: string, kind: Kind) {
   return data === true;
 }
 
+// ---------- 무료판(개인판) ----------
+// 무료판은 기관 토큰이 없다. 열려 있는 것은 '논문 찾기' 하나뿐이고(진단명·목표·중재 낱말만 받는다 — 기록 원문 없음),
+// 기기마다 하루 1번, 무료판 전체로는 한 달 FREE_MONTHLY_CAP번에서 닫는다(운영비 상한). 세는 표는 ai_usage 그대로: device_id에 "free-"를 붙인다.
+const FREE_MONTHLY_CAP = Number(Deno.env.get("FREE_MONTHLY_CAP") || 1200);
+async function freeGate(device: string): Promise<Response | null> {
+  const t = new Date(Date.now() + 9 * 3600e3); // 한국 시간 기준 이번 달 1일
+  const first = `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}-01`;
+  const { count, error } = await db.from("ai_usage").select("*", { count: "exact", head: true }).eq("kind", "papers").like("device_id", "free-%").gte("day", first);
+  if (error) throw new Error("usage");
+  if ((count || 0) >= FREE_MONTHLY_CAP) return json(429, { error: "free_cap" });
+  const { data, error: e2 } = await db.rpc("ai_usage_take", { p_device: `free-${device}`, p_kind: "papers", p_limit: 1 });
+  if (e2) throw new Error("usage");
+  return data === true ? null : json(429, { error: "free_daily", limit: 1 });
+}
+
 // ---------- 기관판 확인 ----------
 // 기관판 앱은 로그인 토큰·기관·환자 토큰을 함께 보낸다. 활성 구성원인지, 기관 AI가 켜져 있는지,
-// 환자별 동의가 필요한 기관이면 AI 처리 동의가 있는지 서버에서 다시 확인한다. 개인판 요청(토큰 없음)은 그대로 둔다.
+// 환자별 동의가 필요한 기관이면 AI 처리 동의가 있는지 서버에서 다시 확인한다. 토큰 없는 요청은 여기까지 오지 않는다(무료판 문에서 갈린다).
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function instGate(req: Request, kind: Kind): Promise<Response | Plan> {
   const token = req.headers.get("x-inst-token");
@@ -807,18 +822,19 @@ web_search 도구로 **최근 5년 이내** 영어 논문(무작위 대조 연�
 {"paper":{"title":"원제","authors":"제1저자 외","year":"2023","journal":"저널","url":"초록을 볼 수 있는 링크","technique":"치료기법 이름(한국어)","three":["① 누구에게: 연구 대상(진단·인원·연령대)과 내 대상자와 비슷한 점","② 무엇을 얼마나: 중재 내용과 용량(1회 시간·주당 횟수·총 기간)","③ 결과: 비교군 대비 핵심 결과(초록의 수치 위주)","④ 내 대상자에게 적용한다면: 지금 치료 일정 안에서 쓰는 방법","⑤ 한계: 연구 설계·규모 등 주의할 점"]},"search_note":"검색어 한 줄"}
 
 규칙: three는 **정확히 5개**, 각 줄은 "① 누구에게: ", "② 무엇을 얼마나: ", "③ 결과: ", "④ 내 대상자에게 적용한다면: ", "⑤ 한계: " 라벨로 시작하는 한국어 한 문장(길어도 두 문장, 줄마다 100자 안팎 — 확인이 필요한 점은 ⑤ 한계에 모아 씁니다), 초록에 있는 내용 위주(없는 수치를 만들지 않음 — 초록에 없는 항목은 "초록에 없음"이라고 적습니다). ④는 입력에 "치료 일정: …" 줄이 있으면 그 일정 안에서 씁니다(예: "주 3회 회기 중 10분을 거울치료로"). 회기 수나 회기 시간을 늘리자고 하지 않습니다. 적합한 논문을 못 찾으면 {"paper":null,"search_note":"이유 한 줄"}. 약물·수술은 다루지 않습니다. 이름·등록번호는 쓰지 않습니다.`;
-async function papers(req: Request) {
+async function papers(req: Request, free = false) {
   const { role, text } = await req.json().catch(() => ({}));
+  if (free && typeof text === "string" && text.length > 800) return json(413, { error: "too_long" }); // 무료판: 낱말 몇 줄만 받는다
   if (!ROLE_RULES[role] || typeof text !== "string" || !text.trim()) return json(400, { error: "bad_request" });
   const key = Deno.env.get("ANTHROPIC_API_KEY");
   if (!key) return json(503, { error: "not_configured" });
   if (text.length > 8000) return json(413, { error: "too_long" });
   const client = new Anthropic({ apiKey: key });
   const res = await client.messages.create({
-    model: "claude-sonnet-5-5", // 수지타산(2026-11-04): papers도 Opus 제거 — MODELS 표와 맞춤
-    max_tokens: 6000,
+    model: free ? "claude-haiku-5-5" : "claude-sonnet-5-5", // 수지타산(2026-11-04): papers도 Opus 제거 — MODELS 표와 맞춤. 무료판은 가장 싼 모델·검색 3번까지
+    max_tokens: free ? 3000 : 6000,
     system: papersPrompt(role),
-    tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 6 } as unknown as Anthropic.Tool],
+    tools: [{ type: "web_search_20250305", name: "web_search", max_uses: free ? 3 : 6 } as unknown as Anthropic.Tool],
     messages: [{ role: "user", content: text }],
   });
   const out = res.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("\n");
@@ -844,6 +860,10 @@ Deno.serve(async (req) => {
   const last = new URL(req.url).pathname.split("/").pop() as Kind;
   const kind: Kind = last in LIMITS ? last : "soap";
   try {
+    if (!req.headers.get("x-inst-token")) { // 무료판: 논문 찾기만. 다른 기능은 기관 로그인이 있어야 한다
+      if (kind !== "papers") return json(403, { error: "inst_required" });
+      return (await freeGate(device)) || (await papers(req, true));
+    }
     const gate = await instGate(req, kind);
     if (gate instanceof Response) return gate;
     if (!(await take(device, kind))) return json(429, { error: "daily_limit", limit: LIMITS[kind] });

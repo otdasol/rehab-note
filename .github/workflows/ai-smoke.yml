@@ -1,5 +1,6 @@
 # AI 중계 함수가 살아 있는지 GitHub 러너에서 한 번 찔러 본다 (Claude 세션 컨테이너는 Supabase에 못 닿는다).
-# anon 키는 공개용이라 secrets가 아니다. 기관 토큰 없이 보내므로 개인판 경로(기관 확인 없음)로 처리된다.
+# anon 키는 공개용이라 secrets가 아니다. 기관 토큰 없이 보내므로 무료판 문(논문 찾기만, 기기마다 하루 1번)으로 처리된다.
+# 다른 경로(chart/soap 등)는 기관 로그인이 있어야 해서 403 inst_required가 정상이다. 기기 번호는 실행마다 새로 만든다.
 name: ai-smoke
 on:
   workflow_dispatch:
@@ -8,8 +9,8 @@ on:
         description: "함수 이름 (ai 또는 ai-next)"
         default: "ai"
       kind:
-        description: "경로 (chart/soap/record)"
-        default: "chart"
+        description: "경로 (papers만 200, 나머지는 403이 정상)"
+        default: "papers"
 permissions:
   contents: read
 jobs:
@@ -21,7 +22,7 @@ jobs:
           set -e
           KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9ybGFiY2JobmFydWxyaWJlYnZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI4Mzk5NTEsImV4cCI6MjEwODQxNTk1MX0.Y0hTTjjhm7qIXmxcry3rur4YCjFyzCE_Skx7RMfYKWw"  # 공개용 anon 키 (앱 안에도 들어 있다)
           code=$(curl -s -o out.json -w "%{http_code}" -X POST "https://orlabcbhnarulribebvy.supabase.co/functions/v1/${{ inputs.fn }}/${{ inputs.kind }}" \
-            -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "x-device-id: gh-smoke-0001" -H "Content-Type: application/json" \
-            --data '{"role":"OT","text":"Dx: Rt. hemiplegia d/t Lt. MCA infarction\nC.C: 오른손이 안 움직임\nBP 130/80"}')
+            -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "x-device-id: gh-smoke-${{ github.run_id }}" -H "Content-Type: application/json" \
+            --data '{"role":"OT","text":"대상자: 성인 · 진단명: 뇌졸중 편마비\n치료 목표: 상지 기능 향상\n지금까지 한 중재: 과제 지향 훈련\n이 대상자에게 새로 적용할 치료기법 논문을 찾아 주세요."}')
           echo "::notice title=ai-smoke::HTTP $code $(head -c 600 out.json)"
           test "$code" = "200"
