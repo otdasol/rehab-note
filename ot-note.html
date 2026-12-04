@@ -3957,9 +3957,10 @@ const hoTitle = (k) => (k === "compare" ? "치료 전후 변화 안내" : `${end
 const LOWER_BETTER = /(^|[^A-Za-z])(NRS|VAS|MAS|ODI|NDI|SPADI|mRS|PAS|CDR|S?GDS|TUG|WOMAC|GMFCS|CBCL|CDI 2|RCMAS|ARS|PSI|CARS|SRS|SPM)(?![A-Za-z])/; // 낮을수록 좋은 도구. 낱말 단위로 본다(MASA·K-WPPSI·K M-B CDI는 해당 없음)
 const NO_DIR = /^(HR|BP|SpO2|Borg)/;
 /** 도구별 처음 점수와 마지막 점수 (기록 그대로) */
-function scoreRows(p) {
+/** r = { from, to }(평가 날짜)를 주면 그 구간의 점수만으로 처음·마지막을 잡는다 — 환자용 보고서의 '비교할 두 시점' */
+function scoreRows(p, r) {
   return Object.entries(scoreTrends(p)).map(([name, t]) => {
-    const pts = t.points.filter((x) => !isNaN(parseFloat(x.v)));
+    const pts = t.points.filter((x) => !isNaN(parseFloat(x.v)) && (!r || (x.day >= r.from && x.day <= r.to)));
     if (!pts.length) return null;
     const a = pts[0], b = pts.length > 1 ? pts.at(-1) : null;
     const va = parseFloat(a.v), vb = b ? parseFloat(b.v) : va;
@@ -4226,7 +4227,8 @@ function prPages(p, kind) {
   const done = sessionsOf(p).filter(({ s }) => s.finalized);
   const g = db.settings.guide || {}; const org = instOrg()?.name || "";
   const whoName = nm(p, true);
-  const rows = scoreRows(p);
+  const range = prView?.pid === p.id && prView.from ? prView : null; // 치료사가 비교할 두 평가 날짜를 골랐을 때만
+  const rows = scoreRows(p, range);
   const cmp = p.handout?.compare, care = (kind === "mid" && p.handout?.home) || p.handout?.care;
   const goals = cmp?.goals?.length ? cmp.goals.slice(0, 3).map((x) => ({ text: x.goal, tag: x.result, note: x.note }))
     : (p.goals || []).slice(0, 3).map((x) => ({ text: x.text, tag: x.done ? "이루었어요" : "하는 중이에요", note: "", type: x.type || "" }));
@@ -4237,7 +4239,7 @@ function prPages(p, kind) {
   const first = done[0]?.day || p.since, last = p.dischargedAt || done.at(-1)?.day || today();
   const weeks = Math.max(1, Math.round((new Date(last) - new Date(first)) / 6048e5));
   const title = kind === "end" ? `${endWord()} 보고서` : isCenter() ? "치료 경과 보고서" : "재활 경과 보고서";
-  const A = kind === "end" && !isKid() ? "입원 때" : "처음", B = kind === "end" ? `${endWord()} 때` : "최근"; // 평가 비교표의 두 칸
+  const A = range ? md(range.from) : kind === "end" && !isKid() ? "입원 때" : "처음", B = range ? md(range.to) : kind === "end" ? `${endWord()} 때` : "최근"; // 평가 비교표의 두 칸 (날짜를 골랐으면 그 날짜)
   const card = (ico, t, sub, body, cls = "") => `<div class="pr-card ${cls}"><h3>${prIco(ico)}${t}${sub ? `<small>${sub}</small>` : ""}</h3><div class="pr-c">${body}</div></div>`;
   const check = (x, box) => `<div class="pr-check"><i class="${box ? "pr-box" : "pr-ck"}">${box ? "" : "✓"}</i><div>${x}</div></div>`;
   const pill = (x) => { // 변화량은 기록한 숫자의 차이만. 좋아진 방향을 아는 도구만 '좋아졌어요'를 붙인다
@@ -4323,6 +4325,7 @@ function prFit() { const w = $("#prPages")?.clientWidth; if (!w) return; for (co
 function renderPatientReport() {
   const p = db.patients.find((x) => x.id === prView.pid); const pages = prPages(p, prView.kind);
   const all = pages.every((x) => prView.ok.has(x.k)); const dis = all && !prView.editing ? "" : "disabled";
+  const days = [...new Set(evalDays(p).map((x) => x.day))]; // 점수가 있는 평가 날짜 — 세 번 이상이면 비교할 두 날짜를 고를 수 있다
   $("#dlgHandout").innerHTML = `<div class="full-head"><div class="wrap row">
       <button class="icon-btn" data-pr="close" aria-label="뒤로">${icon("back")}</button>
       <div class="spacer" style="text-align:center"><b>치료 보고서 · ${prView.kind === "end" ? `${endWord()}용` : "중간용"}</b></div>
@@ -4332,10 +4335,12 @@ function renderPatientReport() {
       ${prView.editing ? "" : `<div class="row" style="gap:8px;margin:0 0 4px">${[["compare", "변화 요약"], [prView.kind === "end" ? "care" : "home", "맞춤 가정 안내"]].map(([k, t]) => { const label = `${t} ${p.handout?.[k] ? "다시 만들기" : "만들기"}`;
         return aiOn() ? `<button class="btn" data-pr="ai" data-k="${k}" style="flex:1;height:40px;font-size:13.5px" ${prBusy ? "disabled" : ""}>${prBusy === k ? '<span class="spin"></span>' : aiIco(14)}${label}</button>` : aiLockBtn(label); }).join("")}</div>
       <p class="muted small" style="margin:0 0 12px">'지금 상태'와 집에서 지킬 것·운동은 AI가 이 ${who()} 기록으로 초안을 써요. 만든 뒤 쪽마다 확인해 주세요.</p>`}
+${prView.editing || days.length < 3 ? "" : `<div class="row" style="gap:8px;margin:0 0 4px;align-items:center"><b class="small" style="flex:none">비교할 평가</b>${["from", "to"].map((k, i) => `<select data-prr="${k}" style="flex:1;min-width:0;height:40px" aria-label="${i ? "뒤" : "앞"} 평가 날짜">${days.map((d, j) => `<option value="${d}" ${(prView[k] || (i ? days.at(-1) : days[0])) === d ? "selected" : ""}>${j === 0 ? "처음 " : j === days.length - 1 ? "최근 " : ""}${md(d)}</option>`).join("")}</select>`).join(`<span class="muted">→</span>`)}</div>
+      <p class="muted small" style="margin:0 0 12px">평가 비교표·그래프·점수 흐름이 고른 두 날짜 사이로 바뀌어요.${prView.from && p.handout?.compare ? " AI 변화 요약 글은 전체 기간 기준이니 확인해 주세요." : ""}${prView.from && p.patientReport?.[prView.kind] ? " 손으로 고친 쪽은 그대로 남아요." : ""}</p>`}
       <div id="prPages" data-tour="pr">${pages.map((x) => `<div class="pr-fit"><section class="pr-page ${prView.editing ? "editing" : ""}" data-page="${x.k}">${x.html}</section></div>
         <label class="row small" style="gap:8px;margin:6px 2px 18px;font-weight:700"><input type="checkbox" data-prok="${x.k}" ${prView.ok.has(x.k) ? "checked" : ""} ${prView.editing ? "disabled" : ""} style="width:20px;height:20px;flex:none">이 쪽 확인했어요</label>`).join("")}</div>
       <p class="muted small" style="margin:0 0 6px">이 자료에는 ${who()} 정보가 들어 있어요. 앱이 직접 보내지 않아요. 전달은 기관 방침에 따라 주세요. 회복을 단정하는 말(완치 등)은 쓰지 않아요.${p.patientReport?.[prView.kind] ? ` <button class="btn ghost" data-pr="reset" style="height:28px;padding:0 4px;font-size:13px">처음 내용으로 되돌리기</button>` : ""}</p>
-      <div class="sticky-bar"><button class="btn" data-pr="png" style="flex:1" ${dis}>이미지 저장</button><button class="btn" data-pr="print" style="flex:1" ${dis}>인쇄</button><button class="btn primary" data-pr="share" style="flex:1" ${dis}>공유</button></div>
+      <div class="sticky-bar"><button class="btn" data-pr="png" style="flex:1" ${dis}>이미지 저장</button><button class="btn" data-pr="print" style="flex:1" ${dis}>인쇄·PDF</button><button class="btn primary" data-pr="share" style="flex:1" ${dis}>공유</button></div>
     </div>`;
   if (prView.editing) for (const el of $("#dlgHandout").querySelectorAll(".pr-in")) el.contentEditable = "true";
   prFit();
@@ -4359,7 +4364,13 @@ async function prPng(el) {
   } catch { return null; }
 }
 window.otOnExport = (ok, share) => toast(ok ? (share ? "공유 창을 열었어요" : "사진첩에 저장했어요") : "저장하지 못했어요. '공유'나 '인쇄'를 써 주세요");
-$("#dlgHandout").addEventListener("change", (e) => { const k = e.target.dataset?.prok; if (!k || !prView) return; e.target.checked ? prView.ok.add(k) : prView.ok.delete(k); const top = $("#dlgHandout").scrollTop; renderPatientReport(); $("#dlgHandout").scrollTop = top; });
+$("#dlgHandout").addEventListener("change", (e) => {
+  if (e.target.dataset?.prr && prView) { // 비교할 두 날짜를 바꾸면 내용이 달라지므로 쪽 확인을 다시 받는다
+    const v = Object.fromEntries([...$("#dlgHandout").querySelectorAll("[data-prr]")].map((x) => [x.dataset.prr, x.value]));
+    if (v.from >= v.to) { toast("앞 날짜가 뒤 날짜보다 빨라야 해요"); renderPatientReport(); return; }
+    prView.from = v.from; prView.to = v.to; prView.ok.clear(); const top = $("#dlgHandout").scrollTop; renderPatientReport(); $("#dlgHandout").scrollTop = top; return;
+  }
+  const k = e.target.dataset?.prok; if (!k || !prView) return; e.target.checked ? prView.ok.add(k) : prView.ok.delete(k); const top = $("#dlgHandout").scrollTop; renderPatientReport(); $("#dlgHandout").scrollTop = top; });
 $("#dlgHandout").addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-pr]"); if (!b || !prView) return;
   const p = db.patients.find((x) => x.id === prView.pid); const x = b.dataset.pr;
@@ -4378,7 +4389,7 @@ $("#dlgHandout").addEventListener("click", async (e) => {
     if (native?.printPage) native.printPage(title); else { window.print(); }
     return;
   }
-  const pngs = []; for (const s of secs) { const u = await prPng(s); if (!u) { toast("이 기기에서는 이미지로 만들 수 없어요. '인쇄'를 써 주세요"); return; } pngs.push(u); }
+  const pngs = []; for (const s of secs) { const u = await prPng(s); if (!u) { toast("이 기기에서는 이미지로 만들 수 없어요. '인쇄·PDF'를 써 주세요"); return; } pngs.push(u); }
   if (native?.exportImages) { native.exportImages(title, JSON.stringify(pngs.map((u) => u.split(",")[1])), x === "share"); return; }
   const files = await Promise.all(pngs.map(async (u, i) => new File([await (await fetch(u)).blob()], `${title}-${i + 1}.png`, { type: "image/png" })));
   if (x === "share" && navigator.canShare?.({ files })) { navigator.share({ files, title }).catch(() => {}); return; }
