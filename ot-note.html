@@ -167,6 +167,26 @@
   #tour .t-btns { display: flex; gap: 8px; margin-top: 12px; } #tour .t-btns button { flex: 1; height: 46px; border-radius: 12px; border: 0; font-weight: 800; font-size: 15px; background: var(--surface-2); color: var(--ink-2); }
   #tour .t-btns button.go { flex: 2; background: var(--primary); color: #fff; } #tour .t-btns.two button { flex: 1; font-size: 14px; }
   @media (prefers-reduced-motion: reduce) { #tour .t-hole, #tour .t-tip, #tour .t-next { transition: none; } }
+  .tree-card { background: linear-gradient(180deg, #f7f4ea 0%, var(--surface) 62%); overflow: hidden; }
+  .tree-stage { position: relative; margin-top: 6px; }
+  .tree-sway { transform-origin: 120px 176px; animation: treeSway 6s ease-in-out infinite; }
+  .tree-card.grow .tree-sway { animation: treePop 1.5s ease-out .5s both, treeSway 6s ease-in-out 2s infinite; }
+  .tree-drop { position: absolute; top: 0; font-size: 16px; opacity: 0; animation: treeDrop 1.1s ease-in both; pointer-events: none; }
+  .tree-pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #efe9d8; color: #6d6248; white-space: nowrap; }
+  .tree-pill.on { background: #dcefe2; color: #2f6b47; }
+  .tree-msg { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #e8f3ea; color: #2c5a3e; font-size: 14px; line-height: 1.6; text-align: center; }
+  @keyframes treeSway { 0%, 100% { transform: rotate(-1.1deg); } 50% { transform: rotate(1.1deg); } }
+  @keyframes treePop { 0% { transform: scale(.9); } 55% { transform: scale(1.05); } 100% { transform: scale(1); } }
+  @keyframes treeDrop { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(120px); } }
+  .quiz { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .quiz-opt { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; padding: 11px 12px; margin-top: 8px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); color: inherit; font: inherit; line-height: 1.5; }
+  .quiz-opt .quiz-no { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--line); font-size: 12.5px; display: grid; place-items: center; font-weight: 700; }
+  .quiz-opt.bad { opacity: .5; text-decoration: line-through; }
+  .quiz-opt.good { border-color: #4f9668; background: #e8f3ea; opacity: 1; }
+  .quiz-opt.good .quiz-no { background: #4f9668; color: #fff; }
+  .quiz-note { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: #9a5b1e; }
+  .quiz-note.good { color: #2c5a3e; }
+  @media (prefers-reduced-motion: reduce) { .tree-sway, .tree-card.grow .tree-sway { animation: none; } .tree-drop { display: none; } }
   #guide { position: fixed; inset: 0; z-index: 60; background: rgba(11,15,25,.55); }
   #guide .g-hole { position: absolute; border: 2.5px dashed #fff; border-radius: 18px; background: rgba(255,255,255,.08); pointer-events: none; }
   #guide .g-tip { position: absolute; left: 24px; right: 24px; display: flex; gap: 12px; align-items: flex-start; background: var(--surface); border-radius: 18px; padding: 14px 16px; box-shadow: 0 12px 32px rgba(0,0,0,.28); }
@@ -3653,19 +3673,92 @@ async function studyFetch() {
     const r = await relay("papers", { role: role(), mode: "study", text: studyInput(), seen: st.seen.slice(-80).map((n) => `https://pubmed.ncbi.nlm.nih.gov/${n}/`), kw: st.kws.slice(-3) }, false, undefined, { org: o.id, ref: null });
     const x = normPaper(r.paper);
     if (!x) toast("오늘은 맞는 논문을 찾지 못했어요. 진단명·목표를 더 채우면 잘 찾아요.");
-    else { st.day = today(); st.paper = x; if (x.pmid) st.seen = [...new Set([...st.seen, x.pmid])].slice(-300); st.kws = [...new Set([...st.kws, ...(x.keywords || [])])].slice(-40); save(); }
+    else { x.quiz = normQuiz(r.paper.quiz); st.quiz = { wrong: [], ok: false }; st.day = today(); st.paper = x; if (x.pmid) st.seen = [...new Set([...st.seen, x.pmid])].slice(-300); st.kws = [...new Set([...st.kws, ...(x.keywords || [])])].slice(-40); save(); }
   } catch (e) { toast(e.message); }
   studyBusy = false; renderStudy();
+}
+const normQuiz = (q) => (q && q.q && Array.isArray(q.options) && q.options.length === 4 && q.answer >= 0 && q.answer < 4)
+  ? { q: String(q.q), options: q.options.map(String), answer: Number(q.answer), why: String(q.why || "") } : null;
+// ---------- 치료사의 나무 (2026-12-05 사용자 지시) — 오늘의 문제를 맞히면 하루 한 번 자란다. 폰에만 저장(settings.study.tree), 보상·서버 기록 없음 ----------
+const TREE_STAGES = [[0, "씨앗"], [1, "새싹"], [3, "어린 줄기"], [5, "어린 식물"], [7, "묘목"], [10, "어린 나무"], [15, "성장하는 나무"], [21, "큰 나무"], [30, "성목"], [40, "개화"], [50, "결실"]];
+const TREE_MSG = { 1: "당신의 첫 번째 지식이 싹을 틔웠어요.", 7: "꾸준한 배움이 작은 묘목을 만들었어요.", 21: "당신의 임상 지식이 울창하게 성장하고 있어요.", 30: "축하합니다! 당신의 지식 나무가 완전히 성장했어요.", 50: "50편의 논문, 50번의 배움. 당신의 노력이 첫 열매를 맺었습니다." };
+const TREE_EVENTS = [["leaf", 40, "🌿", "새로운 잎"], ["butterfly", 20, "🦋", "나비 방문"], ["ladybug", 15, "🐞", "무당벌레 방문"], ["flower", 10, "🌼", "작은 꽃"], ["bird", 8, "🐦", "새 둥지"], ["gold", 5, "🍂", "황금빛 잎"], ["rainbow", 2, "🌈", "무지개"]];
+const rnd = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+const treeOf = () => { const st = studyOf(); const t = (st.tree ||= { n: 0, streak: 0, best: 0, last: "", nextEv: 0, col: {}, fruits: [] }); if (!t.nextEv) t.nextEv = t.n + 3 + rnd(3); return t; };
+const treeStage = (n) => { let i = 0; TREE_STAGES.forEach(([m], k) => { if (n >= m) i = k; }); return i; };
+const treeFruits = (n) => (n >= 50 ? 1 + Math.floor((n - 50) / 30) : 0); // 50편에 첫 열매, 그 뒤 30편마다
+const dayBefore = (d) => { const t = new Date(`${d}T00:00`); t.setDate(t.getDate() - 1); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+let treeFx = null; // 방금 자란 연출(한 번만 보여 준다)
+function treeGrow() { // 하루 한 번만 — 같은 날 다시 맞혀도 쌓이지 않는다
+  const t = treeOf(); if (t.last === today()) return false;
+  const before = treeStage(t.n);
+  t.streak = t.last === dayBefore(today()) ? t.streak + 1 : 1; t.best = Math.max(t.best || 0, t.streak);
+  t.n += 1; t.last = today();
+  const fx = { n: t.n, up: treeStage(t.n) > before, msg: TREE_MSG[t.n] || "", ev: null, fruit: treeFruits(t.n) > treeFruits(t.n - 1) };
+  if (t.n >= t.nextEv) { let r = rnd(100), ev = TREE_EVENTS[0]; for (const e of TREE_EVENTS) { if (r < e[1]) { ev = e; break; } r -= e[1]; }
+    t.col[ev[0]] = (t.col[ev[0]] || 0) + 1; t.nextEv = t.n + 3 + rnd(3); fx.ev = ev; }
+  treeFx = fx; save(); return true;
+}
+function treeSvg(i, t) {
+  const H = [0, 16, 34, 48, 62, 80, 96, 110, 122, 122, 122][i], W = [0, 3, 3, 4, 5, 7, 10, 14, 18, 18, 18][i], y0 = 174, top = y0 - H;
+  const G = ["#5fa777", "#4f9668", "#74b98a"]; let o = "";
+  o += `<ellipse cx="120" cy="180" rx="86" ry="13" fill="#e9dfc8"/><ellipse cx="120" cy="177" rx="46" ry="8" fill="#cdb891"/>`;
+  if (i === 0) o += `<ellipse cx="120" cy="171" rx="7" ry="5" fill="#8a6a45"/><path d="M116 169q4-3 8 0" stroke="#a98860" stroke-width="1.2" fill="none"/>`;
+  else {
+    const wood = i >= 5;
+    o += wood ? `<path d="M${120 - W / 2} ${y0}q${W * 0.15} ${-H / 2} ${W * 0.2} ${-H}h${W * 0.6}q${W * 0.05} ${H / 2} ${W * 0.2} ${H}z" fill="#8b6b4a"/>`
+      : `<path d="M120 ${y0}q-3 ${-H / 2} 0 ${-H}" stroke="#5fa777" stroke-width="${W}" stroke-linecap="round" fill="none"/>`;
+    if (!wood) { const k = [0, 2, 2, 3, 6][i];
+      for (let a = 0; a < k; a++) { const side = a % 2 ? 1 : -1, y = top + 2 + Math.floor(a / 2) * (H / Math.max(1, Math.ceil(k / 2))) * 0.8, sz = i === 1 ? 7 : 9 + (i - 2) * 1.5;
+        o += `<ellipse cx="${120 + side * (sz + 1)}" cy="${y}" rx="${sz}" ry="${sz * 0.45}" fill="${G[a % 3]}" transform="rotate(${side * -28} ${120 + side * (sz + 1)} ${y})"/>`; }
+      if (i >= 3) o += `<ellipse cx="120" cy="${top - 4}" rx="5" ry="8" fill="${G[2]}"/>`;
+    } else {
+      const r = [0, 0, 0, 0, 0, 17, 23, 29, 33, 33, 33][i], k = [0, 0, 0, 0, 0, 3, 5, 6, 7, 7, 7][i], s = r / 24;
+      const P = [[0, -10], [-22, 4], [22, 4], [-12, -26], [14, -26], [-38, -8], [38, -8]];
+      o += `<path d="M120 ${top + H * 0.45}l${-r * 0.9} ${-H * 0.22}M120 ${top + H * 0.35}l${r * 0.9} ${-H * 0.2}" stroke="#8b6b4a" stroke-width="${Math.max(2, W / 3)}" stroke-linecap="round"/>`;
+      P.slice(0, k).forEach(([x, y], a) => { o += `<circle cx="${120 + x * s}" cy="${top + y * s}" r="${r}" fill="${G[a % 3]}"/>`; });
+      if (i >= 9) [[-30, -4], [8, -30], [30, 2], [-10, 6], [-24, -28], [40, -18]].forEach(([x, y]) => { o += `<circle cx="${120 + x * s}" cy="${top + y * s}" r="4.5" fill="#f7e3e6"/><circle cx="${120 + x * s}" cy="${top + y * s}" r="1.6" fill="#e9c46a"/>`; });
+      const fr = i >= 10 ? Math.min(3, Math.max(0, treeFruits(t.n) - (t.fruits || []).length)) : 0;
+      [[-18, 12], [20, 14], [2, -2]].slice(0, fr).forEach(([x, y]) => { o += `<circle cx="${120 + x * s}" cy="${top + y * s}" r="6.5" fill="#e2734f"/><path d="M${120 + x * s} ${top + y * s - 6}v-4" stroke="#6b4f33" stroke-width="1.4"/>`; });
+    }
+  }
+  const c = t.col || {}, deco = [];
+  if (c.rainbow) deco.push([8, 14, "🌈", 24]); if (c.bird) deco.push([150, Math.max(4, top - 34), "🐦", 15]); if (c.butterfly) deco.push([30, Math.min(150, top + 40), "🦋", 14]);
+  if (c.ladybug) deco.push([134, 170, "🐞", 11]); if (c.flower) deco.push([78, 180, "🌼", 12]); if (c.gold) deco.push([158, 182, "🍂", 12]);
+  return `<svg viewBox="0 -26 240 222" role="img" aria-label="치료사의 나무 — ${TREE_STAGES[i][1]}" style="display:block;width:100%;max-width:300px;margin:0 auto">
+    <g class="tree-sway">${o}</g>${deco.map(([x, y, e, f]) => `<text x="${x}" y="${y}" font-size="${f}">${e}</text>`).join("")}</svg>`;
+}
+function treeCard() {
+  const t = treeOf(), i = treeStage(t.n), next = TREE_STAGES[i + 1], fx = treeFx, did = t.last === today();
+  const avail = treeFruits(t.n) - (t.fruits || []).length, toFruit = t.n < 50 ? 50 - t.n : 30 - ((t.n - 50) % 30);
+  const stat = (v, l) => `<div style="flex:1;min-width:0;text-align:center"><b style="font-size:17px">${v}</b><div class="muted small">${l}</div></div>`;
+  const owned = TREE_EVENTS.filter((e) => t.col[e[0]]);
+  return `<div class="card tree-card${fx ? " grow" : ""}"><div class="row"><div><b>치료사의 나무</b> <span class="muted small">Clinician's Tree</span><div class="muted small">하루 한 편, 성장하는 나의 임상 지식</div></div><span class="spacer"></span>
+      <span class="tree-pill${did ? " on" : ""}">${did ? "오늘 학습 완료 ✓" : "오늘의 논문이 기다려요"}</span></div>
+    <div class="tree-stage">${treeSvg(i, t)}${fx ? '<span class="tree-drop" style="left:44%">💧</span><span class="tree-drop" style="left:52%;animation-delay:.18s">💧</span><span class="tree-drop" style="left:58%;animation-delay:.36s">💧</span>' : ""}</div>
+    <div style="text-align:center;margin-top:2px"><b>${TREE_STAGES[i][1]}</b>${next ? ` <span class="muted small">· 다음 단계 '${next[1]}'까지 ${next[0] - t.n}편</span>` : ""}</div>
+    ${fx ? `<div class="tree-msg">🌱 ${fx.n}번째 배움이 나무에 닿았어요.${fx.msg ? `<br><b>${esc(fx.msg)}</b>` : fx.up ? `<br><b>'${TREE_STAGES[i][1]}' 단계가 되었어요.</b>` : ""}${fx.ev ? `<br>${fx.ev[2]} 특별한 일이 생겼어요 — <b>${fx.ev[3]}</b>` : ""}${fx.fruit ? "<br>🍎 열매가 열렸어요. 아래에서 수확해 보세요." : ""}</div>` : ""}
+    <div class="row" style="margin-top:12px;gap:4px">${stat(`${t.n}편`, "누적 학습")}${stat(`${did || t.last === dayBefore(today()) ? t.streak : 0}일`, "연속 학습")}${stat(`${toFruit}편`, "다음 열매까지")}${stat(`${(t.fruits || []).length}개`, "수확한 열매")}</div>
+    ${avail > 0 ? `<button class="btn primary block" data-st="harvest" style="margin-top:12px">🍎 열매 수확하기${avail > 1 ? ` (${avail}개)` : ""}</button>` : ""}
+    ${owned.length ? `<div class="muted small" style="margin-top:12px">모은 것</div><div class="chips" style="margin-top:6px">${owned.map((e) => `<span class="chip" style="height:28px;padding:0 10px;font-size:12.5px">${e[2]} ${e[3]}${t.col[e[0]] > 1 ? ` ×${t.col[e[0]]}` : ""}</span>`).join("")}</div>` : ""}</div>`;
+}
+function quizHtml(st) {
+  const q = st.paper?.quiz; if (!q) return ""; const z = (st.quiz ||= { wrong: [], ok: false });
+  return `<div class="quiz"><div class="row"><b>오늘의 문제</b><span class="spacer"></span><span class="muted small">논문을 다 읽고 풀어 보세요</span></div>
+    <p style="margin:8px 0 10px;line-height:1.55">${esc(q.q)}</p>
+    ${q.options.map((t, k) => { const bad = z.wrong.includes(k), good = z.ok && k === q.answer;
+      return `<button class="quiz-opt${bad ? " bad" : ""}${good ? " good" : ""}" data-st="ans" data-i="${k}" ${bad || z.ok ? "disabled" : ""}><span class="quiz-no">${good ? "✓" : bad ? "✕" : k + 1}</span><span>${esc(t)}</span></button>`; }).join("")}
+    ${z.ok ? `<p class="quiz-note good"><b>정답이에요!</b>${q.why ? ` ${esc(q.why)}` : ""}</p>` : z.wrong.length ? `<p class="quiz-note">다시 생각해 보세요. 몇 번이든 다시 도전할 수 있어요.</p>` : ""}</div>`;
 }
 const studyPaperHtml = (x, mark) => `<div class="sv-item" style="margin-top:10px"><b>${esc(x.technique || x.title)}</b> <span class="muted small">${esc([x.year, x.journal].filter(Boolean).join(" · "))}</span><br>
   <span class="muted small">${esc([x.title, x.authors].filter(Boolean).join(" — "))}</span><br>${paperKw(x)}${(x.three || []).map((t) => `${esc(t)}<br>`).join("")}
   <a href="${esc(x.url)}" target="_blank" rel="noopener" data-ext style="font-size:13px">초록 보기 ↗</a>
   <button class="chip" data-st="copy" data-u="${esc(x.url)}" style="height:28px;padding:0 10px;font-size:12.5px;margin-left:8px">복사</button>
   <button class="chip ${mark ? "on" : ""}" data-st="mark" data-u="${esc(x.url)}" style="height:28px;padding:0 10px;font-size:12.5px;margin-left:4px">${mark ? "★ 북마크됨" : "☆ 북마크"}</button></div>`;
-const STUDY_KEEP = "받은 논문과 북마크는 이 폰에만 저장돼요. 폰을 바꾸거나 앱을 지우면 처음부터 다시 시작해요.";
+const STUDY_KEEP = "받은 논문·북마크와 나무는 이 폰에만 저장돼요. 폰을 바꾸거나 앱을 지우면 처음부터 다시 시작해요.";
 function renderStudy() {
   const st = studyOf(); const n = studyPatients().length;
-  if (st.paper && st.day !== today()) st.paper = null; // 오늘의 논문은 하루가 지나면 사라진다(북마크한 것만 남는다)
+  if (st.paper && st.day !== today()) { st.paper = null; st.quiz = null; } // 오늘의 논문은 하루가 지나면 사라진다(북마크한 것만 남는다)
   const marked = (u) => st.marks.some((m) => m.url === u);
   let body;
   if (PERSONAL) body = `<div class="card"><b>오늘의 논문</b><p class="muted small" style="margin:6px 0 0">내 ${who()}의 진단명과 목표에 맞춘 해외 논문을 하루 한 편씩 요약해 드려요.</p>${aiLockBtn("오늘의 논문 받기")}</div>`;
@@ -3675,16 +3768,17 @@ function renderStudy() {
       <p class="muted small" style="margin:10px 0 0">내가 치료하는 ${who()}들의 진단명과 목표에 맞춰, 해외 학술지 논문을 하루 한 편씩 요약해 드려요.</p></div>`;
   else if (!aiOn()) body = `<div class="card"><b>오늘의 논문</b><p class="muted small" style="margin:6px 0 0">내 ${who()}의 진단명과 목표에 맞춘 해외 논문을 하루 한 편씩 요약해 드려요.</p>${aiLockBtn("오늘의 논문 받기")}</div>`;
   else body = `<div class="card"><div class="row"><b>오늘의 논문</b><span class="spacer"></span><span class="muted small">하루 한 편 · 최근 10년</span></div>
-      ${st.paper ? `${studyPaperHtml(st.paper, marked(st.paper.url))}
+      ${st.paper ? `${studyPaperHtml(st.paper, marked(st.paper.url))}${quizHtml(st)}
         <p class="muted small" style="margin:8px 0 0">내일이면 새 논문으로 바뀌어요. 다시 보려면 북마크해 두세요. 요약은 AI가 <b>초록만 보고</b> 쓴 것이라 원문을 꼭 확인해 주세요.</p>`
       : `<p class="muted small" style="margin:6px 0 0">내 ${who()}들의 진단명·목표(이름·기록 내용 없음)로 PubMed에서 한 편을 찾아 5줄로 요약해요. 전에 받은 논문과 이어지는 주제로 골라요.</p>
         <button class="btn primary block" data-st="get" style="margin-top:10px" ${studyBusy ? "disabled" : ""}>${studyBusy ? '<span class="spin"></span>오늘의 논문을 찾는 중… (10~20초)' : `${aiIco(18)}오늘의 논문 받기`}</button>`}</div>`;
   $("#view-study").innerHTML = `<div data-area="coach"><div class="area-head" style="margin-top:14px"><div class="area-ico"><svg class="icon"><use href="#i-coach"/></svg></div><div class="spacer"><span class="eyebrow">Study</span><b>스터디</b><div class="sub">내 ${who()}에 맞춘 논문을 하루 한 편</div></div></div>
-    ${body}
+    ${PERSONAL ? "" : treeCard()}${body}
     <div class="section-title" style="margin-top:18px">북마크<span class="spacer"></span><span class="muted small">${st.marks.length}편</span></div>
     ${st.marks.length ? `<div class="card">${[...st.marks].reverse().map((x) => studyPaperHtml(x, true)).join("")}</div>` : `<p class="muted small" style="margin:0">북마크한 논문이 여기에 모여요.</p>`}
     <p class="muted small" style="margin:14px 0 0">📱 ${STUDY_KEEP}</p></div>`;
   if (tab === "study" && !st.told && !tour) { st.told = 1; save(); toast(STUDY_KEEP); }
+  treeFx = null; // 자란 연출은 한 번만
 }
 $("#view-study").addEventListener("click", (e) => {
   const ext = e.target.closest("a[data-ext]");
@@ -3692,6 +3786,11 @@ $("#view-study").addEventListener("click", (e) => {
   const b = e.target.closest("[data-st]"); if (!b) return;
   const st = studyOf(), k = b.dataset.st;
   if (k === "get") { if (!studyBusy) studyFetch(); return; }
+  if (k === "ans") { const q = st.paper?.quiz, z = (st.quiz ||= { wrong: [], ok: false }), i = Number(b.dataset.i); if (!q || z.ok) return;
+    if (i === q.answer) { z.ok = true; const grew = treeGrow(); save(); renderStudy(); if (grew) $("#view-study .tree-card")?.scrollIntoView({ behavior: tourCalm() ? "auto" : "smooth", block: "start" }); }
+    else { if (!z.wrong.includes(i)) z.wrong.push(i); save(); renderStudy(); }
+    return; }
+  if (k === "harvest") { const t = treeOf(); if (treeFruits(t.n) > t.fruits.length) { t.fruits.push({ no: t.fruits.length + 1, d: today(), n: t.n }); save(); renderStudy(); toast(`🍎 ${t.fruits.length}번째 열매를 수확했어요. ${t.n}편의 배움이 맺은 열매예요.`); } return; }
   const x = [st.paper, ...st.marks].find((m) => m && m.url === b.dataset.u); if (!x) return;
   if (k === "copy") { copy(paperText(x), "논문 요약을 복사했어요"); return; }
   if (k === "mark") { st.marks = st.marks.some((m) => m.url === x.url) ? st.marks.filter((m) => m.url !== x.url) : [...st.marks, x].slice(-200); save(); renderStudy(); }

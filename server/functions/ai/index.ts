@@ -844,6 +844,37 @@ const PAPER_PICK_SCHEMA = {
   required: ["pmid", "technique", "three", "search_note"],
   additionalProperties: false,
 };
+// 스터디: 논문 요약과 함께 4지선다 한 문제(초록에 있는 내용만). 정답 위치는 서버가 섞는다.
+const PAPER_STUDY_SCHEMA = {
+  type: "object",
+  properties: {
+    ...PAPER_PICK_SCHEMA.properties,
+    quiz: {
+      type: "object",
+      properties: {
+        q: { type: "string", description: "문제(한국어 한 문장)" },
+        right: { type: "string", description: "정답 보기" },
+        wrong: { type: "array", items: { type: "string" }, description: "오답 보기 3개" },
+        why: { type: "string", description: "정답 해설 한두 문장" },
+      },
+      required: ["q", "right", "wrong", "why"],
+      additionalProperties: false,
+    },
+  },
+  required: ["pmid", "technique", "three", "search_note", "quiz"],
+  additionalProperties: false,
+};
+const QUIZ_RULE = `
+
+quiz에는 이 논문을 읽었는지 확인하는 **4지선다 한 문제**를 만듭니다. 초록에 분명히 적힌 핵심(연구 대상·중재 방법·주요 결과·결론 중 하나)을 묻고, 초록에 없는 내용이나 세부 수치 암기는 묻지 않습니다. q는 한국어 한 문장, right는 정답, wrong은 그럴듯하지만 초록과 다른 오답 **정확히 3개**(보기마다 60자 안, 길이를 비슷하게, "모두 맞다/모두 틀리다" 금지), why는 초록의 어느 내용 때문에 정답인지 한두 문장. pmid가 빈 문자열이면 quiz 칸은 모두 빈 값으로 둡니다.`;
+function quizOf(q: any) {
+  const s = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
+  const right = s(q?.right, 120), wrong = (Array.isArray(q?.wrong) ? q.wrong : []).map((x: unknown) => s(x, 120)).filter((x: string) => x && x !== right);
+  if (!s(q?.q, 300) || !right || wrong.length < 3) return null;
+  const opts = [right, ...wrong.slice(0, 3)];
+  for (let i = opts.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+  return { q: s(q.q, 300), options: opts, answer: opts.indexOf(right), why: s(q.why, 300) };
+}
 const paperPickPrompt = (role: string) => `당신은 ${MENTOR[role]}입니다. 후배 치료사가 담당 ${KID.has(role) ? "아동" : "대상자"}에게 적용해 볼 치료 논문을 **한 번에 한 편** 받습니다.
 입력에는 <대상자>(진단명·장기/단기 목표·해 온 중재)와 PubMed에서 찾은 <후보> 논문들(PMID·제목·학술지·연도·키워드·초록)이 있습니다. 후보 가운데 **1편**을 고릅니다. 고르는 기준(중요한 순서):
 1) **목표·진단 일치** — 대상자의 장기·단기 목표와 진단명에 가장 가까운 논문. 논문의 키워드가 목표·진단과 겹치는지 먼저 봅니다. 대상이 다르면 결과가 좋아도 고르지 않습니다.
@@ -933,13 +964,13 @@ async function papers(req: Request, free = false) {
   if (!cands.length) return json(200, { paper: null, search_note: "논문 초록을 받아 오지 못했어요." });
   // ③ 후보 가운데 한 편 고르기 + 5줄 요약
   const body = `<대상자>\n${text.slice(0, 6000)}\n</대상자>\n\n<후보>\n${cands.map((c) => `PMID ${c.pmid}\n제목: ${c.title}\n학술지: ${c.journal} (${c.year})\n키워드: ${c.keywords.join(", ") || "-"}\n초록: ${c.abstract}`).join("\n\n")}\n</후보>`;
-  const pr = await askJson(study ? paperStudyPrompt(role) : paperPickPrompt(role), PAPER_PICK_SCHEMA, body, free ? "cheap" : "think");
+  const pr = await askJson(study ? paperStudyPrompt(role) + QUIZ_RULE : paperPickPrompt(role), study ? PAPER_STUDY_SCHEMA : PAPER_PICK_SCHEMA, body, free ? "cheap" : "think");
   if (!pr.ok) return pr;
   const pick = await pr.json();
   const c = cands.find((x) => x.pmid === String(pick.pmid || "").replace(/\D/g, ""));
   if (!c || !Array.isArray(pick.three) || !pick.three.length) return json(200, { paper: null, search_note: String(pick.search_note || "") });
   return json(200, { paper: { title: c.title, authors: c.authors, year: c.year, journal: c.journal, url: `https://pubmed.ncbi.nlm.nih.gov/${c.pmid}/`, pmid: c.pmid, keywords: c.keywords.slice(0, 8),
-    technique: String(pick.technique || c.title), three: pick.three.slice(0, 5).map(String) }, search_note: String(pick.search_note || used[0] || "") });
+    technique: String(pick.technique || c.title), three: pick.three.slice(0, 5).map(String), ...(study ? { quiz: quizOf(pick.quiz) } : {}) }, search_note: String(pick.search_note || used[0] || "") });
 }
 
 Deno.serve(async (req) => {
