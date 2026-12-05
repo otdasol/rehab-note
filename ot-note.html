@@ -167,6 +167,7 @@
   #tour .t-btns { display: flex; gap: 8px; margin-top: 12px; } #tour .t-btns button { flex: 1; height: 46px; border-radius: 12px; border: 0; font-weight: 800; font-size: 15px; background: var(--surface-2); color: var(--ink-2); }
   #tour .t-btns button.go { flex: 2; background: var(--primary); color: #fff; } #tour .t-btns.two button { flex: 1; font-size: 14px; }
   @media (prefers-reduced-motion: reduce) { #tour .t-hole, #tour .t-tip, #tour .t-next { transition: none; } }
+  #onboardRoles [hidden], #setRole [hidden] { display: none !important; }
   .greet-tree { flex: none; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: #f1ecdc; overflow: hidden; display: grid; place-items: center; }
   .greet-tree[hidden] { display: none; }
   .greet-tree svg { width: 44px !important; max-width: none !important; margin-top: 2px !important; }
@@ -797,9 +798,9 @@
     <div class="inst-card" id="pcWrap" hidden><div id="pcBox"></div></div>
     <div class="field">직무
       <div id="setRole">
-        <p class="muted small" style="margin:4px 0 6px">병원</p>
+        <p class="muted small" data-rg="h" style="margin:4px 0 6px">병원</p>
         <div class="seg" style="margin:0"><button data-r="OT">작업치료</button><button data-r="PT">물리치료</button><button data-r="POT">소아OT</button><button data-r="PPT">소아PT</button><button data-r="SLPA">언어(성인)</button></div>
-        <p class="muted small" style="margin:10px 0 6px">아동발달센터</p>
+        <p class="muted small" data-rg="c" style="margin:10px 0 6px">아동발달센터</p>
         <div class="chips"><button class="chip" data-r="SI">감각통합</button><button class="chip" data-r="SLP">언어</button><button class="chip" data-r="PLAY">놀이</button><button class="chip" data-r="ART">미술</button><button class="chip" data-r="COG">인지</button></div>
       </div>
     </div>
@@ -2174,6 +2175,7 @@ function renderSummary() {
   document.documentElement.classList.toggle("big", !!db.settings.bigText);
   $("#notesHint").textContent = isCenter() ? "복사해서 회기 기록지에 바로 붙여 넣으세요. 아래에서 아동별로 복사할 수도 있어요. 개인정보 보호를 위해 메신저로 보내기는 하지 않아요."
     : "오늘 기록을 한 번에 복사해요. 아래에서 환자별로 복사할 수도 있어요. 개인정보 보호를 위해 메신저로 보내기는 하지 않아요.";
+  paintRoleScope();
   $("#greeting").textContent = greetingFor(currentDay);
   // 인사 왼쪽 아이콘은 치료사의 나무(지금 단계 그림) — 나무가 자라면 같이 바뀐다. 무료판은 나무가 없어 캐릭터 그대로
   if (!PERSONAL) { const t = treeOf(); $("#greetFace").hidden = true; $("#greetTree").hidden = false; $("#greetTree").innerHTML = treeSvg(treeStage(t.n), t, true); }
@@ -3780,7 +3782,7 @@ const studyPaperHtml = (x, mark) => `<div class="sv-item" style="margin-top:10px
   <a href="${esc(x.url)}" target="_blank" rel="noopener" data-ext style="font-size:13px">초록 보기 ↗</a>
   <button class="chip" data-st="copy" data-u="${esc(x.url)}" style="height:28px;padding:0 10px;font-size:12.5px;margin-left:8px">복사</button>
   <button class="chip ${mark ? "on" : ""}" data-st="mark" data-u="${esc(x.url)}" style="height:28px;padding:0 10px;font-size:12.5px;margin-left:4px">${mark ? "★ 북마크됨" : "☆ 북마크"}</button></div>`;
-const STUDY_KEEP = "받은 논문·북마크와 나무는 이 폰에만 저장돼요. 폰을 바꾸거나 앱을 지우면 처음부터 다시 시작해요.";
+const STUDY_KEEP = `받은 논문·북마크${PERSONAL ? "는" : "와 나무는"} 이 폰에만 저장돼요. 폰을 바꾸거나 앱을 지우면 처음부터 다시 시작해요.`;
 function renderStudy() {
   const st = studyOf(); const n = studyPatients().length;
   if (st.paper && st.day !== today()) { st.paper = null; st.quiz = null; } // 오늘의 논문은 하루가 지나면 사라진다(북마크한 것만 남는다)
@@ -6837,8 +6839,19 @@ function switchRole(r) {
   db.settings.role = r; currentDay = today(); return true;
 }
 const ROLE_ORDER = ["OT", "PT", "POT", "PPT", "SLPA", ...CENTER_ROLES];
+// 센터 분리 1단계(2026-12-05 사용자 결정): Rehab노트는 병원 OT·PT·소아작업·소아물리만. 성인 언어와 센터 직무는 '아이노트'로 옮길 예정이라 새로 고를 수 없게 가린다.
+// 이미 그 직무로 쓰던 사람은 그대로 쓴다(기록을 끊지 않는다) — 표·화면 코드는 지우지 않았다. 원본은 archive/inote-center-2026-12-05 가지에 보관.
+const ROLE_NOW = ["OT", "PT", "POT", "PPT"];
+const roleShown = (r) => ROLE_NOW.includes(r) || r === db.settings.role || !!(db.roleDays?.[r] && Object.keys(db.roleDays[r]).length) || db.patients.some((p) => p.role === r);
+function paintRoleScope() {
+  for (const b of document.querySelectorAll("#onboardRoles .role-card")) b.hidden = !roleShown(b.dataset.role);
+  const center = CENTER_ROLES.some(roleShown);
+  $("#obSeg").hidden = !center; if (!center) obGroup("h");
+  for (const b of document.querySelectorAll("#setRole [data-r]")) b.hidden = !roleShown(b.dataset.r);
+  for (const x of document.querySelectorAll("#setRole [data-rg]")) x.hidden = x.dataset.rg === "c" ? !center : !center; // 묶음 이름은 센터가 보일 때만 필요
+}
 $("#roleChip").onclick = () => {
-  $("#roleGrid").innerHTML = ROLE_ORDER.filter((r) => ROLE[r]).map((r) => `<button class="chip ${r === role() ? "on" : ""}" data-role2="${r}" style="height:46px;padding:0 16px;font-size:15px">${esc(ROLE[r].name)}</button>`).join("");
+  $("#roleGrid").innerHTML = ROLE_ORDER.filter((r) => ROLE[r] && roleShown(r)).map((r) => `<button class="chip ${r === role() ? "on" : ""}" data-role2="${r}" style="height:46px;padding:0 16px;font-size:15px">${esc(ROLE[r].name)}</button>`).join("");
   $("#dlgRole").showModal();
 };
 $("#roleGrid").onclick = (e) => {
@@ -6994,6 +7007,7 @@ $("#onboard").addEventListener("click", (e) => {
 /** 첫 화면(직무 선택·기관 연결·관리자 모드) 사이를 오간다. 병원판은 기관으로만 쓰므로 기관이 없으면 기관 연결부터 */
 const OB_PANELS = ["#onboardRoles", "#onboardTools", "#onboardInst", "#onboardDone", "#onboardAdmin"];
 function showOb(id) {
+  if (id === "#onboardRoles") paintRoleScope();
   for (const x of OB_PANELS) $(x).hidden = x !== id;
   $("#btnAdminMode").hidden = PERSONAL;
   if (!$("#onboard").open) $("#onboard").showModal(); // 먼저 열어야 paintInst가 온보딩 쪽 상자에 그린다
@@ -7003,7 +7017,7 @@ function showOb(id) {
   $("#onboard").scrollTop = 0;
 }
 function showOnboardInst() { showOb("#onboardInst"); }
-function showRoleScreen() { showOb("#onboardRoles"); }
+function showRoleScreen() { paintRoleScope(); showOb("#onboardRoles"); }
 function endOnboardInst() {
   if ($("#onboard").open) $("#onboard").close(); showOb("#onboardRoles"); $("#onboard").close(); paintInst(); renderAll();
 }
