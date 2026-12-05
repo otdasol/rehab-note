@@ -186,6 +186,7 @@
   @keyframes treeSway { 0%, 100% { transform: rotate(-1.1deg); } 50% { transform: rotate(1.1deg); } }
   @keyframes treePop { 0% { transform: scale(.9); } 55% { transform: scale(1.05); } 100% { transform: scale(1); } }
   @keyframes treeDrop { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(120px); } }
+  .st-line { margin: 10px 0 0; line-height: 1.65; } .st-line b { display: block; color: var(--accent); font-size: 13.5px; margin-bottom: 1px; }
   .quiz { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
   .quiz-opt { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; padding: 11px 12px; margin-top: 8px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); color: inherit; font: inherit; line-height: 1.5; }
   .quiz-opt .quiz-no { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--line); font-size: 12.5px; display: grid; place-items: center; font-weight: 700; }
@@ -3689,7 +3690,8 @@ async function studyFetch() {
     const r = await relay("papers", { role: role(), mode: "study", text: studyInput(), seen: st.seen.slice(-80).map((n) => `https://pubmed.ncbi.nlm.nih.gov/${n}/`), kw: st.kws.slice(-3) }, false, undefined, { org: o.id, ref: null });
     const x = normPaper(r.paper);
     if (!x) toast("오늘은 맞는 논문을 찾지 못했어요. 진단명·목표를 더 채우면 잘 찾아요.");
-    else { x.quiz = normQuiz(r.paper.quiz); st.quiz = { wrong: [], ok: false }; st.day = today(); st.paper = x; if (x.pmid) st.seen = [...new Set([...st.seen, x.pmid])].slice(-300); st.kws = [...new Set([...st.kws, ...(x.keywords || [])])].slice(-40); save(); }
+    else { x.quiz = normQuiz(r.paper.quiz); if (st.paper && st.day === today()) st.prev = [...(st.prev || []), st.paper].slice(-9); // 오늘 먼저 받은 논문은 아래 '오늘 받은 논문'으로
+      st.quiz = { wrong: [], ok: false }; st.day = today(); st.paper = x; if (x.pmid) st.seen = [...new Set([...st.seen, x.pmid])].slice(-300); st.kws = [...new Set([...st.kws, ...(x.keywords || [])])].slice(-40); save(); }
   } catch (e) { toast(e.message); }
   studyBusy = false; renderStudy();
 }
@@ -3778,14 +3780,14 @@ function quizHtml(st) {
     ${z.ok ? `<p class="quiz-note good"><b>정답이에요!</b>${q.why ? ` ${esc(q.why)}` : ""}</p>` : z.wrong.length ? `<p class="quiz-note">다시 생각해 보세요. 몇 번이든 다시 도전할 수 있어요.</p>` : ""}</div>`;
 }
 const studyPaperHtml = (x, mark) => `<div class="sv-item" style="margin-top:10px"><b>${esc(x.technique || x.title)}</b> <span class="muted small">${esc([x.year, x.journal].filter(Boolean).join(" · "))}</span><br>
-  <span class="muted small">${esc([x.title, x.authors].filter(Boolean).join(" — "))}</span><br>${paperKw(x)}${(x.three || []).map((t) => `${esc(t)}<br>`).join("")}
+  <span class="muted small">${esc([x.title, x.authors].filter(Boolean).join(" — "))}</span><br>${paperKw(x)}${(x.three || []).map((t) => { const m = String(t).match(/^([①-⑤][^:：]{1,14})[:：]\s*([\s\S]+)$/); return m ? `<p class="st-line"><b>${esc(m[1])}</b>${esc(m[2])}</p>` : `<p class="st-line">${esc(t)}</p>`; }).join("")}
   <a href="${esc(x.url)}" target="_blank" rel="noopener" data-ext style="font-size:13px">초록 보기 ↗</a>
   <button class="chip" data-st="copy" data-u="${esc(x.url)}" style="height:28px;padding:0 10px;font-size:12.5px;margin-left:8px">복사</button>
   <button class="chip ${mark ? "on" : ""}" data-st="mark" data-u="${esc(x.url)}" style="height:28px;padding:0 10px;font-size:12.5px;margin-left:4px">${mark ? "★ 북마크됨" : "☆ 북마크"}</button></div>`;
 const STUDY_KEEP = `받은 논문·북마크${PERSONAL ? "는" : "와 나무는"} 이 폰에만 저장돼요. 폰을 바꾸거나 앱을 지우면 처음부터 다시 시작해요.`;
 function renderStudy() {
   const st = studyOf(); const n = studyPatients().length;
-  if (st.paper && st.day !== today()) { st.paper = null; st.quiz = null; } // 오늘의 논문은 하루가 지나면 사라진다(북마크한 것만 남는다)
+  if (st.day !== today()) { st.paper = null; st.quiz = null; st.prev = []; } // 오늘의 논문은 하루가 지나면 사라진다(북마크한 것만 남는다)
   const marked = (u) => st.marks.some((m) => m.url === u);
   let body;
   if (PERSONAL) body = `<div class="card"><b>오늘의 논문</b><p class="muted small" style="margin:6px 0 0">내 ${who()}의 진단명과 목표에 맞춘 해외 논문을 하루 한 편씩 요약해 드려요.</p>${aiLockBtn("오늘의 논문 받기")}</div>`;
@@ -3794,13 +3796,16 @@ function renderStudy() {
       <div style="height:8px;border-radius:4px;background:var(--line);margin-top:10px;overflow:hidden"><div style="height:100%;width:${Math.round((n / STUDY_NEED) * 100)}%;background:var(--accent)"></div></div>
       <p class="muted small" style="margin:10px 0 0">내가 치료하는 ${who()}들의 진단명과 목표에 맞춰, 해외 학술지 논문을 하루 한 편씩 요약해 드려요.</p></div>`;
   else if (!aiOn()) body = `<div class="card"><b>오늘의 논문</b><p class="muted small" style="margin:6px 0 0">내 ${who()}의 진단명과 목표에 맞춘 해외 논문을 하루 한 편씩 요약해 드려요.</p>${aiLockBtn("오늘의 논문 받기")}</div>`;
-  else body = `<div class="card"><div class="row"><b>오늘의 논문</b><span class="spacer"></span><span class="muted small">하루 한 편 · 최근 10년</span></div>
+  else body = `<div class="card"><div class="row"><b>오늘의 논문</b><span class="spacer"></span><span class="muted small">최근 10년 · PubMed</span></div>
       ${st.paper ? `${studyPaperHtml(st.paper, marked(st.paper.url))}${quizHtml(st)}
-        <p class="muted small" style="margin:8px 0 0">내일이면 새 논문으로 바뀌어요. 다시 보려면 북마크해 두세요. 요약은 AI가 <b>초록만 보고</b> 쓴 것이라 원문을 꼭 확인해 주세요.</p>`
+        <p class="muted small" style="margin:8px 0 0">내일이면 새 논문으로 바뀌어요. 다시 보려면 북마크해 두세요. 요약은 AI가 <b>초록만 보고</b> 쓴 것이라 원문을 꼭 확인해 주세요.</p>
+        <button class="btn block" data-st="get" style="margin-top:10px" ${studyBusy ? "disabled" : ""}>${studyBusy ? '<span class="spin"></span>논문을 찾는 중… (10~20초)' : "한 편 더 받기"}</button>
+        <p class="muted small" style="margin:6px 0 0">더 읽고 싶은 날에는 더 받을 수 있어요. 나무는 하루에 한 번 자라요.</p>`
       : `<p class="muted small" style="margin:6px 0 0">내 ${who()}들의 진단명·목표(이름·기록 내용 없음)로 PubMed에서 한 편을 찾아 5줄로 요약해요. 전에 받은 논문과 이어지는 주제로 골라요.</p>
         <button class="btn primary block" data-st="get" style="margin-top:10px" ${studyBusy ? "disabled" : ""}>${studyBusy ? '<span class="spin"></span>오늘의 논문을 찾는 중… (10~20초)' : `${aiIco(18)}오늘의 논문 받기`}</button>`}</div>`;
   $("#view-study").innerHTML = `<div data-area="coach"><div class="area-head" style="margin-top:14px"><div class="area-ico"><svg class="icon"><use href="#i-coach"/></svg></div><div class="spacer"><span class="eyebrow">Study</span><b>스터디</b><div class="sub">내 ${who()}에 맞춘 논문을 하루 한 편</div></div></div>
     ${PERSONAL ? "" : treeCard()}<div data-tour="st-paper">${body}</div>
+    ${!PERSONAL && st.prev?.length ? `<div class="section-title" style="margin-top:18px">오늘 받은 논문<span class="spacer"></span><span class="muted small">${st.prev.length}편 · 내일이면 사라져요</span></div><div class="card">${[...st.prev].reverse().map((x) => studyPaperHtml(x, marked(x.url))).join("")}</div>` : ""}
     <div class="section-title" style="margin-top:18px">북마크<span class="spacer"></span><span class="muted small">${st.marks.length}편</span></div>
     ${st.marks.length ? `<div class="card">${[...st.marks].reverse().map((x) => studyPaperHtml(x, true)).join("")}</div>` : `<p class="muted small" style="margin:0">북마크한 논문이 여기에 모여요.</p>`}
     <p class="muted small" style="margin:14px 0 0">📱 ${STUDY_KEEP}</p></div>`;
@@ -3819,7 +3824,7 @@ $("#view-study").addEventListener("click", (e) => {
     else { if (!z.wrong.includes(i)) z.wrong.push(i); save(); renderStudy(); }
     return; }
   if (k === "harvest") { const t = treeOf(); if (treeFruits(t.n) > t.fruits.length) { t.fruits.push({ no: t.fruits.length + 1, d: today(), n: t.n }); save(); renderStudy(); toast(`🍎 ${t.fruits.length}번째 열매를 수확했어요. ${t.n}편의 배움이 맺은 열매예요.`); } return; }
-  const x = [st.paper, ...st.marks].find((m) => m && m.url === b.dataset.u); if (!x) return;
+  const x = [st.paper, ...(st.prev || []), ...st.marks].find((m) => m && m.url === b.dataset.u); if (!x) return;
   if (k === "copy") { copy(paperText(x), "논문 요약을 복사했어요"); return; }
   if (k === "mark") { st.marks = st.marks.some((m) => m.url === x.url) ? st.marks.filter((m) => m.url !== x.url) : [...st.marks, x].slice(-200); save(); renderStudy(); }
 });
