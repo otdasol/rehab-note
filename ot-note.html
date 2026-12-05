@@ -167,6 +167,13 @@
   #tour .t-btns { display: flex; gap: 8px; margin-top: 12px; } #tour .t-btns button { flex: 1; height: 46px; border-radius: 12px; border: 0; font-weight: 800; font-size: 15px; background: var(--surface-2); color: var(--ink-2); }
   #tour .t-btns button.go { flex: 2; background: var(--primary); color: #fff; } #tour .t-btns.two button { flex: 1; font-size: 14px; }
   @media (prefers-reduced-motion: reduce) { #tour .t-hole, #tour .t-tip, #tour .t-next { transition: none; } }
+  .greet-tree { flex: none; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: #f1ecdc; overflow: hidden; display: grid; place-items: center; }
+  .greet-tree[hidden] { display: none; }
+  .greet-tree svg { width: 44px !important; max-width: none !important; margin-top: 2px !important; }
+  .tree-dlg { border: 0; border-radius: 22px; padding: 0; width: min(340px, calc(100vw - 40px)); background: linear-gradient(180deg, #f7f4ea 0%, var(--surface) 60%); color: inherit; }
+  .tree-dlg::backdrop { background: rgba(11,15,25,.5); }
+  .tree-dlg-in { padding: 22px 20px 18px; text-align: center; }
+  input[data-nameoff] { opacity: .55; }
   .tree-card { background: linear-gradient(180deg, #f7f4ea 0%, var(--surface) 62%); overflow: hidden; }
   .tree-stage { position: relative; margin-top: 6px; }
   .tree-sway { transform-origin: 120px 176px; animation: treeSway 6s ease-in-out infinite; }
@@ -615,7 +622,7 @@
     <div class="row" style="gap:2px"><button class="day-nav" id="dayPrev" aria-label="전날">‹</button>
     <label class="date-chip"><svg class="icon" style="width:15px;height:15px"><use href="#i-cal"/></svg><span id="dateLabel"></span><input type="date" id="day"></label>
     <button class="day-nav" id="dayNext" aria-label="다음 날">›</button><button class="day-nav" id="dayToday" hidden style="width:auto;padding:0 10px;font-size:12.5px">오늘로</button></div>
-    <div class="greet"><img class="greet-face" src="./design/mascot.webp" alt="" width="46" height="46"><h1 id="greeting">오늘도 수고 많으세요</h1></div>
+    <div class="greet"><img class="greet-face" id="greetFace" src="./design/mascot.webp" alt="" width="46" height="46"><button type="button" class="greet-tree" id="greetTree" aria-label="치료사의 나무 보기" hidden></button><h1 id="greeting">오늘도 수고 많으세요</h1></div>
   </div>
 
   <section id="view-today">
@@ -1221,7 +1228,7 @@ async function delPhoto(id) { delete photoCache[id]; if (idb) await idbDel(`phot
 /** 어떤 기록에서도 더는 가리키지 않는 사진을 지운다 (앱 시작 때 한 번) */
 async function photoGc() {
   if (!idb) return;
-  const used = new Set(); for (const d of Object.values(db.days)) for (const x of d.sessions) for (const a of x.log?.acts || []) for (const id of a.photos || []) used.add(id);
+  const used = new Set(); for (const days of dayStores()) for (const d of Object.values(days)) for (const x of d.sessions) for (const a of x.log?.acts || []) for (const id of a.photos || []) used.add(id);
   for (const p of db.patients) for (const e of p.evalPhotos || []) used.add(e.id);
   for (const k of await idbKeys()) if (typeof k === "string" && k.startsWith("photo:") && !used.has(k.slice(6))) await idbDel(k);
 }
@@ -1371,7 +1378,10 @@ const WD = ["일", "월", "화", "수", "목", "금", "토"];
 const WEEK = [1, 2, 3, 4, 5, 6, 0]; // 월요일부터
 const weekday = (d) => new Date(d + "T00:00").getDay();
 db.patients = db.patients || [];
-const activePatients = () => db.patients.filter((p) => p.active && (!p.role || p.role === role())); // 직무를 바꾸면 그 직무의 환자만 (role 없는 옛 환자는 모두에게 보임)
+// 직무마다 환자·일정을 따로 둔다(2026-12-05 사용자 지시 — 직무를 바꾸면 그 직무에 처음 들어온 것처럼). 직무 표시가 없던 옛 환자는 이 판을 처음 켠 때의 직무 것으로 한 번 정한다.
+if (db.settings?.role && !db.settings.roleSplit) { for (const p of db.patients) if (!p.role) p.role = db.settings.role; db.settings.roleSplit = 1; }
+const dayStores = () => [db.days, ...Object.values(db.roleDays || {})]; // 지금 직무의 날짜들 + 다른 직무로 넘어가 있는 동안 넣어 둔 날짜들
+const activePatients = () => db.patients.filter((p) => p.active && (!p.role || p.role === role())); // 직무를 바꾸면 그 직무의 환자만
 // 환자 표시 순서: A~Z, 그다음 AA~AZ, BA~BZ … (하루 16명 이상 보는 경우도 넉넉하게)
 const ABC = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 const LABEL_SEQ = [...ABC, ...ABC.flatMap((a) => ABC.map((b) => a + b))];
@@ -1434,6 +1444,8 @@ const nameHint = () => (namesOn() ? "이름은 이 기기 안에만 저장돼요
   : !lockOn() ? "설정에서 앱 잠금을 켜면 이름을 적을 수 있어요. 지금은 자동 표시(A, B…)로 만들어요."
   : !instOrg() ? "기관에 연결하면 이름을 적을 수 있어요. 지금은 자동 표시(A, B…)로 만들어요."
   : "기관 관리자가 '환자 이름 사용'을 켜면 이름을 적을 수 있어요. 지금은 자동 표시(A, B…)로 만들어요.");
+// 이름을 못 쓰는 상태(잠금 꺼짐·기관 미연결·기관이 끔)의 이름 칸: 눌러도 반응이 없으면 오류로 보여서, 누르면 이유를 알려 준다
+document.addEventListener("click", (e) => { const t = e.target.closest?.("[data-nameoff]"); if (t) { t.blur(); toast(nameHint()); } });
 const fillFrom = (s, p) => Object.assign(s, { pid: p.id, label: p.label, dx: p.dx, alias: p.alias, precaution: p.precaution });
 const fixedAt = (wd, only) => activePatients().filter((p) => !only || p.id === only)
   .flatMap((p) => p.slots.filter((x) => x.wd === wd).map((x) => ({ p, time: x.time })))
@@ -1549,7 +1561,7 @@ if (!db.settings.patientsV) {
   for (const s of last ? db.days[last].sessions : []) {
     if (!s.label) continue;
     let p = db.patients.find((x) => x.label === s.label);
-    if (!p) { p = { id: uid(), label: s.label, dx: s.dx, alias: s.alias, precaution: s.precaution, active: true, since: last, slots: [] }; db.patients.push(p); }
+    if (!p) { p = { id: uid(), label: s.label, dx: s.dx, alias: s.alias, precaution: s.precaution, active: true, since: last, slots: [], role: db.settings.role }; db.patients.push(p); }
     if (!p.slots.some((x) => x.time === s.time)) p.slots.push(...[1, 2, 3, 4, 5].map((wd) => ({ wd, time: s.time })));
   }
   for (const d of Object.values(db.days)) for (const s of d.sessions) s.pid = db.patients.find((p) => p.label === s.label)?.id || null;
@@ -2163,6 +2175,8 @@ function renderSummary() {
   $("#notesHint").textContent = isCenter() ? "복사해서 회기 기록지에 바로 붙여 넣으세요. 아래에서 아동별로 복사할 수도 있어요. 개인정보 보호를 위해 메신저로 보내기는 하지 않아요."
     : "오늘 기록을 한 번에 복사해요. 아래에서 환자별로 복사할 수도 있어요. 개인정보 보호를 위해 메신저로 보내기는 하지 않아요.";
   $("#greeting").textContent = greetingFor(currentDay);
+  // 인사 왼쪽 아이콘은 치료사의 나무(지금 단계 그림) — 나무가 자라면 같이 바뀐다. 무료판은 나무가 없어 캐릭터 그대로
+  if (!PERSONAL) { const t = treeOf(); $("#greetFace").hidden = true; $("#greetTree").hidden = false; $("#greetTree").innerHTML = treeSvg(treeStage(t.n), t, true); }
   renderPayLine();
 }
 
@@ -3014,7 +3028,7 @@ function renderSheetInner() {
             <div class="muted small info-sub">${esc([s.dx, history(s).length ? `${sessionNumber(s)}회기` : "첫 회기"].filter(Boolean).join(" · "))}</div></div>
           <span class="info-more">${infoOpen ? "접기" : "열기 ▾"}</span>`}
         </summary>
-        ${PERSONAL ? "" : `<input data-pname value="${esc(nameOf(p))}" placeholder="이름" maxlength="30" style="margin-top:12px;font-weight:800" ${namesOn() ? "" : "disabled"}>
+        ${PERSONAL ? "" : `<input data-pname value="${esc(nameOf(p))}" placeholder="이름" maxlength="30" style="margin-top:12px;font-weight:800" ${namesOn() ? "" : "readonly data-nameoff"}>
         <p class="muted small" style="margin:6px 0 0">${nameHint()}</p>`}
         <div class="chips" style="margin-top:10px">${activePatients().filter((x) => x.label).map((x) => `<button class="chip ${s.pid === x.id ? "on" : ""}" data-label="${esc(x.label)}">${esc(nm(x))}</button>`).join("")}${p ? "" : `<button class="chip" data-label="${freeLabels(1)[0] || ""}">+ 새 ${who()}</button>`}</div>
         <div class="row" style="margin-top:12px"><input data-f="time" value="${esc(s.time)}" type="time" style="width:140px;flex:none"><input data-f="dx" value="${esc(s.dx)}" placeholder="진단명 (선택)"></div>
@@ -3430,7 +3444,7 @@ function renderGo() {
       <p class="muted small" style="margin:0 0 10px">이 시간에 넣을 ${whoObj()} 골라요</p>
       ${list.length ? `<div class="chips" style="max-height:30vh;overflow:auto">${list.map((x) => `<button class="chip" data-gp="${x.id}">${esc(nm(x))}</button>`).join("")}</div>` : ""}
       <div class="section-title" style="margin-top:16px">새 ${who()}</div>
-      ${PERSONAL ? "" : `<input id="goName" placeholder="이름" maxlength="30" style="font-weight:800" ${namesOn() ? "" : "disabled"}><p class="muted small" style="margin:6px 0 0">${nameHint()}</p>`}
+      ${PERSONAL ? "" : `<input id="goName" placeholder="이름" maxlength="30" style="font-weight:800" ${namesOn() ? "" : "readonly data-nameoff"}><p class="muted small" style="margin:6px 0 0">${nameHint()}</p>`}
       <div class="row" style="gap:8px;margin-top:12px"><button class="btn" data-gx="close" style="flex:1">취소</button><button class="btn primary" data-gx="new" style="flex:1.5">새 ${wj("으로", "로")} 시작</button></div>
       <p class="muted small" style="margin:10px 0 0">새 ${wj("은", "는")} 진단명 등 기본 정보를 먼저 적은 뒤 이어져요.</p>`;
   } else if (g.view === "noEval") {
@@ -3697,9 +3711,20 @@ function treeGrow() { // 하루 한 번만 — 같은 날 다시 맞혀도 쌓�
   const fx = { n: t.n, up: treeStage(t.n) > before, msg: TREE_MSG[t.n] || "", ev: null, fruit: treeFruits(t.n) > treeFruits(t.n - 1) };
   if (t.n >= t.nextEv) { let r = rnd(100), ev = TREE_EVENTS[0]; for (const e of TREE_EVENTS) { if (r < e[1]) { ev = e; break; } r -= e[1]; }
     t.col[ev[0]] = (t.col[ev[0]] || 0) + 1; t.nextEv = t.n + 3 + rnd(3); fx.ev = ev; }
-  treeFx = fx; save(); return true;
+  treeFx = fx; save();
+  if (fx.up && !studyOf().iconTold) { studyOf().iconTold = 1; save(); setTimeout(() => treeHello(fx), 1900); } // 아이콘이 처음 바뀔 때 한 번만 축하 창
+  return true;
 }
-function treeSvg(i, t) {
+function treeHello(fx) {
+  let d = $("#dlgTree"); if (!d) { d = document.createElement("dialog"); d.id = "dlgTree"; d.className = "tree-dlg"; document.body.appendChild(d); d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-x]")) d.close(); }); }
+  const t = treeOf(), i = treeStage(t.n);
+  d.innerHTML = `<div class="tree-dlg-in"><div style="width:150px;margin:0 auto">${treeSvg(i, t)}</div>
+    <b style="display:block;font-size:19px;margin-top:6px">축하해요! 나무가 '${TREE_STAGES[i][1]}'${/[가-힣]$/.test(TREE_STAGES[i][1]) && (TREE_STAGES[i][1].charCodeAt(TREE_STAGES[i][1].length - 1) - 44032) % 28 ? "이" : "가"} 되었어요</b>
+    <p style="margin:10px 0 0;line-height:1.6">${esc(fx?.msg || "오늘의 배움이 나무를 키웠어요.")}<br>홈 화면 인사말 옆 아이콘도 선생님의 나무로 바뀌었어요. 논문을 읽고 문제를 맞힐 때마다 함께 자라요.</p>
+    <button class="btn primary block" data-x style="margin-top:16px">좋아요</button></div>`;
+  if (!d.open && !tour) d.showModal();
+}
+function treeSvg(i, t, mini) {
   const H = [0, 16, 34, 48, 62, 80, 96, 110, 122, 122, 122][i], W = [0, 3, 3, 4, 5, 7, 10, 14, 18, 18, 18][i], y0 = 174, top = y0 - H;
   const G = ["#5fa777", "#4f9668", "#74b98a"]; let o = "";
   o += `<ellipse cx="120" cy="180" rx="86" ry="13" fill="#e9dfc8"/><ellipse cx="120" cy="177" rx="46" ry="8" fill="#cdb891"/>`;
@@ -3722,18 +3747,18 @@ function treeSvg(i, t) {
       [[-18, 12], [20, 14], [2, -2]].slice(0, fr).forEach(([x, y]) => { o += `<circle cx="${120 + x * s}" cy="${top + y * s}" r="6.5" fill="#e2734f"/><path d="M${120 + x * s} ${top + y * s - 6}v-4" stroke="#6b4f33" stroke-width="1.4"/>`; });
     }
   }
-  const c = t.col || {}, deco = [];
+  const c = mini ? {} : t.col || {}, deco = [];
   if (c.rainbow) deco.push([8, 14, "🌈", 24]); if (c.bird) deco.push([150, Math.max(4, top - 34), "🐦", 15]); if (c.butterfly) deco.push([30, Math.min(150, top + 40), "🦋", 14]);
   if (c.ladybug) deco.push([134, 170, "🐞", 11]); if (c.flower) deco.push([78, 180, "🌼", 12]); if (c.gold) deco.push([158, 182, "🍂", 12]);
   return `<svg viewBox="0 -26 240 222" role="img" aria-label="치료사의 나무 — ${TREE_STAGES[i][1]}" style="display:block;width:100%;max-width:300px;margin:0 auto">
-    <g class="tree-sway">${o}</g>${deco.map(([x, y, e, f]) => `<text x="${x}" y="${y}" font-size="${f}">${e}</text>`).join("")}</svg>`;
+    <g class="${mini ? "" : "tree-sway"}">${o}</g>${deco.map(([x, y, e, f]) => `<text x="${x}" y="${y}" font-size="${f}">${e}</text>`).join("")}</svg>`;
 }
 function treeCard() {
   const t = treeOf(), i = treeStage(t.n), next = TREE_STAGES[i + 1], fx = treeFx, did = t.last === today();
   const avail = treeFruits(t.n) - (t.fruits || []).length, toFruit = t.n < 50 ? 50 - t.n : 30 - ((t.n - 50) % 30);
   const stat = (v, l) => `<div style="flex:1;min-width:0;text-align:center"><b style="font-size:17px">${v}</b><div class="muted small">${l}</div></div>`;
   const owned = TREE_EVENTS.filter((e) => t.col[e[0]]);
-  return `<div class="card tree-card${fx ? " grow" : ""}"><div class="row"><div><b>치료사의 나무</b> <span class="muted small">Clinician's Tree</span><div class="muted small">하루 한 편, 성장하는 나의 임상 지식</div></div><span class="spacer"></span>
+  return `<div class="card tree-card${fx ? " grow" : ""}" data-tour="st-tree"><div class="row"><div><b>치료사의 나무</b> <span class="muted small">Clinician's Tree</span><div class="muted small">하루 한 편, 성장하는 나의 임상 지식</div></div><span class="spacer"></span>
       <span class="tree-pill${did ? " on" : ""}">${did ? "오늘 학습 완료 ✓" : "오늘의 논문이 기다려요"}</span></div>
     <div class="tree-stage">${treeSvg(i, t)}${fx ? '<span class="tree-drop" style="left:44%">💧</span><span class="tree-drop" style="left:52%;animation-delay:.18s">💧</span><span class="tree-drop" style="left:58%;animation-delay:.36s">💧</span>' : ""}</div>
     <div style="text-align:center;margin-top:2px"><b>${TREE_STAGES[i][1]}</b>${next ? ` <span class="muted small">· 다음 단계 '${next[1]}'까지 ${next[0] - t.n}편</span>` : ""}</div>
@@ -3773,13 +3798,14 @@ function renderStudy() {
       : `<p class="muted small" style="margin:6px 0 0">내 ${who()}들의 진단명·목표(이름·기록 내용 없음)로 PubMed에서 한 편을 찾아 5줄로 요약해요. 전에 받은 논문과 이어지는 주제로 골라요.</p>
         <button class="btn primary block" data-st="get" style="margin-top:10px" ${studyBusy ? "disabled" : ""}>${studyBusy ? '<span class="spin"></span>오늘의 논문을 찾는 중… (10~20초)' : `${aiIco(18)}오늘의 논문 받기`}</button>`}</div>`;
   $("#view-study").innerHTML = `<div data-area="coach"><div class="area-head" style="margin-top:14px"><div class="area-ico"><svg class="icon"><use href="#i-coach"/></svg></div><div class="spacer"><span class="eyebrow">Study</span><b>스터디</b><div class="sub">내 ${who()}에 맞춘 논문을 하루 한 편</div></div></div>
-    ${PERSONAL ? "" : treeCard()}${body}
+    ${PERSONAL ? "" : treeCard()}<div data-tour="st-paper">${body}</div>
     <div class="section-title" style="margin-top:18px">북마크<span class="spacer"></span><span class="muted small">${st.marks.length}편</span></div>
     ${st.marks.length ? `<div class="card">${[...st.marks].reverse().map((x) => studyPaperHtml(x, true)).join("")}</div>` : `<p class="muted small" style="margin:0">북마크한 논문이 여기에 모여요.</p>`}
     <p class="muted small" style="margin:14px 0 0">📱 ${STUDY_KEEP}</p></div>`;
   if (tab === "study" && !st.told && !tour) { st.told = 1; save(); toast(STUDY_KEEP); }
   treeFx = null; // 자란 연출은 한 번만
 }
+$("#greetTree").onclick = () => { if (!tour) switchTab("study"); };
 $("#view-study").addEventListener("click", (e) => {
   const ext = e.target.closest("a[data-ext]");
   if (ext && native) { e.preventDefault(); if (native.openUrl) native.openUrl(ext.href); else copy(ext.href, "링크를 복사했어요. 브라우저에 붙여 넣어 주세요", false); return; }
@@ -3808,7 +3834,7 @@ function draftOf(p) {
 }
 function editorHtml(d) {
   return `<div class="card week-edit">
-    ${PERSONAL ? "" : `<input data-wf="name" value="${esc(d.name)}" placeholder="이름" maxlength="30" style="font-weight:800" ${namesOn() ? "" : "disabled"}>
+    ${PERSONAL ? "" : `<input data-wf="name" value="${esc(d.name)}" placeholder="이름" maxlength="30" style="font-weight:800" ${namesOn() ? "" : "readonly data-nameoff"}>
       <p class="muted small" style="margin:6px 0 0">${nameHint()}</p>`}
     <input data-wf="dx" value="${esc(d.dx)}" placeholder="진단명 (선택)" style="margin-top:8px">
     ${isCenter() ? `<p class="muted small" style="margin:10px 0 0">결제 유형</p><div class="chips" style="margin-top:6px;gap:6px">${PAY_TYPES.map((t) => `<button class="chip ${d.pay === t ? "on" : ""}" data-wpay="${t}" style="height:32px;padding:0 11px;font-size:13px">${t}</button>`).join("")}</div>
@@ -3863,7 +3889,7 @@ function savePatient(d) {
   if (namesOn() && !d.id && !(d.name || "").trim()) { toast("이름을 적어 주세요"); return false; }
   const label = d.label.trim() || freeLabels(1)[0] || `P${db.patients.length + 1}`; // 표시는 자동(서버·AI·파일 이름에 쓰는 숨은 값)
   let p = db.patients.find((x) => x.id === d.id);
-  if (!p) { p = { id: uid(), alias: "", precaution: "", active: true, since: today(), ...instTag() }; db.patients.push(p); }
+  if (!p) { p = { id: uid(), alias: "", precaution: "", active: true, since: today(), role: role(), ...instTag() }; db.patients.push(p); }
   Object.assign(p, { label, dx: d.dx.trim(), slots: d.groups.flatMap((g) => g.wds.map((wd) => ({ wd, time: g.time }))), ...(isCenter() ? { pay: d.pay, centerId: d.centerId || "" } : {}) });
   if (namesOn()) setName(p, d.name || "");
   propagate(p); syncFixed(p.id); save();
@@ -5195,7 +5221,7 @@ function renderCard() {
       ${isCenter() ? `<div class="seg" style="margin:12px 0 4px">${[["info", "정보"], ["log", "일지"], ["goal", "목표"], ["eval", "평가"], ["report", "보고서"]].map(([k, t]) => `<button type="button" data-ptab="${k}" class="${cardTab === k ? "on" : ""}">${t}</button>`).join("")}</div>` : ""}
       ${keepCard(p)}
       <div class="card" data-pt="info" data-tour="p-basic"><div class="row"><span class="pill teal" style="font-weight:800">기본</span><b>의뢰·초기 정보</b><span class="spacer"></span><span class="muted small">평가 전 참고</span></div>
-        ${PERSONAL ? "" : `<label class="fl">이름 · 이 기기 안에만 저장돼요</label><input data-pf="name" value="${esc(nameOf(p))}" maxlength="30" ${namesOn() ? "" : `disabled placeholder="${esc(nameHint().split(".")[0])}"`}>`}
+        ${PERSONAL ? "" : `<label class="fl">이름 · 이 기기 안에만 저장돼요</label><input data-pf="name" value="${esc(nameOf(p))}" maxlength="30" ${namesOn() ? "" : `readonly data-nameoff placeholder="${esc(nameHint().split(".")[0])}"`}>`}
         <label class="fl">진단명</label><input data-pf="dx" value="${esc(p.dx || "")}">
         <div class="row" style="gap:8px;align-items:flex-end">
           <div style="flex:1;min-width:0"><label class="fl">${onsetWord()}</label><input data-pf="onset" type="date" max="${today()}" value="${isYmd(p.onset) ? p.onset : ""}"></div>
@@ -5626,9 +5652,9 @@ async function autoEnterOrg() {
 function wipeInst(msg) {
   const org = instOrg()?.id;
   const ids = new Set(db.patients.filter((p) => org && p.orgId === org).map((p) => p.id));
-  for (const d of Object.keys(db.days)) {
-    db.days[d].sessions = db.days[d].sessions.filter((s) => !ids.has(s.pid));
-    if (!db.days[d].sessions.length) delete db.days[d];
+  for (const days of dayStores()) for (const d of Object.keys(days)) {
+    days[d].sessions = days[d].sessions.filter((s) => !ids.has(s.pid));
+    if (!days[d].sessions.length) delete days[d];
   }
   db.patients = db.patients.filter((p) => !ids.has(p.id));
   delete db.settings.inst; save();
@@ -6724,9 +6750,9 @@ $("#btnPurge").onclick = (e) => {
   const b = e.currentTarget;
   if (!b.dataset.confirm) { b.dataset.confirm = "1"; b.textContent = "정말 지우기"; toast("한 번 더 누르면 지워지고 되돌릴 수 없어요. 필요하면 먼저 백업하세요."); return; }
   const ids = new Set(purgeTargets().map((p) => p.id));
-  for (const d of Object.keys(db.days)) {
-    db.days[d].sessions = db.days[d].sessions.filter((s) => !ids.has(s.pid));
-    if (!db.days[d].sessions.length) delete db.days[d];
+  for (const days of dayStores()) for (const d of Object.keys(days)) {
+    days[d].sessions = days[d].sessions.filter((s) => !ids.has(s.pid));
+    if (!days[d].sessions.length) delete days[d];
   }
   db.patients = db.patients.filter((p) => !ids.has(p.id));
   save(); paintPurge(); renderAll(); toast(`${ids.size}명의 기록을 지웠어요`);
@@ -6803,7 +6829,13 @@ function openSettings() {
 $("#btnSettings").onclick = openSettings;
 $("#setBig").onchange = (e) => { db.settings.bigText = e.target.checked; save(); document.documentElement.classList.toggle("big", e.target.checked); };
 $("#setRole").onclick = (e) => { const b = e.target.closest("button"); if (b) { draftRole = b.dataset.r; paintRole(); recPreview(); } };
-// 상단 직무 배지 → 직무 바꾸기 (감각통합·언어처럼 두 가지 하는 치료사용). 환자·일정은 그대로, 회기에 직무가 남는다.
+// 상단 직무 배지 → 직무 바꾸기. 환자·일정은 직무마다 따로다 — 지금 직무의 날짜들은 db.roleDays[직무]에 넣어 두고, 바꾼 직무의 날짜들을 꺼낸다(없으면 빈 일정으로 시작). 돌아오면 그대로 있다.
+function switchRole(r) {
+  const old = db.settings.role; if (!ROLE[r] || r === old) return false;
+  const st = (db.roleDays ||= {}); if (old) st[old] = db.days; db.days = st[r] || {}; delete st[r];
+  if (CENTER_ROLES.includes(r) !== CENTER_ROLES.includes(old)) { delete db.settings.slotStep; delete db.settings.dayEnd; }
+  db.settings.role = r; currentDay = today(); return true;
+}
 const ROLE_ORDER = ["OT", "PT", "POT", "PPT", "SLPA", ...CENTER_ROLES];
 $("#roleChip").onclick = () => {
   $("#roleGrid").innerHTML = ROLE_ORDER.filter((r) => ROLE[r]).map((r) => `<button class="chip ${r === role() ? "on" : ""}" data-role2="${r}" style="height:46px;padding:0 16px;font-size:15px">${esc(ROLE[r].name)}</button>`).join("");
@@ -6811,7 +6843,7 @@ $("#roleChip").onclick = () => {
 };
 $("#roleGrid").onclick = (e) => {
   const b = e.target.closest("[data-role2]"); if (!b) return;
-  if (b.dataset.role2 !== role()) { if (CENTER_ROLES.includes(b.dataset.role2) !== isCenter()) { delete db.settings.slotStep; delete db.settings.dayEnd; } db.settings.role = b.dataset.role2; regridUntouchedDays(); save(); renderAll(); toast(`${ROLE[role()].name}로 바꿨어요`); }
+  if (switchRole(b.dataset.role2)) { regridUntouchedDays(); save(); if (tab !== "today") switchTab("today"); renderAll(); toast(`${ROLE[role()].name}로 바꿨어요. ${wj("과", "와")} 일정은 직무마다 따로예요`); }
   $("#dlgRole").close();
 };
 $("#dlgRole").addEventListener("click", (e) => { if (e.target === $("#dlgRole")) $("#dlgRole").close(); });
@@ -6872,7 +6904,8 @@ function recExample(r, len) {
 function recPreview() { $("#setRecPrev").textContent = recExample(draftRole || db.settings.role, $("#setRecLen .on")?.dataset.v || "full"); }
 $("#btnMyTools").onclick = () => { $("#dlgSettings").close(); showTools(true); };
 $("#btnSettingsClose").onclick = () => {
-  Object.assign(db.settings, { role: draftRole, recLen: $("#setRecLen .on")?.dataset.v || "full", style: $("#setStyle").value.trim(), payRate: draftPay, tax33: $("#tax33").checked,
+  switchRole(draftRole);
+  Object.assign(db.settings, { recLen: $("#setRecLen .on")?.dataset.v || "full", style: $("#setStyle").value.trim(), payRate: draftPay, tax33: $("#tax33").checked,
     centers: draftCenters.filter((c) => c.name.trim()).map((c) => ({ id: c.id, name: c.name.trim(), rate: Number(String(c.rate).replace(/[^0-9]/g, "")) || 0 })),
     dayStart: $("#setStart").value || "09:00", dayEnd: $("#setEnd").value || workHours().end, slotStep: draftStep, lunch: $("#setLunch").checked,
     guide: { place: $("#setPlace").value.trim(), contact: $("#setContact").value.trim() } });
@@ -7232,6 +7265,7 @@ const tourCard = (chart, mode, ptab) => () => { for (const id of ["#dlgGo", "#dl
 const pf = (k) => `#dlgPatient [data-pf="${k}"]`;
 const tGo = { home: tourHome, info: tourCard(), goal: tourCard(undefined, undefined, "goal"), rpt: tourCard(undefined, undefined, "report"), ev: tourSheet("eval"), rec: tourSheet("record"), soap: tourSheet("soap"), rp: tourCard("중간", "report"),
   pr: () => { for (const id of ["#dlgGo", "#sheet"]) if ($(id).open) $(id).close(); if (!$("#dlgHandout").open) openPatientReport(tourP(), "end"); },
+  study: () => { tourShut(); if (tab !== "study") switchTab("study"); },
   pick: () => tourPop(tourS() || dayData().sessions.find((x) => x.time === "10:00") || dayData().sessions[0], "pick"), menu: () => tourPop(tourS(), "menu") };
 /** 홈에서 칸을 누르면 뜨는 팝업을 그대로 보여 준다 — 어디를 눌러 그 화면으로 가는지 알려 주려고 */
 function tourPop(s, view) { for (const id of ["#dlgHandout", "#dlgPatient", "#dlgWeek", "#sheet"]) if ($(id).open) $(id).close(); if (tab !== "today") switchTab("today");
@@ -7294,6 +7328,9 @@ const tourPages = () => { const W = who(), N = `${TV.name}${isKid() ? "" : " 님
     : { at: "sv", go: tGo.rpt, fill: [TD.end], d: "고민되는 점을 적고 상담받으면, AI가 <b>왜 정체됐는지 가설</b>과 <b>바꿔 볼 것</b>을 정리해 줘요." },
   { at: '#dlgPatient [data-c="prEnd"]', go: tGo.rpt, d: `${endWord()}하는 날에는 같은 화면의 치료 보고서에서 <b>${endWord()}용 보기</b>를 눌러요.` },
   { at: "pr", go: tGo.pr, d: `<b>${W}·보호자용 보고서</b>가 열렸어요. 평가 변화와 그래프가 들어가고, 쪽마다 확인한 뒤 이미지로 저장하거나 인쇄할 수 있어요.` },
+  { at: '.tab[data-tab="study"]', go: tGo.home, d: "마지막으로 아래 맨 오른쪽 <b>스터디</b> 탭이에요. 눌러 볼게요." },
+  { at: "st-paper", go: tGo.study, d: `진단명을 적은 ${wj("이", "가")} <b>5명</b>이 되면 열려요. 내 ${W}들의 진단명·목표에 맞는 해외 논문을 <b>하루 한 편</b> 요약해 주고, 그 아래 <b>4지선다 문제 하나</b>가 붙어요. 틀려도 몇 번이든 다시 풀 수 있어요.` },
+  { at: "st-tree", go: tGo.study, d: "문제를 맞히면 <b>치료사의 나무</b>가 하루 한 번 자라요. 씨앗에서 시작해 50편째에 첫 열매가 열려요. 홈 화면 인사말 옆 아이콘도 이 나무로 바뀌어요. 논문·북마크·나무는 이 폰에만 저장돼요." },
   { card: 1, go: tGo.home, last: 1, t: `이제 선생님 ${Wro} 시작해 보세요`, d: `① ${W} 칸을 누르고 고르기<br>② ${C ? "활동" : "수가·치료"} 누르고 기록 완료<br>③ 평가만 넣으면 SOAP·보고서·치료 보고서까지` },
 ].filter(Boolean); };
 const tourCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
