@@ -806,50 +806,129 @@ async function chartOcr(req: Request) {
   return askJson(chartOcrPrompt(role), CHART_OCR_SCHEMA, text, "cheap");
 }
 
-// ---------- 내 환자에 맞는 치료 논문 찾기 (웹 검색) ----------
-// 담당 대상자의 진단·목표·해 온 중재를 보고, 실제로 적용해 볼 치료기법 논문을 해외 문헌에서 찾아 소개한다.
-// 웹 검색 도구로 찾은 결과만 쓰고(지어내기 방지), 링크를 함께 돌려줘 치료사가 원문을 확인한다. 개인정보는 보내지 않는다(진단·목표·중재명만).
-const papersPrompt = (role: string) => `당신은 ${MENTOR[role]}입니다. 후배 치료사가 담당 ${KID.has(role) ? "아동" : "대상자"}에게 새로 적용해 볼 치료기법 논문을 **한 번에 한 편씩** 받습니다.
-web_search 도구로 **최근 5년 이내** 영어 논문(무작위 대조 연구, 체계적 문헌고찰, 임상 지침, 사례 연구)을 검색해, 입력의 "이미 소개한 논문" 목록에 **없는** 논문 **1편**만 고릅니다. 고르는 기준(중요한 순서):
-1) **대상자 일치** — 입력의 진단명·연령대와 같은(최대한 비슷한) 대상을 연구한 논문. 대상이 다르면 결과가 좋아도 고르지 않습니다.
-2) **치료기법(중재 프로토콜) 논문** — 중재 방법·용량(횟수·시간·기간)이 적혀 있어 바로 따라 해 볼 수 있는 것.
-3) 입력의 목표·지금까지 한 중재와 이어지는 것.
-검색 결과에 실제로 있는 논문만 씁니다(제목·저자·연도·저널·URL은 검색 결과 그대로). 확실하지 않으면 넣지 않습니다.
+// ---------- 내 환자에 맞는 치료 논문 찾기 (PubMed 서지 검색) ----------
+// 2026-12-05 사용자 지시: 대상자의 장기목표·단기목표·진단명으로 찾고, 최근 10년 논문만, 맞는 논문이 없으면 직종 대표 학술지에서, 해외 학술지 위주.
+// 예전에는 AI의 웹 검색에 맡겼다. 지금은 ① AI가 입력을 영어 검색어로 바꾸고 ② 서버가 PubMed(미국 국립의학도서관)에서 직접 찾고
+// ③ AI는 후보 초록 가운데 한 편을 골라 요약만 한다. 제목·저자·연도·학술지·링크는 PubMed 값을 그대로 쓴다(AI가 서지를 지어낼 수 없다).
+// PubMed로 나가는 것은 영어 검색어뿐이다(기록 글·이름·기기 번호는 보내지 않는다).
+const EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils";
+const PAPER_YEARS = 10;
+// 사용자가 준 목록(2026-12-05). 표기는 PubMed 학술지 약칭 — 2026-12-05 esearch로 하나씩 확인함.
+const J_OT = ["Am J Occup Ther", "Br J Occup Ther", "Aust Occup Ther J", "Can J Occup Ther", "Scand J Occup Ther", "OTJR (Thorofare N J)"];
+const J_PT = ["Phys Ther", "J Physiother", "J Orthop Sports Phys Ther", "Physiotherapy", "J Neurol Phys Ther"];
+const J_REHAB = ["Arch Phys Med Rehabil", "Clin Rehabil", "Neurorehabil Neural Repair", "J Rehabil Med", "Disabil Rehabil"];
+const journalsOf = (role: string) => [...(["OT", "POT", "SI", "COG"].includes(role) ? J_OT : ["PT", "PPT"].includes(role) ? J_PT : []), ...J_REHAB];
+const jq = (list: string[]) => `(${list.map((j) => `"${j}"[ta]`).join(" OR ")})`;
+const PAPER_TERMS_SCHEMA = {
+  type: "object",
+  properties: {
+    condition: { type: "array", items: { type: "string" }, description: "진단명의 영어 검색어 1~3개(동의어). 예: stroke, hemiplegia" },
+    goal: { type: "array", items: { type: "string" }, description: "장기·단기 목표가 가리키는 기능의 영어 검색어 1~4개. 예: self-feeding, activities of daily living" },
+    intervention: { type: "array", items: { type: "string" }, description: "지금까지 한 중재와 이어지는 영어 검색어 0~3개" },
+  },
+  required: ["condition", "goal", "intervention"],
+  additionalProperties: false,
+};
+const paperTermsPrompt = (role: string) => `당신은 ${MENTOR[role]}이며 PubMed 검색에 능숙합니다. 입력(진단명, 장기·단기 치료 목표, 지금까지 한 중재)을 읽고 PubMed에 넣을 **영어 검색어**를 만듭니다.
+- condition: 진단명(질환·상태)을 가리키는 낱말. goal: 목표가 가리키는 기능·활동(목표가 가장 중요합니다). intervention: 중재 이름.
+- 낱말은 짧게(1~3단어), 논문 저자 키워드나 MeSH에 흔히 쓰이는 표현으로. 검색 연산자·따옴표·대괄호는 넣지 않습니다.
+- 입력에 없는 진단·목표를 만들지 않습니다. 진단명이 비어 있으면 condition은 빈 배열. 이름·날짜·기관은 넣지 않습니다.`;
+const PAPER_PICK_SCHEMA = {
+  type: "object",
+  properties: {
+    pmid: { type: "string", description: "고른 논문의 PMID. 맞는 논문이 없으면 빈 문자열" },
+    technique: { type: "string", description: "치료기법 이름(한국어)" },
+    three: { type: "array", items: { type: "string" } },
+    search_note: { type: "string" },
+  },
+  required: ["pmid", "technique", "three", "search_note"],
+  additionalProperties: false,
+};
+const paperPickPrompt = (role: string) => `당신은 ${MENTOR[role]}입니다. 후배 치료사가 담당 ${KID.has(role) ? "아동" : "대상자"}에게 적용해 볼 치료 논문을 **한 번에 한 편** 받습니다.
+입력에는 <대상자>(진단명·장기/단기 목표·해 온 중재)와 PubMed에서 찾은 <후보> 논문들(PMID·제목·학술지·연도·키워드·초록)이 있습니다. 후보 가운데 **1편**을 고릅니다. 고르는 기준(중요한 순서):
+1) **목표·진단 일치** — 대상자의 장기·단기 목표와 진단명에 가장 가까운 논문. 논문의 키워드가 목표·진단과 겹치는지 먼저 봅니다. 대상이 다르면 결과가 좋아도 고르지 않습니다.
+2) **치료기법(중재 프로토콜) 논문** — 중재 방법·용량(횟수·시간·기간)이 초록에 있어 따라 해 볼 수 있는 것. 무작위 대조 연구·체계적 고찰·임상 지침을 우선합니다.
+3) 지금까지 한 중재와 이어지는 것.
+후보에 맞는 논문이 없으면 pmid를 빈 문자열로 두고 search_note에 이유를 한 줄 씁니다. **후보에 없는 논문을 만들지 않습니다.**
 
-**URL 규칙**: 치료사가 눌러서 초록을 바로 읽을 수 있는 공개 페이지여야 합니다 — PubMed(pubmed.ncbi.nlm.nih.gov), PMC, 저널 공식 초록 페이지, Google Scholar 항목 순으로 우선합니다. 로그인·구독이 필요한 PDF 직링크는 쓰지 않습니다. 전문을 못 열어도 괜찮습니다 — **초록(abstract)만으로 결과 위주 요약**이 가능하면 선택하세요.
-
-반드시 아래 JSON만 출력합니다(설명 문장 없이):
-{"paper":{"title":"원제","authors":"제1저자 외","year":"2023","journal":"저널","url":"초록을 볼 수 있는 링크","technique":"치료기법 이름(한국어)","three":["① 누구에게: 연구 대상(진단·인원·연령대)과 내 대상자와 비슷한 점","② 무엇을 얼마나: 중재 내용과 용량(1회 시간·주당 횟수·총 기간)","③ 결과: 비교군 대비 핵심 결과(초록의 수치 위주)","④ 내 대상자에게 적용한다면: 지금 치료 일정 안에서 쓰는 방법","⑤ 한계: 연구 설계·규모 등 주의할 점"]},"search_note":"검색어 한 줄"}
-
-규칙: three는 **정확히 5개**, 각 줄은 "① 누구에게: ", "② 무엇을 얼마나: ", "③ 결과: ", "④ 내 대상자에게 적용한다면: ", "⑤ 한계: " 라벨로 시작하는 한국어 한 문장(길어도 두 문장, 줄마다 100자 안팎 — 확인이 필요한 점은 ⑤ 한계에 모아 씁니다), 초록에 있는 내용 위주(없는 수치를 만들지 않음 — 초록에 없는 항목은 "초록에 없음"이라고 적습니다). ④는 입력에 "치료 일정: …" 줄이 있으면 그 일정 안에서 씁니다(예: "주 3회 회기 중 10분을 거울치료로"). 회기 수나 회기 시간을 늘리자고 하지 않습니다. 적합한 논문을 못 찾으면 {"paper":null,"search_note":"이유 한 줄"}. 약물·수술은 다루지 않습니다. 이름·등록번호는 쓰지 않습니다.`;
+three는 **정확히 5개**, 각 줄은 "① 누구에게: ", "② 무엇을 얼마나: ", "③ 결과: ", "④ 내 대상자에게 적용한다면: ", "⑤ 한계: " 라벨로 시작하는 한국어 한 문장(길어도 두 문장, 줄마다 100자 안팎). **초록에 있는 내용만** 씁니다(없는 수치를 만들지 않음 — 초록에 없는 항목은 "초록에 없음"). ④는 입력에 "치료 일정: …" 줄이 있으면 그 일정 안에서 씁니다. 회기 수나 회기 시간을 늘리자고 하지 않습니다. 초록 문장을 그대로 옮기지 말고 요약합니다. 약물·수술은 다루지 않습니다. 이름·등록번호는 쓰지 않습니다.`;
+type Cand = { pmid: string; title: string; journal: string; year: string; authors: string; keywords: string[]; abstract: string };
+const unx = (t: string) => t.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d))).replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const cleanTerm = (t: unknown) => String(t ?? "").replace(/["\[\]()]/g, " ").replace(/\b(AND|OR|NOT)\b/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+const orq = (list: string[]) => (list.length ? `(${list.map((t) => `"${t}"`).join(" OR ")})` : "");
+async function eutil(path: string, params: Record<string, string>) {
+  const q = new URLSearchParams({ db: "pubmed", tool: "rehabnote", ...params });
+  const k = Deno.env.get("NCBI_API_KEY"); if (k) q.set("api_key", k);
+  for (let i = 0; i < 2; i++) {
+    const r = await fetch(`${EUTILS}/${path}?${q}`, { signal: AbortSignal.timeout(12000) }).catch(() => null);
+    if (r?.ok) return await r.text();
+    await new Promise((res) => setTimeout(res, 700)); // 한도(초당 3번)에 걸리면 한 번만 다시
+  }
+  return "";
+}
+async function pubmedIds(term: string): Promise<string[]> {
+  const y = new Date().getFullYear();
+  const t = await eutil("esearch.fcgi", { retmode: "json", retmax: "12", sort: "relevance", term: `${term} AND ${y - PAPER_YEARS}:${y}[dp] AND hasabstract AND english[la]` });
+  try { return (JSON.parse(t).esearchresult?.idlist || []).map(String); } catch { return []; }
+}
+async function pubmedFetch(ids: string[]): Promise<Cand[]> {
+  if (!ids.length) return [];
+  const xml = await eutil("efetch.fcgi", { retmode: "xml", id: ids.join(",") });
+  const one = (s: string, tag: string) => { const m = s.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`)); return m ? unx(m[1]) : ""; };
+  const all = (s: string, tag: string) => [...s.matchAll(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "g"))].map((m) => unx(m[1]));
+  return (xml.match(/<PubmedArticle>[\s\S]*?<\/PubmedArticle>/g) || []).map((a) => {
+    const authors = [...a.matchAll(/<Author[^>]*>[\s\S]*?<LastName>([\s\S]*?)<\/LastName>(?:[\s\S]*?<Initials>([\s\S]*?)<\/Initials>)?[\s\S]*?<\/Author>/g)].map((m) => `${unx(m[1])} ${unx(m[2] || "")}`.trim());
+    const pub = a.match(/<PubDate>([\s\S]*?)<\/PubDate>/)?.[1] || "";
+    return { pmid: one(a, "PMID"), title: one(a, "ArticleTitle"), journal: one(a, "ISOAbbreviation") || one(a, "Title"),
+      year: (pub.match(/<Year>(\d{4})<\/Year>/)?.[1] || pub.match(/(\d{4})/)?.[1] || ""),
+      authors: authors.length > 1 ? `${authors[0]} 외` : authors[0] || "",
+      keywords: [...new Set([...all(a, "Keyword"), ...all(a, "DescriptorName")])].filter((k) => k.length < 60 && !/^(Humans|Male|Female|Adult|Aged|Middle Aged|Animals|Young Adult|Aged, 80 and over)$/.test(k)).slice(0, 14),
+      abstract: all(a, "AbstractText").join(" ").slice(0, 2000) };
+  }).filter((c) => c.pmid && c.title && c.abstract);
+}
 async function papers(req: Request, free = false) {
-  const { role, text } = await req.json().catch(() => ({}));
+  const { role, text, seen } = await req.json().catch(() => ({}));
   if (free && typeof text === "string" && text.length > 800) return json(413, { error: "too_long" }); // 무료판: 낱말 몇 줄만 받는다
   if (!ROLE_RULES[role] || typeof text !== "string" || !text.trim()) return json(400, { error: "bad_request" });
-  const key = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!key) return json(503, { error: "not_configured" });
   if (text.length > 8000) return json(413, { error: "too_long" });
-  const client = new Anthropic({ apiKey: key });
-  const res = await client.messages.create({
-    model: free ? "claude-haiku-5-5" : "claude-sonnet-5-5", // 수지타산(2026-11-04): papers도 Opus 제거 — MODELS 표와 맞춤. 무료판은 가장 싼 모델·검색 3번까지
-    max_tokens: free ? 3000 : 6000,
-    system: papersPrompt(role),
-    tools: [{ type: "web_search_20250305", name: "web_search", max_uses: free ? 3 : 6 } as unknown as Anthropic.Tool],
-    messages: [{ role: "user", content: text }],
-  });
-  const out = res.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("\n");
-  const m = out.match(/\{[\s\S]*\}/);
-  if (!m) return json(502, { error: "upstream" });
-  try {
-    const data = JSON.parse(m[0]);
-    // 링크 없는 논문은 버린다(지어낸 것일 수 있다). 옛 형식(papers 배열)으로 오면 첫 항목만 쓴다.
-    const cand = data.paper || (Array.isArray(data.papers) ? data.papers[0] : null);
-    const ok = cand && typeof cand.url === "string" && /^https?:\/\//.test(cand.url);
-    // 웹 검색 인용 표시(<cite index=…>…</cite>, 가끔 "(cite …>"로 깨져 옴)가 글에 섞여 나오면 표시만 지운다
-    const clean = (v: unknown) => (typeof v === "string" ? v.replace(/[<(]\/?cite\b[^>]*>/g, "") : v);
-    if (ok) { for (const k of Object.keys(cand)) cand[k] = Array.isArray(cand[k]) ? cand[k].map(clean) : clean(cand[k]); }
-    return json(200, { paper: ok ? cand : null, search_note: data.search_note || "" });
-  } catch { return json(502, { error: "upstream" }); }
+  // ① 영어 검색어 (싼 모델)
+  const tr = await askJson(paperTermsPrompt(role), PAPER_TERMS_SCHEMA, text, "cheap");
+  if (!tr.ok) return tr;
+  const terms = await tr.json();
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(cleanTerm).filter(Boolean).slice(0, 4) : []);
+  const cond = orq(list(terms.condition)), goal = orq(list(terms.goal)), tx = orq(list(terms.intervention));
+  const prof = ["OT", "POT", "SI", "COG"].includes(role) ? '("occupational therapy" OR rehabilitation)' : ["PT", "PPT"].includes(role) ? '("physical therapy" OR physiotherapy OR rehabilitation)' : "(rehabilitation OR therapy)";
+  const kid = KID.has(role) ? " AND (child OR children OR pediatric OR paediatric)" : "";
+  const jl = jq(journalsOf(role));
+  // ② 대표 학술지 안에서 먼저, 없으면 PubMed 전체로 넓힌다(목표+진단 → 진단+중재 → 진단만 → 목표만). 앞에서 찾은 것이 후보 앞자리에 온다.
+  const tries = [
+    cond && goal ? `${cond} AND ${goal} AND ${jl}` : "",
+    cond && goal ? `${cond} AND ${goal}${kid}` : "",
+    cond && tx ? `${cond} AND ${tx}${kid}` : "",
+    cond ? `${cond} AND ${jl}` : "",
+    cond ? `${cond} AND ${prof}${kid}` : "",
+    goal ? `${goal} AND ${jl}${kid}` : "",
+  ].filter(Boolean);
+  const skip = new Set<string>((Array.isArray(seen) ? seen : []).map((u) => String(u).match(/(\d{5,9})\/?$/)?.[1] || "").filter(Boolean));
+  for (const m of (text.match(/제외\)?:[^\n]*/g) || []).join(" ").matchAll(/\bp([0-9a-z]{4,7})\b/g)) { const n = parseInt(m[1], 36); if (n > 0) skip.add(String(n)); } // 무료판은 글 안의 "이미 받은 논문 표시(제외): p…" 줄로 받는다(PubMed 번호를 36진 글자로 — 앱의 긴 숫자 가림을 피하려고)
+  const ids: string[] = []; const used: string[] = [];
+  for (const q of tries) {
+    const got = (await pubmedIds(q)).filter((id) => !skip.has(id) && !ids.includes(id));
+    if (got.length) { ids.push(...got); used.push(q); }
+    if (ids.length >= 8) break;
+  }
+  if (!ids.length) return json(200, { paper: null, search_note: "PubMed에서 최근 10년 안의 맞는 논문을 찾지 못했어요." });
+  const cands = await pubmedFetch(ids.slice(0, free ? 6 : 8));
+  if (!cands.length) return json(200, { paper: null, search_note: "논문 초록을 받아 오지 못했어요." });
+  // ③ 후보 가운데 한 편 고르기 + 5줄 요약
+  const body = `<대상자>\n${text.slice(0, 6000)}\n</대상자>\n\n<후보>\n${cands.map((c) => `PMID ${c.pmid}\n제목: ${c.title}\n학술지: ${c.journal} (${c.year})\n키워드: ${c.keywords.join(", ") || "-"}\n초록: ${c.abstract}`).join("\n\n")}\n</후보>`;
+  const pr = await askJson(paperPickPrompt(role), PAPER_PICK_SCHEMA, body, free ? "cheap" : "think");
+  if (!pr.ok) return pr;
+  const pick = await pr.json();
+  const c = cands.find((x) => x.pmid === String(pick.pmid || "").replace(/\D/g, ""));
+  if (!c || !Array.isArray(pick.three) || !pick.three.length) return json(200, { paper: null, search_note: String(pick.search_note || "") });
+  return json(200, { paper: { title: c.title, authors: c.authors, year: c.year, journal: c.journal, url: `https://pubmed.ncbi.nlm.nih.gov/${c.pmid}/`, pmid: c.pmid, keywords: c.keywords.slice(0, 8),
+    technique: String(pick.technique || c.title), three: pick.three.slice(0, 5).map(String) }, search_note: String(pick.search_note || used[0] || "") });
 }
 
 Deno.serve(async (req) => {
