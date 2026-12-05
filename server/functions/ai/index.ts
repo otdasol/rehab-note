@@ -852,6 +852,14 @@ const paperPickPrompt = (role: string) => `당신은 ${MENTOR[role]}입니다. �
 후보에 맞는 논문이 없으면 pmid를 빈 문자열로 두고 search_note에 이유를 한 줄 씁니다. **후보에 없는 논문을 만들지 않습니다.**
 
 three는 **정확히 5개**, 각 줄은 "① 누구에게: ", "② 무엇을 얼마나: ", "③ 결과: ", "④ 내 대상자에게 적용한다면: ", "⑤ 한계: " 라벨로 시작하는 한국어 한 문장(길어도 두 문장, 줄마다 100자 안팎). **초록에 있는 내용만** 씁니다(없는 수치를 만들지 않음 — 초록에 없는 항목은 "초록에 없음"). ④는 입력에 "치료 일정: …" 줄이 있으면 그 일정 안에서 씁니다. 회기 수나 회기 시간을 늘리자고 하지 않습니다. 초록 문장을 그대로 옮기지 말고 요약합니다. 약물·수술은 다루지 않습니다. 이름·등록번호는 쓰지 않습니다.`;
+// 스터디 탭(2026-12-05 사용자 지시): 치료사가 주로 보는 대상자군에 맞춰 매일 한 편. 특정 환자 한 명이 아니라 '이 치료사가 공부할 논문'을 고른다.
+const paperStudyPrompt = (role: string) => `당신은 ${MENTOR[role]}입니다. 후배 치료사가 **매일 한 편씩 공부할 논문**을 받습니다. 이 치료사가 실제로 보는 대상자군에 맞는 논문이어야 임상 역량이 자랍니다.
+입력에는 <대상자>(오늘의 초점 진단, 그 진단의 대상자들에게 세운 장기/단기 목표, 해 온 중재, 주로 보는 진단 목록, 지금까지 받은 논문의 키워드)와 PubMed에서 찾은 <후보> 논문들(PMID·제목·학술지·연도·키워드·초록)이 있습니다. 후보 가운데 **1편**을 고릅니다. 기준(중요한 순서):
+1) 초점 진단·목표와 맞는 논문. 논문 키워드가 진단·목표, 그리고 지금까지 받은 논문 키워드와 이어지는지 봅니다(같은 주제를 조금씩 넓혀 가도록).
+2) 배울 것이 분명한 논문 — 무작위 대조 연구·체계적 고찰·임상 지침, 중재 방법이 초록에 드러난 것.
+후보에 맞는 논문이 없으면 pmid를 빈 문자열로 두고 search_note에 이유를 한 줄 씁니다. **후보에 없는 논문을 만들지 않습니다.**
+
+technique에는 이 논문의 주제를 한국어 한 구절로 씁니다. three는 **정확히 5개**, 각 줄은 "① 무엇을 본 연구: ", "② 어떻게: ", "③ 결과: ", "④ 임상에서 쓸 점: ", "⑤ 한계: " 라벨로 시작하는 한국어 한 문장(길어도 두 문장, 줄마다 100자 안팎). **초록에 있는 내용만** 씁니다(없는 수치를 만들지 않음 — 초록에 없는 항목은 "초록에 없음"). 초록 문장을 그대로 옮기지 말고 요약합니다. 약물·수술은 다루지 않습니다. 이름·등록번호는 쓰지 않습니다.`;
 type Cand = { pmid: string; title: string; journal: string; year: string; authors: string; keywords: string[]; abstract: string };
 const unx = (t: string) => t.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d))).replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const cleanTerm = (t: unknown) => String(t ?? "").replace(/["\[\]()]/g, " ").replace(/\b(AND|OR|NOT)\b/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
@@ -887,7 +895,8 @@ async function pubmedFetch(ids: string[]): Promise<Cand[]> {
   }).filter((c) => c.pmid && c.title && c.abstract);
 }
 async function papers(req: Request, free = false) {
-  const { role, text, seen } = await req.json().catch(() => ({}));
+  const { role, text, seen, mode, kw } = await req.json().catch(() => ({}));
+  const study = mode === "study" && !free; // 스터디 탭: 무료판에는 없다
   if (free && typeof text === "string" && text.length > 800) return json(413, { error: "too_long" }); // 무료판: 낱말 몇 줄만 받는다
   if (!ROLE_RULES[role] || typeof text !== "string" || !text.trim()) return json(400, { error: "bad_request" });
   if (text.length > 8000) return json(413, { error: "too_long" });
@@ -900,10 +909,12 @@ async function papers(req: Request, free = false) {
   const prof = ["OT", "POT", "SI", "COG"].includes(role) ? '("occupational therapy" OR rehabilitation)' : ["PT", "PPT"].includes(role) ? '("physical therapy" OR physiotherapy OR rehabilitation)' : "(rehabilitation OR therapy)";
   const kid = KID.has(role) ? " AND (child OR children OR pediatric OR paediatric)" : "";
   const jl = jq(journalsOf(role));
+  const past = study ? orq(list(kw).slice(0, 3)) : "";
   // ② 대표 학술지 안에서 먼저, 없으면 PubMed 전체로 넓힌다(목표+진단 → 진단+중재 → 진단만 → 목표만). 앞에서 찾은 것이 후보 앞자리에 온다.
   const tries = [
     cond && goal ? `${cond} AND ${goal} AND ${jl}` : "",
     cond && goal ? `${cond} AND ${goal}${kid}` : "",
+    study && cond && past ? `${cond} AND ${past}${kid}` : "", // 스터디: 지금까지 받은 논문의 키워드와 이어지는 것
     cond && tx ? `${cond} AND ${tx}${kid}` : "",
     cond ? `${cond} AND ${jl}` : "",
     cond ? `${cond} AND ${prof}${kid}` : "",
@@ -922,7 +933,7 @@ async function papers(req: Request, free = false) {
   if (!cands.length) return json(200, { paper: null, search_note: "논문 초록을 받아 오지 못했어요." });
   // ③ 후보 가운데 한 편 고르기 + 5줄 요약
   const body = `<대상자>\n${text.slice(0, 6000)}\n</대상자>\n\n<후보>\n${cands.map((c) => `PMID ${c.pmid}\n제목: ${c.title}\n학술지: ${c.journal} (${c.year})\n키워드: ${c.keywords.join(", ") || "-"}\n초록: ${c.abstract}`).join("\n\n")}\n</후보>`;
-  const pr = await askJson(paperPickPrompt(role), PAPER_PICK_SCHEMA, body, free ? "cheap" : "think");
+  const pr = await askJson(study ? paperStudyPrompt(role) : paperPickPrompt(role), PAPER_PICK_SCHEMA, body, free ? "cheap" : "think");
   if (!pr.ok) return pr;
   const pick = await pr.json();
   const c = cands.find((x) => x.pmid === String(pick.pmid || "").replace(/\D/g, ""));
