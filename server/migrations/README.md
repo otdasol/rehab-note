@@ -33,4 +33,4 @@ select version, name, statements from supabase_migrations.schema_migrations orde
 | 20261204 | org_shared_tools | `organizations.shared_tools`(jsonb, 직무별 도구 이름 목록 — 기관 공용 평가 도구) + select·update 칸 권한 + 감사 트리거(`shared_tools: true`만 남김) — 파일 `20261204_org_shared_tools.sql`, **2026-12-04 적용됨(사용자 "배포 허용")** |
 
 서버 함수 배포 기록: 2026-12-04 `ai` v28 · `ai-next` v14 (커밋 `6662455` — 무료판 문 `freeGate`, 토큰 없는 요청은 papers만).
-서버 함수 배포 기록: 2026-12-05 `ai` v29 · `ai-next` v15 (커밋 `18d0015` — 논문 찾기를 PubMed 서지 검색으로: 최근 10년·대표 학술지 우선, AI 웹 검색 없음). 사용자 "배포 허용".
+서버 함수 배포 기록: 2026-12-05 `ai` v29 · `ai-next` v15 (커밋 `18d0015` — 논문 찾기를 PubMed 서지 검색으로: 최근 10년·대표 학술지 우선, AI 웹 검색 없음). 사용자 "배포 허용". · 2026-12-05 `ai` v30 · `ai-next` v16 (커밋 `e84295b` — papers op에 스터디 방식 `mode:"study"`와 오늘의 문제 `quiz`, 새 kind·마이그레이션 없음). 사용자 "배포 허용".
