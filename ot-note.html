@@ -6836,9 +6836,35 @@ $("#payOther").oninput = (e) => { draftPay = Number(e.target.value.replace(/[^0-
 $("#dlgSettings").addEventListener("click", (e) => { if (e.target === $("#dlgSettings")) $("#dlgSettings").close(); });
 $("#setRecLen").onclick = (e) => { const b = e.target.closest("button"); if (b) for (const x of $("#setRecLen").children) x.classList.toggle("on", x === b); recPreview(); };
 /** 설정의 '치료기록 길이' 아래 예시: 고른 길이·직무로 가짜 회기 하나를 실제 조립 함수(composeRecord)에 넣어 보여 준다. 저장하지 않고, 설정 값은 곧바로 되돌린다 */
+// 첫 화면·설정의 '기록 예시'에 넣는 가상 회기(2026-12-05 사용자 지시 — 예시가 너무 밋밋해 기대가 낮아진다). 앱의 실제 기록 생성기에 그대로 넣으므로 예시 = 실제 결과물.
+// 임상 글은 초안 — 교수 검수 대상(PT·소아는 현직 검수). 고칠 때는 여기만. 표에 없는 직무는 예전처럼 앞의 두 항목으로 만든다.
+const demoPt = (o) => ({ mods: [], parts: [], side: "", aid: [], gaitObs: [], stairs: false, ex: [], dist: "", reps: "", sets: "", nrsPre: "", nrsPost: "", bpPre: "", bpPost: "", hr: "", spo2: "", borg: "",
+  wb: "", gaitAssist: "", modMin: "", modSet: "", painSite: "", hep: "", hepFreq: "", painType: [], painWhen: [], exd: {}, ...o });
+const REC_DEMO = {
+  OT: () => ({ precaution: "낙상 주의 · Lt. shoulder subluxation(견인 금지)",
+    log: { items: ["상지 기능 훈련", "옷 입기 훈련", "인지 훈련"], done: { "상지 기능 훈련": "min A", "옷 입기 훈련": "mod A", "인지 훈련": "SBA" }, adl: { "식사": "SBA", "옷 입기(상의)": "mod A" }, assist: "min A", response: ["협조적", "피로 호소"],
+      note: "Lt. U/E Brunnstrom stage 3 — reaching 시 shoulder hiking·trunk 보상 관찰되어 scapular 안정화 후 과제 시행함\n- 상의 착의 시 Lt. unilateral neglect로 좌측 소매 찾기에 verbal cue 2회 필요함" } }),
+  PT: () => ({ precaution: "낙상 주의",
+    log: { items: ["보행 훈련", "균형 훈련", "근력 강화 운동"], done: { "균형 훈련": "min A" }, response: ["협조적"],
+      note: "Rt. stance phase 체중 지지 시간 짧음 — weight shifting 시 tactile cue 제공함",
+      pt: demoPt({ mods: ["FES"], parts: ["발목"], side: "Rt.", modMin: "15", modSet: "tibialis anterior", aid: ["4-point cane", "AFO"], dist: "20", reps: "3", gaitAssist: "CGA", gaitObs: ["foot drag", "무릎 과신전"],
+        ex: ["교각 운동", "앉았다 일어서기"], exd: { "교각 운동": { load: "", sets: "10회×3", min: "" }, "앉았다 일어서기": { load: "", sets: "10회×2", min: "" } },
+        painSite: "Rt. 무릎", painWhen: ["체중부하 시"], nrsPre: "3", nrsPost: "2", bpPre: "128/82", bpPost: "134/84", hr: "88", spo2: "97", borg: "13", hep: "교각 10회×3, 발목 펌프", hepFreq: "매일" }) } }),
+  POT: () => { const al = assistList(); return { precaution: "",
+    log: { items: ["감각통합 활동", "소근육·손 기능 훈련", "자조(식사·옷 입기) 훈련"], done: { "소근육·손 기능 훈련": al[2] || al[0], "자조(식사·옷 입기) 훈련": al[3] || al[0] }, response: ["협조적"],
+      note: "연필 파지 시 thumb wrap grasp 관찰됨 — pencil grip 적용 후 static tripod grasp 유도함\n- 전정·고유수용성 입력 후 착석 유지와 과제 집중 시간이 늘어남",
+      parentNote: "가정에서 집게·빨래집게 놀이로 pinch 연습을 이어 가도록 안내함" } }; },
+  PPT: () => ({ precaution: "낙상 주의",
+    log: { items: ["무릎서기·서기 훈련", "보행 훈련", "균형 훈련"], response: ["협조적"],
+      note: "spastic diplegia — crouch gait 경향 있어 hamstring·gastrocnemius 신장 후 서기 훈련 시행함",
+      parentNote: "가정에서 할 hamstring 스트레칭 방법을 보호자에게 교육함",
+      pt: demoPt({ aid: ["walker", "AFO"], dist: "10", reps: "3", gaitAssist: "min A", gaitObs: ["보폭 비대칭"], ex: ["체중 이동", "스트레칭"] }) } }),
+};
 function recExample(r, len) {
   const keep = { role: db.settings.role, recLen: db.settings.recLen };
   try { db.settings.role = r; db.settings.recLen = len;
+    const demo = REC_DEMO[r]?.();
+    if (demo) return composeRecord({ id: "preview", tools: [], transcript: "", precaution: demo.precaution || "", log: { ...emptyLog(), ...demo.log } }) || "–";
     const it = LOG_ITEMS[role()].slice(0, 2), lv = assistList()[2] || assistList()[0];
     return composeRecord({ id: "preview", log: { ...emptyLog(), items: it, done: { [it[0]]: lv }, assist: lv, response: ["협조적"], note: "특이사항 없음" }, tools: [], precaution: "", transcript: "" }) || "–";
   } catch (e) { return "–"; } finally { Object.assign(db.settings, keep); }
