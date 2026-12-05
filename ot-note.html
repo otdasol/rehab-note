@@ -1016,6 +1016,8 @@ const isCenter = () => CENTER_ROLES.includes(db.settings.role);
 const isPT = () => ["PT", "PPT"].includes(db.settings.role); // 물리치료 화면(보행·체중지지·활력징후 카드)을 쓰는 직무
 const isKid = () => isCenter() || ["POT", "PPT"].includes(db.settings.role); // 아동 어휘(아동·촉구·보호자)를 쓰는 직무. 병원 소아 OT는 수가 기록이지만 말은 아동식
 const who = () => (isKid() ? "아동" : "환자");
+const wj = (a, b) => who() + (isKid() ? a : b); // 받침에 맞는 조사: wj("이", "가") → 아동이 / 환자가
+const whoObj = () => (isKid() ? "아동을" : "환자를");
 Object.assign(ROLE, {
   SI: { name: "감각통합(작업치료)", short: "감각통합", hint: ["활동·시간", "감각 반응", "촉구 수준", "특이사항", "다음 계획"],
         example: "예: T스윙 5분 동안 웃으며 '또' 요구 2회, 트램펄린 20회 점프 후 차례 기다리기 언어 촉구 2회." },
@@ -2176,7 +2178,7 @@ function renderToday() {
   let html = !db.patients.length && isToday ? `<div class="card row" style="gap:10px;margin-bottom:12px;background:var(--primary-soft);box-shadow:none;border-color:transparent">
     <img class="tip-face" src="./design/mascot.webp" alt=""><span class="spacer small"><b>처음이세요?</b><br>${whoObj()} 요일·시간별로 한 번 등록해 두면 매일 일정에 저절로 들어가요. 빈 칸을 눌러 ${who()} 표시를 넣어도 돼요.</span>
     <button class="btn" data-weekhint style="height:36px;padding:0 12px;font-size:13px;flex:none">주간 일정</button></div>
-    <button class="btn block" data-sample style="margin:-4px 0 12px;height:40px;font-size:14px">견본 ${who()}로 둘러보기 (가상 자료)</button>` : "";
+    <button class="btn block" data-sample style="margin:-4px 0 12px;height:40px;font-size:14px">견본 ${wj("으로", "로")} 둘러보기 (가상 자료)</button>` : "";
   if (!PERSONAL && !inst()?.session && isToday) html += `<div class="card row" style="gap:10px;margin-bottom:12px;border-left:4px solid var(--coach)">
     <span class="spacer small"><b>기관 로그인 전</b> — AI 기능이 잠겨 있어요.</span>
     <button class="btn" data-instlogin style="height:34px;padding:0 12px;font-size:13px;flex:none">로그인</button></div>`;
@@ -2554,12 +2556,12 @@ function renderReports() {
   // 처음 열면: 평가 탭에 넣은 점수가 날짜와 함께 보고서에 저절로 들어간다는 것부터 알려 준다 (알겠어요를 누를 때까지)
   const guide = db.settings.rpGuideSeen ? "" : `<div class="card row" style="gap:10px;margin-bottom:12px;background:var(--primary-soft);box-shadow:none;border-color:transparent;align-items:flex-start">
     <img class="tip-face" src="./design/mascot.webp" alt=""><span class="spacer small"><b>처음이세요?</b><br>세션의 <b>평가</b> 탭에 점수를 넣으면, 보고서에 <b>평가 날짜와 함께 자동으로 채워져요.</b><br>
-      ${who()}를 고르고 ① 넣을 회기 → ② 자동으로 채운 내용 확인 → ③ 소견·목표는 단어를 눌러 쓰면 돼요.</span>
+      ${whoObj()} 고르고 ① 넣을 회기 → ② 자동으로 채운 내용 확인 → ③ 소견·목표는 단어를 눌러 쓰면 돼요.</span>
     <button class="btn" data-rpguide style="height:36px;padding:0 12px;font-size:13px;flex:none">알겠어요</button></div>`;
   $("#reportList").innerHTML = guide + (todo.length ? `<div class="card todo-card"><b>📋 써야 할 보고서 ${todo.length}건</b>
       ${todo.map(([p, t, why]) => `<div class="row todo-row"><span class="spacer"><b>${esc(nm(p))}</b> <span class="muted small">${why}</span></span>
         <button class="btn primary" data-rpopen="${p.id}" data-ct="${t}" style="height:34px;padding:0 12px;font-size:13px;flex:none">${reportName(t)}</button></div>`).join("")}</div>` : "")
-    + (list.length ? list.map(row).join("") : `<div class="empty-state"><p><b>아직 ${who()}가 없어요</b></p><p class="small">오늘 탭의 주간 일정에서 ${who()}를 등록하면 여기서 보고서를 써요.</p></div>`);
+    + (list.length ? list.map(row).join("") : `<div class="empty-state"><p><b>아직 ${wj("이", "가")} 없어요</b></p><p class="small">오늘 탭의 주간 일정에서 ${whoObj()} 등록하면 여기서 보고서를 써요.</p></div>`);
 }
 $("#reportList").addEventListener("click", (e) => {
   if (e.target.closest("[data-rpguide]")) { db.settings.rpGuideSeen = today(); save(); renderReports(); return; }
@@ -2630,7 +2632,7 @@ function pbHtml(target, mode) {
   if (doms.length) {
     rows.push(row(mode === "achieve" ? "① 목표" : "① 영역", doms.map((d) => chip("d", d, st.d === d))));
     rows.push(row(st.d ? `② ${esc(oneLine(st.d, 14))}` : "② 내용", bank.desc.map((x) => chip("x", x, false, !st.d))));
-    if (!st.d) rows.push(`<p class="muted small" style="margin:-2px 0 4px">①에서 ${mode === "achieve" ? "목표" : "영역"}를 먼저 고르면 ② 내용을 누를 수 있어요.</p>`);
+    if (!st.d) rows.push(`<p class="muted small" style="margin:-2px 0 4px">①에서 ${mode === "achieve" ? "목표를" : "영역을"} 먼저 고르면 ② 내용을 누를 수 있어요.</p>`);
   } else if (mode === "achieve") rows.push(`<p class="muted small" style="margin:4px 0">${who()} 카드의 '목표'에 목표를 넣으면 여기서 달성 여부를 골라 넣을 수 있어요.</p>`);
   const mine = db.settings.myPhrases?.[role()]?.[mode] || [];
   rows.push(row("자주 쓰는 문장", [
@@ -2915,7 +2917,7 @@ function renderSheetInner() {
       <div class="row" style="margin:0 0 8px;gap:8px"><span class="muted small spacer">평가한 날에만 넣어요 · 도구 이름과 점수, 치료사 해석</span>
         <button class="chip" data-x="evalHelp" aria-label="도움말" style="height:30px;padding:0 12px;font-size:13px;flex:none">${evalHelp ? "닫기" : "?"}</button></div>
       ${evalHelp ? `<p class="muted small" style="margin:0 0 10px">${isCenter() ? "" : "원내 평가지에 적은 점수를 여기엔 도구 이름·총점만 옮겨요. "}<b>치료사 해석</b>(무엇을 뜻하는지·치료에 어떻게 쓸지)은 도구 아래 칸에 적어요. 영역별 점수가 필요하면 <b>+ 영역별 점수</b>로 영역 이름을 선생님 말로 직접 적어 주세요 — 한 번 적은 영역 이름은 다음 기록 때 자동으로 채워져요. 검사지의 공식 문항·채점 기준을 그대로 옮기는 건 저작권 위험이 있어요.<br>
-        정상 기준값은 병원에서 쓰는 기준표(나이·성별) 값을 넣어요. 같은 ${who()}는 다음 평가 때 자동으로 채워지고, 초 단위는 지연배수(측정값÷기준값), 나머지는 정상 대비 %로 계산해요.</p>` : ""}
+        정상 기준값은 병원에서 쓰는 기준표(나이·성별) 값을 넣어요. 같은 ${wj("은", "는")} 다음 평가 때 자동으로 채워지고, 초 단위는 지연배수(측정값÷기준값), 나머지는 정상 대비 %로 계산해요.</p>` : ""}
       <div class="row" style="gap:8px;margin:0 0 10px"><label class="fl" style="margin:0;flex:none">평가 날짜</label>
         <input type="date" data-f="evalDay" value="${esc(s.evalDay || sDay)}" max="${today()}" ${dis} style="flex:1;height:40px">
         ${prevEv ? `<span class="muted small" style="flex:none">지난 평가 ${md(prevEv.day)}</span>` : ""}</div>
@@ -2985,7 +2987,7 @@ function renderSheetInner() {
       <details class="card info-card" data-info ${infoOpen ? "open" : ""} ${p ? 'style="padding:10px 14px"' : ""}>
         <summary class="row">${p ? `<span class="muted small spacer">오늘 칸 수정 · 시간·${who()} 바꾸기</span><span class="info-more">${infoOpen ? "접기" : "열기 ▾"}</span>` : `
           <div class="avatar ${avClass(s.label)}" style="width:46px;height:46px;border-radius:14px;font-size:18px;flex:none">${esc(s.label?.slice(0, 2) || "?")}</div>
-          <div class="spacer" style="min-width:0"><div class="info-name">${s.label ? esc(nm(s, true)) : `<span class="muted">아래에서 ${who()}를 정해 주세요</span>`}</div>
+          <div class="spacer" style="min-width:0"><div class="info-name">${s.label ? esc(nm(s, true)) : `<span class="muted">아래에서 ${whoObj()} 정해 주세요</span>`}</div>
             <div class="muted small info-sub">${esc([s.dx, history(s).length ? `${sessionNumber(s)}회기` : "첫 회기"].filter(Boolean).join(" · "))}</div></div>
           <span class="info-more">${infoOpen ? "접기" : "열기 ▾"}</span>`}
         </summary>
@@ -3406,8 +3408,8 @@ function renderGo() {
       ${list.length ? `<div class="chips" style="max-height:30vh;overflow:auto">${list.map((x) => `<button class="chip" data-gp="${x.id}">${esc(nm(x))}</button>`).join("")}</div>` : ""}
       <div class="section-title" style="margin-top:16px">새 ${who()}</div>
       ${PERSONAL ? "" : `<input id="goName" placeholder="이름" maxlength="30" style="font-weight:800" ${namesOn() ? "" : "disabled"}><p class="muted small" style="margin:6px 0 0">${nameHint()}</p>`}
-      <div class="row" style="gap:8px;margin-top:12px"><button class="btn" data-gx="close" style="flex:1">취소</button><button class="btn primary" data-gx="new" style="flex:1.5">새 ${who()}로 시작</button></div>
-      <p class="muted small" style="margin:10px 0 0">새 ${who()}는 진단명 등 기본 정보를 먼저 적은 뒤 이어져요.</p>`;
+      <div class="row" style="gap:8px;margin-top:12px"><button class="btn" data-gx="close" style="flex:1">취소</button><button class="btn primary" data-gx="new" style="flex:1.5">새 ${wj("으로", "로")} 시작</button></div>
+      <p class="muted small" style="margin:10px 0 0">새 ${wj("은", "는")} 진단명 등 기본 정보를 먼저 적은 뒤 이어져요.</p>`;
   } else if (g.view === "noEval") {
     body = `<h2 style="margin:6px 0 6px;letter-spacing:-0.03em">초기 평가가 아직 없어요</h2>
       <p style="margin:0;line-height:1.55">${esc(nm(s, true))} · 먼저 평가를 입력할까요?<br><span class="muted">급하면 기록부터 써도 돼요. 보고서는 평가가 있어야 열려요.</span></p>
@@ -3584,7 +3586,7 @@ function renderKids() {
   const act = activePatients().filter(hit).sort((a, b) => nm(a, true).localeCompare(nm(b, true), "ko"));
   const gone = db.patients.filter((p) => !p.active && mine(p) && hit(p));
   const list = `<div class="section-title" style="margin-top:12px">${who()} 목록<span class="today-count">${act.length}명</span></div>
-    ${act.length ? act.map(row).join("") : `<p class="muted" style="text-align:center;padding:18px 0">${q ? `찾는 ${who()}가 없어요` : `등록한 ${who()}가 없어요`}</p>`}
+    ${act.length ? act.map(row).join("") : `<p class="muted" style="text-align:center;padding:18px 0">${q ? `찾는 ${wj("이", "가")} 없어요` : `등록한 ${wj("이", "가")} 없어요`}</p>`}
     ${gone.length ? `<div class="section-title" style="margin-top:18px">${endWord()}<span class="today-count">${gone.length}명</span></div>${gone.map(row).join("")}` : ""}`;
   if ($("#csKidList")) { $("#csKidList").innerHTML = list; return; } // 검색 칸의 커서를 지키려고 목록만 다시 그린다
   $("#view-kids").innerHTML = `<div class="row" style="gap:8px;margin-top:14px"><input id="csKidQ" placeholder="이름·진단명으로 찾기" value="${esc(csKidQ)}" style="flex:1;min-width:0">
@@ -3602,15 +3604,15 @@ function renderMy() {
   const came = ss.filter((x) => x.status !== "absent"), done = came.filter((x) => x.finalized);
   const shift = (n) => { const d = new Date(`${ym}-01T00:00`); d.setMonth(d.getMonth() + n); return d.toLocaleDateString("sv-SE").slice(0, 7); };
   $("#view-my").innerHTML = `<div class="card row" style="gap:12px;margin-top:14px"><div class="avatar">${esc(ROLE[role()].short.slice(0, 2))}</div>
-      <div class="spacer"><b>${esc(ROLE[role()].name)}</b><div class="muted small">${esc(org || "기관 연결 전")}</div></div><button class="btn" data-my="role" style="height:36px;padding:0 12px;font-size:13px;flex:none">직무 바꾸기</button></div>
+      <div class="spacer"><b>${esc(ROLE[role()].name)}</b><div class="muted small">${esc(org || (PERSONAL ? "" : "기관 연결 전"))}</div></div><button class="btn" data-my="role" style="height:36px;padding:0 12px;font-size:13px;flex:none">직무 바꾸기</button></div>
     <div class="section-title" style="margin-top:18px">나의 활동 현황<span class="spacer"></span><button class="day-nav" data-my="prev" aria-label="전달">‹</button><b style="font-size:14px">${ym.slice(0, 4)}년 ${+ym.slice(5)}월</b><button class="day-nav" data-my="next" aria-label="다음 달" ${ym >= today().slice(0, 7) ? "disabled" : ""}>›</button></div>
     <div class="cs-stat"><div><span>출석 회기</span><b>${came.length}</b><small> / ${ss.length}</small></div><div><span>작성 일지</span><b>${done.length}</b><small> / ${came.length}</small></div><div><span>${who()}</span><b>${activePatients().length}</b><small> 명</small></div></div>
     <p class="muted small" style="margin:8px 0 0">일정에 넣은 칸을 센 숫자예요. 결석 처리한 칸은 출석에서 빠져요.</p>
     ${isCenter() ? `${centerMonthCards(monthStats(ym)).replace("이번 달 수당", `${+ym.slice(5)}월 예상 수당`)}
     <p class="muted small" style="margin:8px 0 0">금액은 설정에서 직접 적은 회기당 수당으로만 계산하고, 이 폰 밖으로 나가지 않아요.</p>` : `<p class="muted small" style="margin:8px 0 0">수가별 월 실적은 마감 탭의 '월 실적'에서 봐요.</p>`}
     ${TOUR_OK() ? `<button class="btn block" data-my="tour" style="margin-top:14px">튜토리얼 다시 보기 (2분)</button>` : ""}
-    <button class="btn block" data-my="sample" style="margin-top:8px">가상 사례 둘러보기 · AI도 써 볼 수 있어요</button>
-    <button class="btn block" data-my="set" style="margin-top:18px">${icon("gear", 18)}설정 · 잠금 · 기관 연결</button>`;
+    <button class="btn block" data-my="sample" style="margin-top:8px">가상 사례 둘러보기${aiOn() ? " · AI도 써 볼 수 있어요" : ""}</button>
+    <button class="btn block" data-my="set" style="margin-top:18px">${icon("gear", 18)}설정 · 잠금${PERSONAL ? "" : " · 기관 연결"}</button>`;
   $("#view-my").onclick = (e) => { const k = e.target.closest("button")?.dataset.my; if (!k) return;
     if (k === "set") return openSettings(); if (k === "role") return $("#roleChip").click();
     if (k === "tour") { switchTab("today"); return tourStart(); } if (k === "sample") return addSample();
@@ -3670,7 +3672,7 @@ function renderWeek() {
       <div class="seg">${WEEK.map((wd) => { const n = fixedAt(wd).length; return `<button class="${wd === weekDay ? "on" : ""}" data-wday="${wd}">${WD[wd]}${n ? `<small> ${n}</small>` : ""}</button>`; }).join("")}</div>
       ${list.length ? list.map(({ p, time }) => row(p, time)).join("") : `<p class="muted" style="text-align:center;padding:18px 0">${WD[weekDay]}요일에 고정된 일정이 없어요</p>`}
       ${weekEdit && !weekEdit.id ? editorHtml(weekEdit) : `<button class="btn block" data-w="new" style="margin-top:12px">${icon("plus", 18)}${who()} 추가</button>`}
-      ${db.patients.some((p) => p.sample) ? "" : `<button class="btn ghost block" data-w="sample" style="margin-top:8px;font-size:13.5px">견본 ${who()}로 둘러보기 (가상 자료)</button>`}
+      ${db.patients.some((p) => p.sample) ? "" : `<button class="btn ghost block" data-w="sample" style="margin-top:8px;font-size:13.5px">견본 ${wj("으로", "로")} 둘러보기 (가상 자료)</button>`}
       ${loose.length ? `<div class="section-title" style="margin-top:18px">요일 미정</div>${loose.map((p) => row(p, "")).join("")}` : ""}
       ${gone.length ? `<details style="margin-top:18px"><summary class="muted" style="cursor:pointer;font-weight:700">${endWord()} ${who()} ${gone.length}명</summary>
         ${gone.map((p) => `<div class="pick-row"><div class="avatar">${esc(p.label.slice(0, 2))}</div>
@@ -4088,7 +4090,7 @@ function askFree(p) {
   $("#dlgMore").innerHTML = `<div style="padding:22px 20px 20px"><h2 style="margin:0 0 6px;letter-spacing:-0.03em">논문 찾기 · 하루 1번 무료</h2>
     <p style="margin:0 0 8px;line-height:1.55">아래 글만 AI 서버(국외)로 보내 논문을 찾아요. <b>기록 내용·이름은 보내지 않아요.</b> 보낸 글은 저장하지 않고, 하루 1번을 세려고 이 기기의 임의 번호만 30일 보관해요.</p>
     <pre style="white-space:pre-wrap;word-break:keep-all;background:var(--bg);border-radius:12px;padding:10px 12px;margin:0;font:inherit;font-size:13px;max-height:34vh;overflow:auto">${esc(text)}</pre>
-    <p class="muted small" style="margin:8px 0 0">${who()}를 알아볼 수 있는 말이 보이면 '취소'하고 진단명·목표를 고쳐 주세요.</p>
+    <p class="muted small" style="margin:8px 0 0">${whoObj()} 알아볼 수 있는 말이 보이면 '취소'하고 진단명·목표를 고쳐 주세요.</p>
     <div class="row" style="gap:8px;margin-top:14px"><button class="btn" data-free="no" style="flex:1">취소</button><button class="btn primary" data-free="yes" style="flex:1.5">확인하고 찾기</button></div></div>`;
   $("#dlgMore").showModal();
 }
@@ -4125,7 +4127,7 @@ function papersCard(p) {
   if (!items.length && (nEv < 1 || nDone < 1 || nGoal < 1)) return `<div class="card" data-papers><div class="row"><b class="acc-title">📄 이 ${who()}에게 맞는 논문</b><span class="spacer"></span><span class="muted small">🔒 아직 잠김</span></div>
     <p class="muted small" style="margin:8px 0 0">평가 1회 · 완료한 기록 1회 · 목표 1개가 있으면 찾을 수 있어요 (지금 평가 ${nEv}회 · 기록 ${nDone}회 · 목표 ${nGoal}개).</p></div>`;
   return `<details class="card" id="papersCard" data-papers ${papersBusy || items.length ? "open" : ""}><summary class="acc-sum row"><b class="acc-title">📄 이 ${who()}에게 맞는 논문</b><span class="spacer acc-sumtext muted small">누를 때마다 1편 · 5줄 요약</span><span class="acc-arrow">▾</span></summary>
-    <p class="muted small" style="margin:8px 0 0">내 ${who()}와 비슷한 대상자를 다룬 최근 5년 치료 논문을 한 편씩 찾아 5줄(누구에게·무엇을·결과·적용·한계)로 요약해요. 진단명·목표·중재 이름만 보내요(기록 원문 없음) · 하루 10번.</p>
+    <p class="muted small" style="margin:8px 0 0">내 ${wj("과", "와")} 비슷한 대상자를 다룬 최근 5년 치료 논문을 한 편씩 찾아 5줄(누구에게·무엇을·결과·적용·한계)로 요약해요. 진단명·목표·중재 이름만 보내요(기록 원문 없음) · 하루 10번.</p>
     <button class="btn block" data-c="aiPapers" style="margin-top:8px" ${papersBusy ? "disabled" : ""}>${papersBusy ? '<span class="spin"></span>해외 논문을 찾는 중… (20~40초)' : `${aiIco(16)}${items.length ? `다음 논문 찾기 (${items.length}편째 소개됨)` : "논문 1편 찾기"}`}</button>
     ${items.map((x, i) => `<div class="sv-item" style="margin-top:10px"><b>${esc(x.technique || x.title)}</b> <span class="muted small">${esc([x.year, x.journal].filter(Boolean).join(" · "))}</span><br>
       <span class="muted small">${esc([x.title, x.authors].filter(Boolean).join(" — "))}</span><br>
@@ -4699,7 +4701,7 @@ function addSample() {
     save();
   }
   for (const id of ["#dlgWeek"]) if ($(id).open) $(id).close();
-  openCard(p.id); toast("견본(가상) 자료예요. AI 기능도 써 볼 수 있어요");
+  openCard(p.id); toast(aiOn() ? "견본(가상) 자료예요. AI 기능도 써 볼 수 있어요" : "견본(가상) 자료예요");
 }
 function removeSample(p) {
   for (const d of Object.values(db.days)) d.sessions = d.sessions.filter((s) => s.pid !== p.id);
@@ -6030,7 +6032,6 @@ function openDoc() { $("#docFrame").src = "./privacy.html"; if (!$("#dlgDoc").op
 $("#btnDocClose").onclick = () => $("#dlgDoc").close();
 
 // ---------- 아동발달센터 화면 조각 ----------
-const whoObj = () => (isKid() ? "아동을" : "환자를");
 const emr = () => (isCenter() ? "기록지" : "EMR"); // 기록을 옮겨 붙일 곳
 /** 받침에 맞는 조사: josa("아동", "과", "와") → "아동과" */
 const josa = (w, withB, noB) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? withB : noB); };
