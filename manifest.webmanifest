@@ -1,0 +1,14 @@
+{
+  "name": "Rehab노트 (올인원)",
+  "short_name": "Rehab노트 (올인원)",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F7F9F9",
+  "theme_color": "#F7F9F9",
+  "icons": [
+    { "src": "design/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "design/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
