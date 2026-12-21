@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>리햅노트 · 운영자</title>
+<style>
+  :root { --ink: #1d2a2a; --mute: #5f6f6f; --teal: #1f8a86; --line: #dde6e5; --bg: #F7F9F9; --warn: #b45f06; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Pretendard Variable", Pretendard, system-ui, "Malgun Gothic", sans-serif; word-break: keep-all; }
+  main { max-width: 1040px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 20px; margin: 0 0 16px; } h2 { font-size: 16px; margin: 0 0 8px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin-bottom: 14px; }
+  .muted { color: var(--mute); } .small { font-size: 13px; } .warn { color: var(--warn); font-weight: 700; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input { font: inherit; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 10px; padding: 9px 14px; cursor: pointer; font-weight: 700; }
+  button.primary { background: var(--teal); border-color: var(--teal); color: #fff; } button:disabled { opacity: .5; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; } th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  td.mono, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 16px; letter-spacing: .5px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #eef3f3; color: var(--mute); margin-left: 6px; }
+  .tag.wait { background: #fdf1e0; color: var(--warn); } button.danger { color: #b3261e; border-color: #e9c4c1; } .mem { background: var(--bg); border-radius: 12px; padding: 10px 14px; margin-top: 10px; }
+  .org { border-top: 1px solid var(--line); padding: 14px 0; } .org:first-of-type { border-top: 0; }
+  .kv { display: flex; gap: 6px 18px; flex-wrap: wrap; font-size: 13px; color: var(--mute); margin-top: 8px; } .kv b { color: var(--ink); font-variant-numeric: tabular-nums; } .late { color: #b3261e !important; }
+  .scroll { overflow-x: auto; } td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; } pre.src { margin: 4px 0 0; font-size: 12px; color: var(--mute); white-space: pre-wrap; word-break: break-all; }
+  @media print { body { background: #fff; } .noprint { display: none !important; } .card { border: 0; padding: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <h1 class="noprint">리햅노트 · 운영자</h1>
+  <div class="card noprint" id="loginBox">
+    <h2>운영자 로그인</h2>
+    <p class="muted small">운영자로 등록된 계정만 들어올 수 있어요.</p>
+    <div class="row"><input id="email" type="email" placeholder="이메일" autocomplete="username" style="flex:1"><input id="pw" type="password" placeholder="비밀번호" autocomplete="current-password" style="flex:1"><button class="primary" id="btnLogin">로그인</button></div>
+    <div class="row" id="mfaRow" hidden style="margin-top:8px"><input id="mfaCode" inputmode="numeric" maxlength="6" placeholder="인증 앱의 6자리 숫자" autocomplete="one-time-code" style="flex:1"><button class="primary" id="btnMfaGo">확인</button></div>
+    <p class="warn small" id="loginMsg"></p>
+  </div>
+  <div class="card noprint" id="orgBox" hidden>
+    <div class="row"><h2 style="flex:1;margin:0">병원</h2><button id="btnMfa" hidden>2단계 인증 켜기</button><button id="btnReload">새로 고침</button><button id="btnOut">로그아웃</button></div>
+    <div id="mfaBox" hidden style="border:1px solid #cfd8ea;border-radius:12px;padding:12px 14px;margin:8px 0;background:#fff"></div>
+    <p class="muted small">① 새 병원: 이름·아이디 앞머리(영문 소문자·숫자 3~12자)·최대 인원(관리자 포함)을 넣고 만들면 <b>관리자 아이디(앞머리00)</b>가 나와요. ② 치료사 아이디는 병원 줄에서 개수를 넣고 발급(앞머리01, 02 …).</p>
+    <div class="row" id="newOrg" style="margin:10px 0 4px"><input data-n="name" placeholder="병원 이름" maxlength="60" style="flex:1;min-width:180px"><input data-n="prefix" placeholder="아이디 앞머리 (예: hanbit)" maxlength="12" style="width:200px"><input data-n="seats" type="number" min="1" max="500" value="10" style="width:90px"><span class="small muted">명</span><button class="primary" id="btnNew">병원 만들기</button></div>
+    <div id="orgs"></div>
+    <p class="warn small" id="orgMsg"></p>
+  </div>
+  <div class="card noprint" id="useBox" hidden>
+    <div class="row"><h2 style="flex:1;margin:0">기능별 사용 시간 <span class="muted small">· 최근 30일</span></h2><button id="btnUse">불러오기</button></div>
+    <p class="muted small">치료사 앱이 어느 화면을 몇 분 켜 두었는지 병원별로 더한 값이에요(내용 없음). 병원 관리자에게는 보이지 않아요.</p><div class="scroll" id="useOut"></div>
+  </div>
+  <div class="card noprint" id="errBox" hidden>
+    <div class="row"><h2 style="flex:1;margin:0">앱 오류 <span class="muted small">· 최근 30일, 200건까지</span></h2><button id="btnErr">불러오기</button></div>
+    <p class="muted small">앱에서 난 오류의 글과 위치예요(환자 이름은 앱이 걸러서 보냄). 같은 오류는 묶어서 보여 줘요.</p><div class="scroll" id="errOut"></div>
+  </div>
+  <div class="card" id="outBox" hidden>
+    <h2 id="outTitle"></h2>
+    <p class="small">아래 임시 비밀번호는 <b>지금 이 화면에서만</b> 보여요. 닫으면 다시 볼 수 없으니 인쇄하거나 복사해 병원 관리자에게 전달하세요. 치료사는 처음 로그인할 때 자기 비밀번호로 바꿔요.</p>
+    <table><thead><tr><th>아이디</th><th>임시 비밀번호</th><th>받는 사람(손으로 적기)</th></tr></thead><tbody id="outRows"></tbody></table>
+    <div class="row noprint" style="margin-top:12px"><button class="primary" id="btnPrint">인쇄</button><button id="btnCopy">복사</button><button id="btnClose">닫기(목록 지움)</button></div>
+  </div>
+</main>
+<script>
+const SB = "https://orlabcbhnarulribebvy.supabase.co";
+const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9ybGFiY2JobmFydWxyaWJlYnZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI4Mzk5NTEsImV4cCI6MjEwODQxNTk1MX0.Y0hTTjjhm7qIXmxcry3rur4YCjFyzCE_Skx7RMfYKWw"; // 공개용(anon) 키 — 앱에 들어 있는 것과 같다
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let orgNames = {};
+let token = null; // 이 탭에만 둔다(저장하지 않음) — 창을 닫으면 로그아웃
+const ERR = { password: "운영자 비밀번호가 맞지 않아요", name_mismatch: "병원 이름이 달라요. 새로 고침한 뒤 다시 해 주세요", email_account: "이메일로 가입한 계정은 여기서 바꿀 수 없어요", operator_only: "운영자 계정이 아니에요", mfa_required: "2단계 인증 코드를 넣고 다시 로그인해 주세요", self: "내 아이디는 끌 수 없어요", owner: "대표 관리자 아이디는 끌 수 없어요(기관 삭제로만)", member: "이미 꺼졌거나 없는 아이디예요", login: "다시 로그인해 주세요", seats: "최대 인원을 넘어요", no_prefix: "아이디 앞머리를 먼저 저장해 주세요", prefix: "앞머리는 영문 소문자로 시작하는 3~12자(소문자·숫자)", prefix_taken: "다른 병원이 쓰는 앞머리예요", prefix_in_use: "이미 발급한 아이디가 있어 앞머리를 바꿀 수 없어요", count: "개수는 1~50", name: "병원 이름을 넣어 주세요", save: "저장하지 못했어요", member: "구성원으로 넣지 못했어요", create: "계정을 만들지 못했어요" };
+async function call(body) {
+  const r = await fetch(SB + "/functions/v1/accounts", { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(ERR[d.error] || "서버 오류 (" + (d.error || r.status) + ")" + (d.detail ? " · " + d.detail : "")); e.data = d; throw e; }
+  return d;
+}
+async function load() {
+  $("#orgMsg").textContent = "";
+  const { orgs, noOrgTokens } = await call({ op: "orgs" }); orgNames = Object.fromEntries(orgs.map((o) => [o.id, o.name]));
+  const tk = (t) => { const c = t.reduce((n, x) => n + x.calls, 0), i = t.reduce((n, x) => n + x.in_tok, 0), o = t.reduce((n, x) => n + x.out_tok, 0); return c ? `<span title="${esc(t.map((x) => `${x.kind} ${x.calls}번`).join(" · "))}">최근 30일 AI <b>${c.toLocaleString()}</b>번 · 입력 <b>${i.toLocaleString()}</b> · 출력 <b>${o.toLocaleString()}</b> 토큰</span>` : "<span>AI 사용 없음</span>"; };
+  const left = (c) => { if (!c?.ends) return "<span>계약 기간 미입력</span>"; const d = Math.ceil((new Date(c.ends + "T23:59") - Date.now()) / 86400000); return `<span class="${d < 30 ? "late" : ""}">계약 <b>${esc(c.starts || "?")} ~ ${esc(c.ends)}</b> · ${d < 0 ? `끝난 지 ${-d}일` : `${d}일 남음`}</span>`; };
+  $("#orgs").innerHTML = orgs.length ? orgs.map((o) => `<div class="org" data-org="${o.id}" data-name="${esc(o.name)}">
+      <div class="row"><b style="flex:1">${esc(o.name)}</b><span class="muted small">구성원 ${o.members}명 · 발급 아이디 ${o.issued}개 / 최대 ${o.seats}명</span></div>
+      <div class="kv">${left(o.contract)}${tk(o.tokens)}<span>관리자 화면 <b>${o.supervise ? "켬" : "끔"}</b></span></div>
+      <div class="row" style="margin-top:8px"><input data-f="prefix" placeholder="아이디 앞머리 (예: hanbit)" value="${esc(o.login_prefix || "")}" maxlength="12" style="width:200px"><input data-f="seats" type="number" min="0" max="500" value="${o.seats}" style="width:90px"><span class="small muted">명</span><button data-a="save">저장</button>
+        <span style="flex:1"></span><input data-f="count" type="number" min="1" max="50" value="10" style="width:80px"><span class="small muted">개</span><button class="primary" data-a="issue">아이디 발급</button><button data-a="issueC" title="일정만 보는 병원 코디네이터 아이디 하나">코디네이터 1개</button></div>
+      <div class="row" style="margin-top:8px"><span class="small muted">계약</span><input data-f="starts" type="date" value="${esc(o.contract?.starts || "")}"><span class="small muted">~</span><input data-f="ends" type="date" value="${esc(o.contract?.ends || "")}"><input data-f="note" placeholder="메모 (금액은 적지 마세요)" maxlength="500" value="${esc(o.contract?.note || "")}" style="flex:1;min-width:160px"><button data-a="contract">계약 저장</button></div>
+      <div class="row" style="margin-top:8px"><button data-a="members">아이디 현황 보기</button><button data-a="stats">치료사 현황 보기</button><button data-a="sup" data-on="${o.supervise ? "" : "1"}">관리자 화면 ${o.supervise ? "끄기" : "켜기"}</button><span style="flex:1"></span><button class="danger" data-a="del">기관 삭제</button></div>
+      <div class="mem" data-mem hidden></div><div class="mem scroll" data-stats hidden></div></div>`).join("") : '<p class="muted">아직 만들어진 기관이 없어요.</p>';
+  if (noOrgTokens?.length) $("#orgs").insertAdjacentHTML("beforeend", `<div class="kv">기관 표시 없는 기록(옛 기록): ${tk(noOrgTokens)}</div>`);
+}
+$("#btnLogin").onclick = async () => {
+  $("#loginMsg").textContent = "";
+  try {
+    const r = await fetch(SB + "/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email: $("#email").value.trim(), password: $("#pw").value }) });
+    const d = await r.json(); if (!r.ok) throw new Error("이메일이나 비밀번호가 맞지 않아요");
+    token = d.access_token; $("#pw").value = "";
+    const f = (d.user?.factors || []).find((x) => x.factor_type === "totp" && x.status === "verified");
+    if (f) { mfaId = f.id; $("#mfaRow").hidden = false; $("#mfaCode").focus(); return; } // 인증 앱을 등록한 계정은 코드까지 넣어야 들어간다
+    await enterOp();
+  } catch (e) { $("#loginMsg").textContent = e.message; }
+};
+// ---- 2단계 인증(인증 앱) ----
+let mfaId = null;
+const au = async (path, body) => { const r = await fetch(SB + "/auth/v1/" + path, { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.msg || d.message || d.error_description || "인증 서버 오류 " + r.status); return d; };
+async function mfaVerify(code) { if (!/^\d{6}$/.test(code)) throw new Error("6자리 숫자를 넣어 주세요");
+  const c = await au("factors/" + mfaId + "/challenge"); const v = await au("factors/" + mfaId + "/verify", { challenge_id: c.id, code }).catch(() => { throw new Error("코드가 맞지 않아요. 인증 앱의 지금 숫자를 넣어 주세요"); }); token = v.access_token; }
+async function enterOp() {
+  const w = await call({ op: "whoami" }); if (!w.operator) { token = null; throw new Error("운영자 계정이 아니에요"); }
+  $("#loginBox").hidden = true; $("#orgBox").hidden = false; $("#useBox").hidden = false; $("#errBox").hidden = false; $("#btnMfa").hidden = !!w.mfa; await load();
+}
+$("#btnMfaGo").onclick = async () => { $("#loginMsg").textContent = ""; try { await mfaVerify($("#mfaCode").value.trim()); $("#mfaCode").value = ""; await enterOp(); } catch (e) { $("#loginMsg").textContent = e.message; } };
+$("#mfaCode").onkeydown = (e) => { if (e.key === "Enter") $("#btnMfaGo").click(); };
+$("#btnMfa").onclick = async () => { const box = $("#mfaBox"); $("#orgMsg").textContent = "";
+  try { const e = await au("factors", { factor_type: "totp", friendly_name: "operator-" + Date.now() }); mfaId = e.id; const qr = String(e.totp.qr_code || "");
+    box.hidden = false; box.innerHTML = `<b>2단계 인증 켜기</b><p class="small muted" style="margin:4px 0 8px">휴대폰 인증 앱(Google Authenticator 등)으로 아래 그림을 찍거나 글자를 직접 넣은 뒤, 앱에 뜬 6자리 숫자를 적어 주세요. 켜고 나면 로그인할 때마다 이 숫자가 필요해요. <b>휴대폰을 잃어버리면 들어올 수 없으니</b> 아래 글자를 안전한 곳에 적어 두세요.</p>
+      <div class="row"><img alt="인증 앱으로 찍는 그림" width="170" height="170" style="background:#fff" src="${esc(qr.startsWith("data:") ? qr : "data:image/svg+xml;utf-8," + encodeURIComponent(qr))}"><div style="flex:1;min-width:200px"><div class="mono" style="word-break:break-all;margin-bottom:8px">${esc(e.totp.secret)}</div>
+      <div class="row"><input id="mfaNew" inputmode="numeric" maxlength="6" placeholder="6자리 숫자" style="width:140px"><button class="primary" id="btnMfaOn">켜기</button><button id="btnMfaNo">취소</button></div></div></div>`;
+  } catch (err) { $("#orgMsg").textContent = "2단계 인증을 시작하지 못했어요 (" + err.message + ")"; } };
+$("#mfaBox").onclick = async (e) => { const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "btnMfaNo") { $("#mfaBox").hidden = true; $("#mfaBox").innerHTML = ""; return; }
+  if (b.id !== "btnMfaOn") return;
+  try { await mfaVerify($("#mfaNew").value.trim()); $("#mfaBox").hidden = true; $("#mfaBox").innerHTML = ""; $("#btnMfa").hidden = true; $("#orgMsg").textContent = "2단계 인증을 켰어요. 다음 로그인부터 인증 앱의 숫자를 함께 넣어요."; }
+  catch (err) { $("#orgMsg").textContent = err.message; } };
+$("#btnNew").onclick = async () => {
+  const el = (f) => $(`#newOrg [data-n="${f}"]`), v = (f) => el(f).value.trim(); $("#orgMsg").textContent = "";
+  if (!v("name")) return ($("#orgMsg").textContent = "병원 이름을 넣어 주세요");
+  if (!confirm(`${v("name")} 병원을 만들고 관리자 아이디를 발급할까요?`)) return;
+  $("#btnNew").disabled = true;
+  try { const r = await call({ op: "newOrg", name: v("name"), prefix: v("prefix").toLowerCase(), seats: +v("seats") }); show(`${v("name")} · 관리자 아이디 (${new Date().toLocaleDateString("ko-KR")})`, r.made); el("name").value = ""; el("prefix").value = ""; await load(); }
+  catch (e) { $("#orgMsg").textContent = e.message; } finally { $("#btnNew").disabled = false; }
+};
+$("#btnReload").onclick = () => load().catch((e) => ($("#orgMsg").textContent = e.message));
+$("#btnOut").onclick = () => location.reload();
+$("#orgs").onclick = async (ev) => {
+  const b = ev.target.closest("button"); if (!b) return; const box = b.closest(".org"), org = box.dataset.org, v = (f) => box.querySelector(`[data-f="${f}"]`).value.trim();
+  b.disabled = true; $("#orgMsg").textContent = "";
+  try {
+    if (b.dataset.a === "members") { const m = box.querySelector("[data-mem]"); if (!m.hidden && !b.dataset.keep) { m.hidden = true; b.textContent = "아이디 현황 보기"; return; } await members(box); b.textContent = "아이디 현황 접기"; }
+    if (b.dataset.a === "reset") {
+      if (!confirm(`${b.dataset.id}의 비밀번호를 새 임시 비밀번호로 바꿀까요? 지금 쓰던 비밀번호로는 못 들어와요.`)) return;
+      const r = await call({ op: "reset", org, user: b.dataset.user }); show(`${box.dataset.name} · 비밀번호 재설정 (${new Date().toLocaleDateString("ko-KR")})`, [r]); await members(box);
+    }
+    if (b.dataset.a === "off") {
+      if (!confirm(`${b.dataset.id} 아이디를 끌까요? 이 아이디로는 다시 들어올 수 없고, 그 사람 폰의 병원 자료는 다음에 켤 때 지워져요. 되살릴 수 없어요(필요하면 새 아이디를 발급).`)) return;
+      await call({ op: "off", org, user: b.dataset.user }); await members(box); await load();
+    }
+    if (b.dataset.a === "del") { await members(box, true); box.querySelector('[data-a="members"]').textContent = "아이디 현황 접기"; }
+    if (b.dataset.a === "delGo") {
+      const pw = box.querySelector("[data-delpw]").value; if (!pw) return ($("#orgMsg").textContent = "운영자 비밀번호를 넣어 주세요");
+      if (!confirm(`${box.dataset.name}을(를) 정말 지울까요? 되돌릴 수 없어요.`)) return;
+      const r = await call({ op: "delOrg", org, name: box.dataset.name, password: pw });
+      await load(); $("#orgMsg").textContent = `${box.dataset.name}을(를) 지웠어요 · 발급 아이디 ${r.removed}개 삭제${r.kept ? ` · ${r.kept}개 계정은 남김` : ""}`; return;
+    }
+    if (b.dataset.a === "delNo") { await members(box); }
+    if (b.dataset.a === "contract") { await call({ op: "setContract", org, starts: v("starts"), ends: v("ends"), note: v("note") }); await load(); }
+    if (b.dataset.a === "sup") { if (!confirm(b.dataset.on ? box.dataset.name + "의 관리자 화면을 켤까요? 치료사 앱이 건수와 일정(환자 표시·진단명)을 서버에 올리기 시작하고, 치료사에게 안내 창이 한 번 떠요." : box.dataset.name + "의 관리자 화면을 끌까요?")) return; await call({ op: "setSupervise", org, on: !!b.dataset.on }); await load(); }
+    if (b.dataset.a === "issueC") { if (!confirm(box.dataset.name + "에 코디네이터 아이디 1개를 만들까요? (인원 한도에 들어가요)")) return; const r = await call({ op: "issue", org, count: 1, as: "coordinator" }); show(box.dataset.name + " · 코디네이터 아이디 (" + new Date().toLocaleDateString("ko-KR") + ")", r.made); await load(); }
+    if (b.dataset.a === "stats") { const m = box.querySelector("[data-stats]"); if (!m.hidden) { m.hidden = true; return; } await stats(box); }
+    if (b.dataset.a === "save") { await call({ op: "setOrg", org, seats: +v("seats"), prefix: v("prefix").toLowerCase() }); await load(); }
+    if (b.dataset.a === "issue") {
+      const n = +v("count"); if (!confirm(`${box.dataset.name}에 아이디 ${n}개를 만들까요?`)) return;
+      let made = [];
+      try { made = (await call({ op: "issue", org, count: n })).made; } catch (e) { made = e.data?.made || []; $("#orgMsg").textContent = e.message + (made.length ? ` — ${made.length}개는 만들어졌어요(아래 목록)` : ""); }
+      if (made.length) show(`${box.dataset.name} · 아이디 ${made.length}개 (${new Date().toLocaleDateString("ko-KR")})`, made);
+      await load();
+    }
+  } catch (e) { $("#orgMsg").textContent = e.message; } finally { b.disabled = false; }
+};
+async function members(box, del) {
+  const { members: ms, counts: c } = await call({ op: "members", org: box.dataset.org }); const m = box.querySelector("[data-mem]"); m.hidden = false;
+  const day = (t) => (t ? new Date(t).toLocaleDateString("ko-KR") : "");
+  const act = ms.filter((x) => x.active);
+  m.innerHTML = `<p class="small muted" style="margin:0">쓰는 중 ${act.length}개 · 아직 임시 비밀번호 ${act.filter((x) => x.must_change).length}개 · 이 병원의 동의 기록 ${c.consents}건 · 등록 기기 ${c.devices}대</p>
+    ${ms.length ? `<table><thead><tr><th>아이디</th><th>구분</th><th>표시 이름</th><th>상태</th><th>만든 날</th><th></th></tr></thead><tbody>${ms.map((x) => `<tr>
+      <td class="mono">${x.login_id ? esc(x.login_id) : '<span class="muted small">이메일 계정</span>'}</td><td>${["owner", "admin"].includes(x.role) ? "관리자" : "치료사"}</td><td>${esc(x.display_name || "")}</td>
+      <td>${!x.active ? '<span class="tag">해지</span>' : x.must_change ? '<span class="tag wait">첫 로그인 전</span>' : '<span class="tag">사용 중</span>'}</td><td class="small muted">${day(x.joined_at)}</td>
+      <td>${x.active && x.login_id ? `<button data-a="reset" data-user="${x.user_id}" data-id="${esc(x.login_id)}" style="padding:5px 10px;font-size:13px">비밀번호 재설정</button>` : ""}${x.active && x.role !== "owner" ? ` <button data-a="off" data-user="${x.user_id}" data-id="${esc(x.login_id || "이메일 계정")}" style="padding:5px 10px;font-size:13px">끄기</button>` : ""}</td></tr>`).join("")}</tbody></table>` : '<p class="muted small">아이디가 없어요.</p>'}
+    ${del ? `<div style="border:1px solid #e9c4c1;border-radius:12px;padding:12px 14px;margin-top:12px;background:#fff">
+      <p class="small" style="margin:0 0 8px"><b style="color:#b3261e">${esc(box.dataset.name)}을(를) 지우면</b> 발급 아이디 ${ms.filter((x) => x.login_id).length}개, 동의 기록 ${c.consents}건, 환자 표시 ${c.patients}건, 등록 기기 ${c.devices}대가 서버에서 지워지고 <b>되돌릴 수 없어요.</b> 이메일로 가입한 계정은 소속만 끊겨요. 치료사 기기에 있는 기록은 이 작업으로 지워지지 않아요.</p>
+      <div class="row"><input type="password" data-delpw placeholder="운영자 비밀번호" autocomplete="off" style="flex:1;min-width:180px"><button class="danger" data-a="delGo">이 기관 삭제</button><button data-a="delNo">취소</button></div></div>` : ""}`;
+}
+const JOB = { OT: "작업치료", PT: "물리치료", POT: "소아작업", PPT: "소아물리" }, ROLE_KO = { owner: "관리자", admin: "관리자", coordinator: "코디네이터" };
+// 병원 관리자가 보는 것과 같은 숫자(최근 31일 합계)와 오늘 일정
+async function stats(box) {
+  const today = new Date().toLocaleDateString("sv-SE");
+  const { members: ms, days, sched } = await call({ op: "stats", org: box.dataset.org, day: today }); const m = box.querySelector("[data-stats]"); m.hidden = false;
+  const sum = (r, k) => r.reduce((n, x) => n + (x[k] || 0), 0);
+  m.innerHTML = '<table><thead><tr><th>아이디</th><th>구분</th><th class="num">일정</th><th class="num">기록 완료</th><th class="num">결석</th><th class="num">평가</th><th class="num">보고서</th><th class="num">논문</th><th class="num">열매</th><th>마지막으로 올린 날</th><th>오늘 일정</th></tr></thead><tbody>' + ms.map((x) => { const r = days.filter((d) => d.user_id === x.user_id), s = sched.find((d) => d.user_id === x.user_id), last = r.map((d) => d.day).sort().at(-1), fr = r.filter((d) => d.fruits != null).sort((a, b) => a.day.localeCompare(b.day)).at(-1)?.fruits;
+    return `<tr><td class="mono">${esc(x.login_id || "이메일 계정")}</td><td>${ROLE_KO[x.role] || JOB[r.at(-1)?.job] || "치료사"}</td>${["slots", "done", "absent", "evals", "reports", "study"].map((k) => `<td class="num">${sum(r, k)}</td>`).join("")}<td class="num">${fr ?? "—"}</td><td class="small muted">${last || "없음"}</td>
+      <td class="small">${s ? s.slots.filter((z) => z.l).map((z) => esc(z.t + " " + z.l + (z.st === "final" ? "✓" : z.st === "absent" ? "(결석)" : ""))).join(", ") : ""}</td></tr>`; }).join("") + '</tbody></table><p class="small muted" style="margin:8px 0 0">최근 31일 합계. 환자는 앱의 자동 표시로만 보여요.</p>';
+}
+const USE_KO = { record: "치료기록", eval: "평가", soap: "SOAP", report: "보고서", patient: "환자 화면", study: "논문·스터디", home: "홈·일정" };
+const hm = (s) => { const m = Math.round(s / 60); return m >= 60 ? Math.floor(m / 60) + "시간 " + (m % 60) + "분" : m + "분"; };
+$("#btnUse").onclick = async () => { try { const { rows } = await call({ op: "usage" }); const keys = Object.keys(USE_KO);
+  const all = { org: "", secs: {}, users: rows.reduce((n, r) => n + r.users, 0) }; for (const r of rows) for (const k of keys) all.secs[k] = (all.secs[k] || 0) + (r.secs[k] || 0);
+  const line = (name, r) => { const tot = keys.reduce((n, k) => n + (r.secs[k] || 0), 0); return `<tr><td><b>${esc(name)}</b></td><td class="num">${r.users}명</td><td class="num"><b>${hm(tot)}</b></td>${keys.map((k) => `<td class="num">${r.secs[k] ? hm(r.secs[k]) + ` <span class="muted small">${Math.round((r.secs[k] / tot) * 100)}%</span>` : "—"}</td>`).join("")}</tr>`; };
+  $("#useOut").innerHTML = rows.length ? `<table><thead><tr><th>병원</th><th class="num">쓴 사람</th><th class="num">합계</th>${keys.map((k) => `<th class="num">${USE_KO[k]}</th>`).join("")}</tr></thead><tbody>${line("전체", all)}${rows.map((r) => line(orgNames[r.org] || "지워진 병원", r)).join("")}</tbody></table>` : '<p class="muted small">아직 올라온 사용 시간이 없어요.</p>';
+} catch (e) { $("#useOut").textContent = e.message; } };
+$("#btnErr").onclick = async () => { try { const { rows } = await call({ op: "errors" }); const by = {};
+  for (const r of rows) { const g = (by[r.msg + "|" + (r.src || "").split("\n")[0]] ||= { ...r, n: 0, orgs: new Set(), vers: new Set() }); g.n++; g.orgs.add(orgNames[r.org_id] || "병원 없음"); g.vers.add(r.ver); }
+  const list = Object.values(by).sort((a, b) => b.n - a.n);
+  $("#errOut").innerHTML = list.length ? `<table><thead><tr><th class="num">횟수</th><th>오류</th><th>화면</th><th>판 · 기기</th><th>병원</th><th>마지막</th></tr></thead><tbody>${list.map((g) => `<tr><td class="num"><b>${g.n}</b></td><td>${esc(g.msg)}<pre class="src">${esc((g.src || "").split("\n").slice(0, 4).join("\n"))}</pre></td><td>${esc(USE_KO[g.scr] || g.scr || "")}</td><td class="small">${esc([...g.vers].join(", "))} · ${esc(g.plat || "")}</td><td class="small">${esc([...g.orgs].join(", "))}</td><td class="small muted">${new Date(g.at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</td></tr>`).join("")}</tbody></table>` : '<p class="muted small">최근 30일 동안 올라온 오류가 없어요.</p>';
+} catch (e) { $("#errOut").textContent = e.message; } };
+function show(title, made) {
+  $("#outTitle").textContent = title; $("#outBox").hidden = false;
+  $("#outRows").innerHTML = made.map((m) => `<tr><td class="mono">${esc(m.login_id)}${m.admin ? " (관리자)" : ""}</td><td class="mono">${esc(m.temp_password)}</td><td></td></tr>`).join("");
+  $("#outBox").scrollIntoView();
+}
+$("#btnPrint").onclick = () => print();
+$("#btnCopy").onclick = async () => { await navigator.clipboard.writeText([...document.querySelectorAll("#outRows tr")].map((tr) => tr.children[0].textContent + "\t" + tr.children[1].textContent).join("\n")); $("#btnCopy").textContent = "복사했어요"; };
+$("#btnClose").onclick = () => { $("#outRows").innerHTML = ""; $("#outBox").hidden = true; };
+addEventListener("beforeunload", (e) => { if (!$("#outBox").hidden) { e.preventDefault(); e.returnValue = ""; } });
+</script>
+</body>
+</html>
