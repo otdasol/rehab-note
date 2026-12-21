@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://orlabcbhnarulribebvy.supabase.co; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>리햅노트 관리자</title>
+<!-- 병원 관리자·코디네이터 화면(2026-12-21). 서버에서 읽는 것은 건수·일정(환자 자동 표시·진단명)뿐 — 환자 이름·기록 글·평가 점수는 서버에 없다. -->
+<style>
+  :root { --ink: #16233b; --mute: #5b6b85; --primary: #1F5FD0; --soft: #e9f0fc; --line: #d9e2f1; --bg: #f3f6fc; --ok: #1a7f4e; --okbg: #e3f4ea; --warn: #a15c00; --warnbg: #fdf0d9; --bad: #b3261e; --badbg: #fbe6e4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 "Pretendard Variable", Pretendard, system-ui, "Malgun Gothic", sans-serif; word-break: keep-all; }
+  header { background: #fff; border-bottom: 1px solid var(--line); padding: 12px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header b { font-size: 17px; } header .org { color: var(--mute); }
+  nav { display: flex; gap: 4px; margin-left: auto; }
+  nav button { border: 0; background: none; font: inherit; font-weight: 700; color: var(--mute); padding: 8px 14px; border-radius: 10px; cursor: pointer; }
+  nav button[aria-selected="true"] { background: var(--soft); color: var(--primary); }
+  button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  main { max-width: 1120px; margin: 0 auto; padding: 20px 24px 60px; display: grid; gap: 16px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tile { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .tile .k { color: var(--mute); font-size: 13px; font-weight: 700; } .tile .v { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.2; } .tile .s { color: var(--mute); font-size: 13px; }
+  .tile.warn .v { color: var(--warn); }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; overflow-x: auto; }
+  .card h2 { font-size: 16px; margin: 0; } .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .seg { margin-left: auto; display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; color: var(--mute); cursor: pointer; } .seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+  table { width: 100%; border-collapse: collapse; min-width: 760px; } th { text-align: left; font-size: 12px; color: var(--mute); font-weight: 700; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 10px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; vertical-align: middle; } tr:last-child td { border-bottom: 0; }
+  tbody tr { cursor: pointer; } tbody tr:hover { background: #f8fafe; }
+  .who b { display: block; } .who span { color: var(--mute); font-size: 13px; }
+  .bar { display: flex; align-items: center; gap: 8px; min-width: 150px; } .bar i { flex: 1; height: 8px; border-radius: 99px; background: var(--soft); overflow: hidden; display: block; } .bar i u { display: block; height: 100%; border-radius: 99px; background: var(--primary); }
+  .bar.low i u { background: #d98a1c; } .bar em { font-style: normal; font-weight: 700; width: 42px; text-align: right; }
+  .mix { display: flex; gap: 2px; height: 8px; width: 150px; border-radius: 99px; overflow: hidden; } .mix i { display: block; height: 100%; } .top { font-size: 13px; color: var(--mute); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--mute); margin-top: 10px; } .legend b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 99px; white-space: nowrap; }
+  .pill.ok { background: var(--okbg); color: var(--ok); } .pill.warn { background: var(--warnbg); color: var(--warn); } .pill.bad { background: var(--badbg); color: var(--bad); } .pill.mute { background: #eef1f6; color: var(--mute); }
+  .note { color: var(--mute); font-size: 13px; margin: 8px 0 0; }
+  /* 일정 조정 */
+  .sched { display: grid; grid-template-columns: 220px 1fr; gap: 16px; }
+  .people { display: grid; gap: 6px; align-content: start; } .people button { text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 10px 12px; font: inherit; cursor: pointer; }
+  .people button[aria-pressed="true"] { border-color: var(--primary); background: var(--soft); } .people button span { display: block; color: var(--mute); font-size: 13px; }
+  .slot { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 6px; background: #fff; }
+  .slot time { font-weight: 800; font-variant-numeric: tabular-nums; } .slot.abs { background: var(--warnbg); border-color: #efd29a; } .slot.empty { border-style: dashed; color: var(--mute); }
+  .slot .lab { font-weight: 700; } .slot .lab small { font-weight: 400; color: var(--mute); margin-left: 6px; }
+  .act { border: 1px solid var(--primary); background: #fff; color: var(--primary); font: inherit; font-weight: 700; font-size: 13px; padding: 6px 12px; border-radius: 10px; cursor: pointer; } .act.fill { background: var(--primary); color: #fff; }
+  .pick { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; padding-top: 4px; } .pick button { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  [hidden] { display: none !important; }
+  @media (max-width: 820px) { .tiles { grid-template-columns: repeat(2, 1fr); } .sched { grid-template-columns: 1fr; } nav { margin-left: 0; width: 100%; } }
+
+  .login { max-width: 420px; margin: 60px auto; display: grid; gap: 10px; } .login input, .date { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .btn { font: inherit; font-weight: 700; border: 1px solid var(--primary); background: var(--primary); color: #fff; border-radius: 10px; padding: 10px 14px; cursor: pointer; } .btn.line { background: #fff; color: var(--primary); } .btn:disabled { opacity: .5; }
+  .msg { color: var(--bad); font-weight: 700; font-size: 13px; min-height: 1em; margin: 0; } .banner { background: var(--warnbg); color: var(--warn); border-radius: 12px; padding: 12px 16px; font-weight: 700; }
+  .mono { font-family: ui-monospace, Consolas, monospace; } tbody tr.open { background: var(--soft); } td.detail { background: #f8fafe; padding: 12px 16px; cursor: default; } td.detail table { min-width: 0; }
+</style>
+</head>
+<body>
+<header>
+  <b>리햅노트 관리자</b><span class="org" id="orgName"></span>
+  <nav role="tablist" id="nav" hidden><button role="tab" aria-selected="true" data-tab="team">치료사 현황</button><button role="tab" aria-selected="false" data-tab="sched">일정 조정</button><button role="tab" aria-selected="false" data-tab="ids">아이디 관리</button><button data-tab="reload">새로 고침</button><button data-tab="out">로그아웃</button></nav>
+</header>
+<main>
+  <section class="card login" id="loginBox">
+    <h2>관리자 · 코디네이터 로그인</h2>
+    <input id="lid" placeholder="아이디" autocomplete="username" autocapitalize="none"><input id="lpw" type="password" placeholder="비밀번호" autocomplete="current-password">
+    <button class="btn" id="btnLogin">로그인</button><p class="msg" id="loginMsg"></p>
+    <p class="note" style="margin:0">치료사 아이디로는 들어올 수 없어요. 창을 닫으면 로그아웃돼요.</p>
+  </section>
+  <section class="card login" id="pwBox" hidden>
+    <h2>내 비밀번호를 정해 주세요</h2>
+    <p class="note" style="margin:0">받은 임시 비밀번호는 여기까지만 써요. 앞으로는 지금 정하는 비밀번호로 들어와요.</p>
+    <input id="pw1" type="password" placeholder="새 비밀번호 (10자 이상, 영문+숫자)" autocomplete="new-password"><input id="pw2" type="password" placeholder="한 번 더" autocomplete="new-password">
+    <button class="btn" id="btnPw">저장하고 들어가기</button><p class="msg" id="pwMsg"></p>
+  </section>
+  <div class="banner" id="offMsg" hidden>관리 기능이 꺼져 있어요. 켜려면 리햅노트 운영자에게 요청해 주세요. 켜기 전에는 치료사 앱이 건수와 일정을 올리지 않아요.</div>
+  <p class="msg" id="msg"></p>
+  <section id="tab-team" hidden style="display:grid;gap:16px"></section>
+  <section id="tab-sched" hidden></section>
+  <section id="tab-ids" hidden></section>
+</main>
+<script>
+const SB = "https://orlabcbhnarulribebvy.supabase.co", KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9ybGFiY2JobmFydWxyaWJlYnZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI4Mzk5NTEsImV4cCI6MjEwODQxNTk1MX0.Y0hTTjjhm7qIXmxcry3rur4YCjFyzCE_Skx7RMfYKWw", LOGIN_DOMAIN = "id.rehabnote.invalid";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ymd = (d) => d.toLocaleDateString("sv-SE"), today = () => ymd(new Date());
+const JOB = { OT: "작업치료", PT: "물리치료", POT: "소아작업", PPT: "소아물리" };
+let token = null, uid = null, org = null, myRole = "", members = [], days = [], sched = [], edits = [], period = "day", schedDay = today(), pickUser = null, openUser = null, tab = "team";
+
+async function api(path, { method = "GET", body, prefer } = {}) {
+  const r = await fetch(SB + path, { method, headers: { apikey: KEY, Authorization: "Bearer " + (token || KEY), ...(body ? { "Content-Type": "application/json" } : {}), ...(prefer ? { Prefer: prefer } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => null);
+  if (r.status === 401 && token && !path.startsWith("/auth/v1/token")) { // 켜 둔 지 오래돼 로그인이 끝남 — 빈 화면 대신 로그인 칸으로
+    token = null; $("#loginBox").hidden = false; $("#nav").hidden = true; for (const k of ["team", "sched", "ids"]) $("#tab-" + k).hidden = true;
+    $("#loginMsg").textContent = "로그인 시간이 끝났어요. 다시 로그인해 주세요"; }
+  if (!r.ok) throw new Error(r.status === 401 ? "로그인이 끝났어요. 다시 로그인해 주세요" : (d && (d.message || d.error_description || d.error)) || "서버 오류 " + r.status);
+  return d;
+}
+const rest = (q, o) => api("/rest/v1/" + q, o);
+const who = (m) => esc(m.display_name || m.login_id || "이메일 계정");
+const isAdmin = () => ["owner", "admin"].includes(myRole);
+const fromOf = () => { const d = new Date(); if (period === "week") d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); if (period === "month") d.setDate(1); return ymd(d); };
+
+$("#btnLogin").onclick = async () => {
+  $("#loginMsg").textContent = ""; $("#btnLogin").disabled = true;
+  try {
+    const id = $("#lid").value.trim();
+    const r = await api("/auth/v1/token?grant_type=password", { method: "POST", body: { email: id.includes("@") ? id : id.toLowerCase() + "@" + LOGIN_DOMAIN, password: $("#lpw").value } }).catch(() => { throw new Error("아이디나 비밀번호가 맞지 않아요"); });
+    token = r.access_token; uid = r.user.id; $("#lpw").value = "";
+    const ms = await rest("org_members?user_id=eq." + uid + "&active=is.true&select=org_id,role,must_change");
+    const me = ms.find((m) => ["owner", "admin", "coordinator"].includes(m.role));
+    if (!me) { token = null; throw new Error("관리자·코디네이터 아이디가 아니에요"); }
+    if (me.must_change) { pending = me; $("#loginBox").hidden = true; $("#pwBox").hidden = false; $("#pw1").focus(); return; } // 첫 로그인: 여기서 바로 새 비밀번호를 정한다(코디네이터는 치료사 앱을 쓰지 않는다)
+    await enter(me);
+  } catch (e) { $("#loginMsg").textContent = e.message; } finally { $("#btnLogin").disabled = false; }
+};
+let pending = null;
+async function enter(me) {
+  myRole = me.role; [org] = await rest("organizations?id=eq." + me.org_id + "&select=id,name,supervise");
+  $("#loginBox").hidden = true; $("#pwBox").hidden = true; $("#nav").hidden = false; $('[data-tab="ids"]').hidden = !isAdmin();
+  await load();
+}
+$("#btnPw").onclick = async () => {
+  const a = $("#pw1").value, m = $("#pwMsg"); m.textContent = "";
+  if (a.length < 10 || !/[A-Za-z]/.test(a) || !/[0-9]/.test(a)) return void (m.textContent = "10자 이상, 영문과 숫자를 함께 써 주세요");
+  if (a !== $("#pw2").value) return void (m.textContent = "두 칸이 서로 달라요");
+  $("#btnPw").disabled = true;
+  try {
+    await api("/auth/v1/user", { method: "PUT", body: { password: a } });
+    await rest("rpc/finish_first_login", { method: "POST", body: {} });
+    $("#pw1").value = $("#pw2").value = ""; await enter(pending);
+  } catch (e) { m.textContent = "저장하지 못했어요 (" + e.message + ")"; } finally { $("#btnPw").disabled = false; }
+};
+$("#lpw").onkeydown = (e) => { if (e.key === "Enter") $("#btnLogin").click(); };
+$("#nav").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; const k = b.dataset.tab;
+  if (k === "out") return location.reload(); if (k === "reload") return load();
+  tab = k; paint(); };
+
+async function load() {
+  $("#msg").textContent = "";
+  try {
+    const d0 = new Date(); d0.setDate(1); const w0 = new Date(); w0.setDate(w0.getDate() - ((w0.getDay() + 6) % 7)); const from = ymd(d0 < w0 ? d0 : w0);
+    [members, days, sched, edits] = await Promise.all([
+      rest("org_members?org_id=eq." + org.id + "&active=is.true&select=user_id,login_id,role,job,display_name,must_change&order=login_id"),
+      rest("staff_days?org_id=eq." + org.id + "&day=gte." + from + "&select=user_id,day,job,slots,done,absent,evals,reports,study,fruits,updated_at&order=day"),
+      rest("staff_sched?org_id=eq." + org.id + "&day=eq." + schedDay + "&select=user_id,slots,patients,updated_at"),
+      rest("sched_edits?org_id=eq." + org.id + "&day=eq." + schedDay + "&select=id,user_id,t,label,applied_at,result&order=id")]);
+    for (const s of sched) { s.slots = (Array.isArray(s.slots) ? s.slots : []).filter((x) => x && typeof x === "object" && typeof x.t === "string"); s.patients = (Array.isArray(s.patients) ? s.patients : []).filter((p) => p && typeof p.l === "string"); } // 모양이 깨진 줄 때문에 화면 전체가 멈추지 않게
+  } catch (e) { $("#msg").textContent = e.message; }
+  paint();
+}
+function paint() { if (!token) return; // 로그인이 끝났으면 빈 현황을 그리지 않는다
+  $("#orgName").textContent = org.name + " · " + new Date().toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long" });
+  $("#offMsg").hidden = !!org.supervise;
+  document.querySelectorAll("#nav [role=tab]").forEach((x) => x.setAttribute("aria-selected", x.dataset.tab === tab));
+  for (const t of ["team", "sched", "ids"]) $("#tab-" + t).hidden = t !== tab;
+  if (tab === "team") paintTeam(); if (tab === "sched") paintSched(); if (tab === "ids") paintIds();
+}
+const sum = (rows, k) => rows.reduce((n, r) => n + (r[k] || 0), 0);
+const ago = (t) => { if (!t) return ['mute', "기록 없음"]; const m = Math.floor((Date.now() - new Date(t)) / 60000); return m < 2 ? ["ok", "방금"] : m < 60 ? ["ok", m + "분 전"] : m < 180 ? ["ok", Math.floor(m / 60) + "시간 전"] : m < 1440 ? ["warn", Math.floor(m / 60) + "시간 전"] : ["mute", Math.floor(m / 1440) + "일 전"]; };
+const staff = () => members.filter((m) => m.role === "therapist" || days.some((d) => d.user_id === m.user_id)); // 치료도 하는 관리자는 기록이 있으면 함께
+const MIX = [["done", "치료기록", "#1F5FD0"], ["evals", "평가", "#12908a"], ["reports", "보고서", "#7a5ad6"], ["study", "논문·스터디", "#d98a1c"]];
+
+function paintTeam() {
+  const from = fromOf(), td = today(), tRows = days.filter((d) => d.day === td), list = staff();
+  const tSlots = sum(tRows, "slots"), tAbs = sum(tRows, "absent"), tDone = sum(tRows, "done"), need = tSlots - tAbs;
+  const empty = sched.length && schedDay === td ? sched.reduce((n, s) => n + s.slots.filter((x) => x.st === "empty").length, 0) : 0;
+  const rows = list.map((m) => { const mine = days.filter((d) => d.user_id === m.user_id), r = mine.filter((d) => d.day >= from);
+    const s = Object.fromEntries(["slots", "done", "absent", "evals", "reports", "study"].map((k) => [k, sum(r, k)])), n = s.slots - s.absent, pct = n ? Math.round((s.done / n) * 100) : null;
+    const fr = [...mine].reverse().find((d) => d.fruits != null)?.fruits, last = mine.reduce((a, d) => (d.updated_at > a ? d.updated_at : a), "");
+    const tot = MIX.reduce((a, [k]) => a + s[k], 0), top = tot ? MIX.reduce((a, b) => (s[b[0]] > s[a[0]] ? b : a)) : null, [cls, txt] = ago(last);
+    return `<tr data-user="${m.user_id}" class="${openUser === m.user_id ? "open" : ""}"><td class="who"><b>${who(m)}</b><span>${esc(JOB[mine.at(-1)?.job] || JOB[m.job] || (m.role === "therapist" ? "치료사" : "관리자"))}</span></td>
+      <td>${pct == null ? "—" : `<div class="bar ${pct < 50 ? "low" : ""}"><i><u style="width:${Math.min(pct, 100)}%"></u></i><em>${pct}%</em></div>`}</td><td>${s.done} / ${n}</td><td>${s.evals}</td><td>${fr == null ? "—" : (fr ? "🍎 " : "🌱 ") + fr}</td>
+      <td>${top ? `<div class="mix" title="${MIX.map(([k, v]) => v + " " + s[k] + "건").join(" · ")}">${MIX.map(([k, , c]) => `<i style="width:${(s[k] / tot) * 100}%;background:${c}"></i>`).join("")}</div><span class="top">${top[1]} ${Math.round((s[top[0]] / tot) * 100)}%</span>` : "—"}</td>
+      <td><span class="pill ${cls}">${txt}</span></td></tr>${openUser === m.user_id ? `<tr><td class="detail" colspan="7">${detail(mine)}</td></tr>` : ""}`; }).join("");
+  $("#tab-team").innerHTML = `<div class="tiles">
+      <div class="tile"><div class="k">오늘 일정</div><div class="v">${tSlots}</div><div class="s">치료사 ${list.length}명</div></div>
+      <div class="tile"><div class="k">기록 완료</div><div class="v">${tDone} <span style="font-size:16px;color:var(--mute)">/ ${need}</span></div><div class="s">${need ? "완료율 " + Math.round((tDone / need) * 100) + "%" : "결석을 뺀 일정이 없어요"}</div></div>
+      <div class="tile ${tAbs + empty ? "warn" : ""}"><div class="k">결석 · 빈 칸</div><div class="v">${tAbs + empty}</div><div class="s">${tAbs + empty ? "일정 조정에서 대체 환자를 넣을 수 있어요" : "오늘은 없어요"}</div></div>
+      <div class="tile"><div class="k">오늘 앱을 연 치료사</div><div class="v">${tRows.length} <span style="font-size:16px;color:var(--mute)">/ ${list.length}</span></div><div class="s">오늘 건수를 올린 사람 수</div></div></div>
+    <div class="card"><div class="head"><h2>치료사별 현황</h2><div class="seg">${[["day", "오늘"], ["week", "이번 주"], ["month", "이번 달"]].map(([k, v]) => `<button data-period="${k}" aria-pressed="${period === k}">${v}</button>`).join("")}</div></div>
+      ${list.length ? `<table><thead><tr><th>치료사</th><th>기록 완료율</th><th>기록 · 일정</th><th>평가</th><th>열매</th><th>주로 쓰는 기능</th><th>마지막으로 올린 때</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="legend">${MIX.map(([, v, c]) => `<span><b style="background:${c}"></b>${v}</span>`).join("")}</div>` : '<p class="note">치료사 아이디가 아직 없어요.</p>'}
+      <p class="note">기록 완료율 = 완료한 기록 ÷ 결석을 뺀 일정. '주로 쓰는 기능'은 본 시간이 아니라 한 일의 건수로 셉니다. 줄을 누르면 날짜별 건수가 열립니다. 환자 이름과 기록 내용은 이 화면에 오지 않습니다.</p></div>`;
+}
+const detail = (mine) => mine.length ? `<table><thead><tr><th>날짜</th><th>기록 · 일정</th><th>결석</th><th>평가</th><th>보고서</th><th>논문</th></tr></thead><tbody>${[...mine].reverse().map((d) => `<tr style="cursor:default"><td>${d.day.slice(5).replace("-", "/")}</td><td>${d.done} / ${d.slots - d.absent}</td><td>${d.absent}</td><td>${d.evals}</td><td>${d.reports}</td><td>${d.study}</td></tr>`).join("")}</tbody></table>` : '<span class="note">이번 달에 올라온 기록이 없어요.</span>';
+$("#tab-team").onclick = (e) => { const p = e.target.closest("[data-period]"); if (p) { period = p.dataset.period; return paintTeam(); }
+  const r = e.target.closest("tr[data-user]"); if (r) { openUser = openUser === r.dataset.user ? null : r.dataset.user; paintTeam(); } };
+
+const ST = { final: ["ok", "기록 완료"], todo: ["mute", "기록 전"], absent: ["warn", "결석"] };
+function paintSched() {
+  const list = members.filter((m) => sched.some((s) => s.user_id === m.user_id));
+  if (!list.some((m) => m.user_id === pickUser)) pickUser = list[0]?.user_id || null;
+  const cnt = (s) => { const a = s.slots.filter((x) => x.st === "absent").length, b = s.slots.filter((x) => x.st === "empty").length; return [a, b]; };
+  const cur = sched.find((s) => s.user_id === pickUser), mine = edits.filter((x) => x.user_id === pickUser);
+  const busy = new Set((cur?.slots || []).filter((x) => x.st !== "absent" && x.l).map((x) => x.l)); mine.filter((x) => !x.applied_at).forEach((x) => busy.add(x.label));
+  $("#tab-sched").innerHTML = `<div class="card"><div class="head"><h2>일정 조정</h2><input class="date" type="date" id="sDay" value="${schedDay}" min="${today()}"></div>
+    ${list.length ? `<div class="sched"><div class="people">${list.map((m) => { const [a, b] = cnt(sched.find((s) => s.user_id === m.user_id)); return `<button data-pick="${m.user_id}" aria-pressed="${m.user_id === pickUser}"><b>${who(m)}</b><span>${a || b ? [a && "결석 " + a, b && "빈 칸 " + b].filter(Boolean).join(" · ") : "빈 칸 없음"}</span></button>`; }).join("")}</div>
+      <div>${cur.slots.map((x, i) => { const e = mine.filter((y) => y.t === x.t), wait = e.find((y) => !y.applied_at), skip = e.find((y) => y.result === "skip"), done = e.find((y) => y.result === "ok"), canFill = (x.st === "absent" || x.st === "empty") && !wait && !(x.st === "absent" && cur.slots.some((y) => y.t === x.t && y.st !== "absent"));
+        return `<div class="slot ${x.st === "absent" ? "abs" : x.st === "empty" ? "empty" : ""}"><time>${esc(x.t)}</time><div class="lab">${x.l ? "환자 " + esc(x.l) : "빈 칸"}<small>${esc(x.st === "absent" ? "결석" : x.dx || "")}${wait ? " → 환자 " + esc(wait.label) + " (치료사 앱에서 반영 대기)" : skip ? " · 환자 " + esc(skip.label) + " 반영 못 함 (치료사 폰에 그 환자가 없어요)" : done ? " · 환자 " + esc(done.label) + " 반영됨 ✓" : ""}</small></div>
+          ${wait ? `<button class="act" data-undo="${wait.id}">되돌리기</button>` : canFill ? `<button class="act ${x.st === "absent" ? "fill" : ""}" data-fill="${i}">${x.st === "absent" ? "대체 환자 넣기" : "환자 넣기"}</button>` : ST[x.st] ? `<span class="pill ${ST[x.st][0]}">${ST[x.st][1]}</span>` : ""}
+          <div class="pick" data-pickrow="${i}" hidden><span class="note" style="margin:4px 4px 0 0">이 치료사의 환자 중에서:</span>${cur.patients.filter((p) => !busy.has(p.l) && p.l !== x.l).map((p) => `<button data-put="${esc(p.l)}" data-t="${esc(x.t)}">환자 ${esc(p.l)}${p.dx ? " · " + esc(p.dx) : ""}</button>`).join("") || '<span class="note">넣을 수 있는 환자가 없어요</span>'}</div></div>`; }).join("")}
+        <p class="note">넣은 환자는 치료사가 앱을 열 때 "관리자가 일정을 바꿨어요" 안내와 함께 반영됩니다. 결석 칸은 그대로 남고 같은 시간에 새 칸이 생깁니다. 치료사가 받기 전에는 되돌릴 수 있습니다. 환자는 이름이 아니라 앱의 자동 표시로 보입니다.</p></div></div>`
+      : '<p class="note">이 날짜에 올라온 일정이 없어요. 오늘부터 7일 뒤까지의 일정은 치료사가 앱을 한 번 열면 올라옵니다.</p>'}</div>`;
+}
+$("#tab-sched").onchange = (e) => { if (e.target.id === "sDay" && e.target.value) { schedDay = e.target.value; load(); } };
+$("#tab-sched").onclick = async (e) => { const b = e.target.closest("button"); if (!b) return; $("#msg").textContent = "";
+  if (b.dataset.pick) { pickUser = b.dataset.pick; return paintSched(); }
+  if (b.dataset.fill) { const r = $(`[data-pickrow="${b.dataset.fill}"]`); r.hidden = !r.hidden; return; }
+  try {
+    if (b.dataset.put) await rest("sched_edits", { method: "POST", body: { org_id: org.id, user_id: pickUser, day: schedDay, t: b.dataset.t, label: b.dataset.put }, prefer: "return=minimal" });
+    if (b.dataset.undo) await rest("sched_edits?id=eq." + b.dataset.undo + "&applied_at=is.null", { method: "DELETE", prefer: "return=minimal" });
+    await load();
+  } catch (err) { $("#msg").textContent = err.message; } };
+
+function paintIds(out) {
+  $("#tab-ids").innerHTML = `<div class="card"><div class="head"><h2>아이디 관리</h2></div>
+    ${out ? `<div class="banner" style="margin-bottom:12px">${esc(out.login_id)}의 새 임시 비밀번호: <span class="mono" style="font-size:18px">${esc(out.temp_password)}</span><br><span style="font-weight:400">지금 이 화면에서만 보여요. 본인에게 전해 주세요. 로그인하면 새 비밀번호를 정하게 됩니다.</span></div>` : ""}
+    <table><thead><tr><th>아이디</th><th>구분</th><th>표시 이름</th><th>상태</th><th></th></tr></thead><tbody>${members.map((m) => `<tr style="cursor:default"><td class="mono">${esc(m.login_id || "이메일 계정")}</td><td>${{ owner: "관리자", admin: "관리자", coordinator: "코디네이터" }[m.role] || "치료사"}</td><td>${esc(m.display_name || "")}</td>
+      <td><span class="pill ${m.must_change ? "warn" : "ok"}">${m.must_change ? "첫 로그인 전" : "사용 중"}</span></td><td>${m.login_id && m.role === "therapist" ? `<button class="act" data-reset="${m.user_id}" data-id="${esc(m.login_id)}">비밀번호 재설정</button>` : ""}${["therapist", "coordinator"].includes(m.role) && m.user_id !== uid ? ` <button class="act" data-off="${m.user_id}" data-id="${esc(m.login_id || "이메일 계정")}">끄기</button>` : ""}</td></tr>`).join("")}</tbody></table>
+    <p class="note">치료사가 정한 비밀번호는 관리자도 볼 수 없어요. 재설정하면 새 임시 비밀번호가 한 번 보입니다. 그만둔 사람의 아이디는 '끄기'로 막을 수 있어요(되살릴 수 없어요). 아이디를 더 받으려면 리햅노트 운영자에게 요청해 주세요.</p></div>`;
+}
+$("#tab-ids").onclick = async (e) => { const o = e.target.closest("[data-off]");
+  if (o) { if (!confirm(o.dataset.id + " 아이디를 끌까요? 이 아이디로는 다시 들어올 수 없고, 그 사람 폰의 병원 자료는 다음에 켤 때 지워져요. 되살릴 수 없어요.")) return;
+    try { await api("/functions/v1/accounts", { method: "POST", body: { op: "off", org: org.id, user: o.dataset.off } }); await load(); paintIds(); } catch (err) { $("#msg").textContent = "끄지 못했어요 (" + err.message + ")"; } return; }
+  const b = e.target.closest("[data-reset]"); if (!b || !confirm(b.dataset.id + "의 비밀번호를 새 임시 비밀번호로 바꿀까요? 지금 쓰던 비밀번호로는 못 들어와요.")) return;
+  try { const r = await api("/functions/v1/accounts", { method: "POST", body: { op: "reset", org: org.id, user: b.dataset.reset } }); await load(); paintIds(r); } catch (err) { $("#msg").textContent = "재설정하지 못했어요 (" + err.message + ")"; } };
+</script>
+</body>
+</html>
